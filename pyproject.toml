@@ -28,3 +28,6 @@ where = ["src"]
 [project.urls]
 Homepage = "https://github.com/dehuixu2002/SeattleAsianLife"
 Issues = "https://github.com/dehuixu2002/SeattleAsianLife/issues"
+
+[tool.setuptools.package-data]
+SeattleAsianLife = ["demo/*.csv", "demo/*.html"]

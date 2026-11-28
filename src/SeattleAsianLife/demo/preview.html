@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seattle Asian Life · UW Discovery</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{font-family:system-ui,sans-serif;color:#1b2921;background:#f5f5ee;--green:#24563d;--line:#dce1d3}
+*{box-sizing:border-box}body{margin:0}header{background:#183d2c;color:#fff;padding:42px max(24px,calc((100vw - 1180px)/2))}
+header p{margin:0;color:#c8dfcd}h1{font:clamp(38px,6vw,67px)/1 Georgia,serif;margin:8px 0 12px}
+main{max-width:1228px;margin:auto;padding:24px}.notice{margin:0 0 20px;color:#59482b;background:#f5ebd2;padding:12px 16px;border-radius:8px}
+.filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin-bottom:20px}label{font-size:.85rem;font-weight:650}
+input,select{display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);background:white;border-radius:8px;font:inherit;color:inherit}
+.layout{display:grid;grid-template-columns:minmax(240px,1fr) minmax(0,2fr);gap:20px}.layout p{margin-top:0}
+#map{height:370px;background:#e2e9dc;border-radius:12px;overflow:hidden}#map>p{padding:16px}
+#results{display:grid;gap:8px}.place{display:block;text-align:left;padding:14px;width:100%;border:1px solid var(--line);border-radius:10px;background:#fff;color:inherit;font:inherit;cursor:pointer}
+.place[aria-pressed="true"]{border-color:var(--green);background:#e9f1e8}.place strong,.place small{display:block}.place small{margin-top:5px;color:#44574a}
+#details{background:white;border:1px solid var(--line);padding:16px 20px;border-radius:12px;margin-top:12px}
+h2{margin:0 0 8px;font-size:1.2rem}h3{font-size:1rem;margin-bottom:7px}a{color:var(--green)}li{margin-bottom:5px}
+@media(max-width:680px){.layout{grid-template-columns:1fr}.filters{grid-template-columns:1fr 1fr}.filters label:first-child{grid-column:1/-1}#map{height:290px}}
+</style>
+</head>
+<body>
+<header><p>UW Seattle · University District</p><h1>Seattle Asian Life</h1><p>Find a place to eat near campus.</p></header>
+<main>
+<p class="notice"><strong>Prototype:</strong> Listings, prices, and inspection records are fictional.</p>
+<div class="filters">
+<label>Search by name or address<input id="query" type="search" placeholder="Try noodles or University Way"></label>
+<label>Cuisine<select id="cuisine"><option value="">All cuisines</option></select></label>
+<label>Budget per person<select id="budget"><option value="">Any price</option><option value="10">$10 or less</option><option value="15">$15 or less</option><option value="20">$20 or less</option></select></label>
+</div>
+<div class="layout">
+<section aria-label="Search results"><p id="count" role="status"></p><div id="results"></div></section>
+<section aria-label="Map and place information">
+<div id="map" aria-label="Map of the University District"><p>Online map unavailable. Browse the list to view place details.</p></div>
+<div id="details" aria-live="polite"></div>
+</section>
+</div>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const places = /* PLACE_DATA */;
+const query = document.querySelector("#query");
+const cuisine = document.querySelector("#cuisine");
+const budget = document.querySelector("#budget");
+const results = document.querySelector("#results");
+const details = document.querySelector("#details");
+const campus = [47.6553, -122.3035];
+const mapElement = document.querySelector("#map");
+let map, markers;
+if (window.L) {
+  mapElement.replaceChildren();
+  map = L.map(mapElement).setView(campus, 14);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+  }).addTo(map);
+  markers = L.layerGroup().addTo(map);
+}
+for (const name of [...new Set(places.map(place => place.cuisine))].sort()) {
+  cuisine.add(new Option(name, name));
+}
+function element(tag, value) {
+  const node = document.createElement(tag);
+  node.textContent = value;
+  return node;
+}
+function showPlace(place, moveMap) {
+  details.replaceChildren(
+    element("h2", place.name),
+    element("p", place.address),
+    element("p", `${place.cuisine} · ${place.category} · About $${place.price} per person`),
+    element("h3", "Sample food inspection history")
+  );
+  if (place.inspections.length) {
+    const history = document.createElement("ul");
+    for (const record of place.inspections) {
+      history.append(element("li", `${record.date} · ${record.result}`));
+    }
+    details.append(history);
+  } else {
+    details.append(element("p", "No matching inspection record in the sample data."));
+  }
+  const link = element("a", "View this point on OpenStreetMap");
+  link.href = `https://www.openstreetmap.org/?mlat=${place.lat}&mlon=${place.lon}#map=17/${place.lat}/${place.lon}`;
+  link.target = "_blank";
+  link.rel = "noopener";
+  details.append(link);
+  for (const button of results.children) {
+    button.setAttribute("aria-pressed", String(places[Number(button.dataset.index)] === place));
+  }
+  if (map && moveMap) map.panTo([place.lat, place.lon]);
+}
+function render() {
+  const term = query.value.trim().toLowerCase();
+  const matches = places.filter(place =>
+    `${place.name} ${place.address}`.toLowerCase().includes(term)
+    && (!cuisine.value || place.cuisine === cuisine.value)
+    && (!budget.value || place.price <= Number(budget.value))
+  );
+  document.querySelector("#count").textContent = `${matches.length} ${matches.length === 1 ? "place" : "places"} found`;
+  results.replaceChildren();
+  if (markers) markers.clearLayers();
+  for (const place of matches) {
+    const button = document.createElement("button");
+    button.className = "place";
+    button.type = "button";
+    button.dataset.index = places.indexOf(place);
+    button.append(element("strong", place.name), element("small", `${place.cuisine} · ${place.category} · ~$ ${place.price}`.replace("$ ", "$")), element("small", place.address));
+    button.addEventListener("click", () => showPlace(place, true));
+    results.append(button);
+    if (markers) {
+      L.marker([place.lat, place.lon], { title: place.name, alt: place.name }).addTo(markers)
+        .on("click", () => showPlace(place, false));
+    }
+  }
+  if (matches.length) showPlace(matches[0], false);
+  else details.replaceChildren(element("p", "No places match. Try clearing a filter."));
+  if (map && matches.length) {
+    map.fitBounds(L.latLngBounds([campus, ...matches.map(place => [place.lat, place.lon])]), {
+      padding: [26, 26], maxZoom: 16
+    });
+  }
+}
+query.addEventListener("input", render);
+cuisine.addEventListener("change", render);
+budget.addEventListener("change", render);
+render();
+</script>
+</body>
+</html>
