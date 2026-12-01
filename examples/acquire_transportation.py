@@ -79,15 +79,24 @@ def _fetch(kind: str) -> tuple[bytes, str]:
 
 
 def acquire_snapshot(kind: str, output_dir: Path) -> dict:
-    """Download, validate and stage one snapshot before replacing local output.
+    """Download, validate and publish one versioned snapshot atomically.
 
-    Raw payloads remain local. The manifest records the retrieval timestamp,
-    checksum, official source URL and validation counts for future comparisons.
+    Each snapshot is written to an immutable, version-specific file before
+    atomically replacing `<kind>.manifest.json` on the same filesystem. Manifest
+    replacement acts as the commit point: previously published data files and
+    manifests remain untouched if any step fails. (Directory fsync for full
+    power-loss crash durability is outside this helper's scope.)
     """
     payload, suffix = _fetch(kind)
-    retrieved = datetime.now(timezone.utc).isoformat()
+    retrieved = datetime.now(timezone.utc)
+    digest = hashlib.sha256(payload).hexdigest()
+    version_id = f"{retrieved.strftime('%Y%m%dT%H%M%S%fZ')}-{digest[:12]}"
+    filename = f"{kind}.{version_id}{suffix}"
     output_dir.mkdir(parents=True, exist_ok=True)
-    filename = kind + suffix
+    target_data = output_dir / filename
+    target_manifest = output_dir / f"{kind}.manifest.json"
+    published_data = False
+
     with tempfile.TemporaryDirectory(dir=output_dir) as stage:
         temporary = Path(stage) / filename
         temporary.write_bytes(payload)
@@ -96,9 +105,13 @@ def acquire_snapshot(kind: str, output_dir: Path) -> dict:
         if clean.empty:
             raise DataLoadError(f"{kind} did not contain any usable facilities.")
         manifest = {
-            **metadata, "retrieved_at": retrieved, "file": filename,
-            "sha256": hashlib.sha256(payload).hexdigest(),
-            "valid_count": len(clean), "review_count": len(flagged),
+            **metadata,
+            "version": version_id,
+            "retrieved_at": retrieved.isoformat(),
+            "file": filename,
+            "sha256": digest,
+            "valid_count": len(clean),
+            "review_count": len(flagged),
         }
         if kind in _ARCGIS_FIELDS:
             manifest["query_fields"] = _ARCGIS_FIELDS[kind]
@@ -106,8 +119,14 @@ def acquire_snapshot(kind: str, output_dir: Path) -> dict:
             manifest["query"] = _OSM_QUERY
         manifest_file = Path(stage) / f"{kind}.manifest.json"
         manifest_file.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-        temporary.replace(output_dir / filename)
-        manifest_file.replace(output_dir / manifest_file.name)
+        try:
+            temporary.replace(target_data)
+            published_data = True
+            manifest_file.replace(target_manifest)
+        except OSError:
+            if published_data and target_data.exists():
+                target_data.unlink(missing_ok=True)
+            raise
     return manifest
 
 

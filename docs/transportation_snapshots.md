@@ -11,31 +11,40 @@ python examples/acquire_transportation.py --source osm_bike
 ```
 
 The first command refreshes both GTFS feeds and the three Seattle GIS layers. The OpenStreetMap
-fallback runs on request. Each successful refresh writes a raw artifact and a
-`<source>.manifest.json` under `data/raw/transportation/`. The manifest contains the retrieval
-timestamp in UTC, source URL, attribution, checksum and validation counts. GIS exports contain
-selected fields and all pages in object-ID order. Archives, extracts and manifests stay local.
-A failed download or validation preserves the prior snapshot. A refresh with review rows still
-succeeds when it has usable facilities. Review those rows when assessing source coverage.
+fallback runs on request. Each successful refresh writes an immutable, version-specific raw
+artifact (`<source>.<version>.<ext>`) and then atomically replaces `<source>.manifest.json` on the
+same filesystem under `data/raw/transportation/`. Manifest replacement is the commit point: the
+manifest records the active `version`, `file`, retrieval timestamp in UTC, source URL, attribution,
+SHA-256 checksum, and validation counts. Previously published versioned data files are retained
+until pruned manually, so any download, validation, staging, or manifest-replacement failure leaves
+the previous manifest and its referenced snapshot intact and checksum-valid. Note that atomic
+directory-entry replacement (`Path.replace`) ensures consistent same-filesystem publication, not
+full OS power-loss crash durability (`fsync` of parent directories is not performed).
 
-Normalize a saved snapshot and retain the flagged rows separately.
+Normalize a saved snapshot using its manifest (which verifies the SHA-256 checksum before reading)
+and retain the flagged rows separately:
 
 ```python
 from pathlib import Path
 
 from SeattleAsianLife.transportation_data import (
     clean_transportation_facilities,
-    load_transportation_facilities,
+    load_transportation_snapshot,
 )
 
-snapshot = Path("data/raw/transportation/metro_gtfs.zip")
-raw, metadata = load_transportation_facilities(snapshot, "metro_gtfs")
+manifest = Path("data/raw/transportation/metro_gtfs.manifest.json")
+raw, metadata = load_transportation_snapshot(manifest, "metro_gtfs")
 facilities, review = clean_transportation_facilities(raw)
 output = Path("data/processed")
 output.mkdir(parents=True, exist_ok=True)
 facilities.to_csv(output / "metro_facilities.csv", index=False)
 review.to_csv(output / "metro_review.csv", index=False)
 ```
+
+### GTFS & GIS Validation Policies
+
+- **GTFS `stops.txt` duplicates and missing IDs:** Identical duplicate `stop_id` rows within a single GTFS feed are deduplicated deterministically; conflicting duplicate `stop_id` rows (differing name, coordinates, `location_type`, or `parent_station`) raise `DataLoadError` rather than silently overwriting earlier coordinates; rows missing `stop_id` are quarantined so `clean_transportation_facilities` flags them in `review`. Identifiers are scoped by source (`metro_gtfs` vs. `sound_transit_gtfs`).
+- **Required GIS fields:** `seattle_bike` requires `CURRENT_STATUS`, `seattle_offstreet` requires `FAC_TYPE`, and `seattle_street` requires `PARKING_CATEGORY` (plus `OBJECTID`/`UNITID` identity) on every feature. Missing required fields raise `DataLoadError`, distinguishing malformed snapshots from valid empty FeatureCollections (`features: []`) or valid inactive records (`CURRENT_STATUS: "PLANNED"`).
 
 Load each source separately before concatenating cleaned frames for a combined query. Use SDOT
 bike racks or the OSM fallback for the same area to avoid counting the same rack twice.
