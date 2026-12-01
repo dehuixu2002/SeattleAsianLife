@@ -2,11 +2,11 @@
 
 **Course:** CSE 583 — Software Development for Data Scientists (Autumn 2026)  
 **Repository:** <https://github.com/dehuixu2002/SeattleAsianLife>  
-**Status:** **PROPOSED FOR TEAM APPROVAL** — Remains provisional until all four team members independently confirm acceptance on the team agreement Pull Request.
+**Status:** **APPROVED BY ALL FOUR TEAM MEMBERS** — All four members independently confirmed acceptance on December 1, 2026, in [PR #26](https://github.com/dehuixu2002/SeattleAsianLife/pull/26). The PR remains open pending merge.
 
 ---
 
-## 1. Proposed Team Responsibilities (Provisional)
+## 1. Agreed Team Responsibilities
 
 ### David Xu — Technical Lead and Core Developer (`dehuixu2002`)
 
@@ -190,11 +190,11 @@ GitHub serves as the primary durable record for technical decisions, tasks, code
 
 ## 9. Team Approval Record
 
-This agreement remains proposed until all four members independently confirm their acceptance through the associated GitHub Pull Request (either via formal PR approval where permitted or an explicit confirmation comment).
+All four members independently confirmed acceptance of this agreement, their assigned responsibilities, and the collaboration workflow through explicit comments on [PR #26](https://github.com/dehuixu2002/SeattleAsianLife/pull/26). These are comment-based confirmations, not formal GitHub review approvals. Confirmation dates below use America/Los_Angeles time (PST, UTC−08:00).
 
-| Team Member | GitHub Username | Approval Status | Approval Date |
-| --- | --- | --- | --- |
-| David Xu | `dehuixu2002` | Pending | — |
-| Evan Fan | `EvanFan1213` | Pending | — |
-| Johnson Zhang | `xinyz62` | Pending | — |
-| Wentao Yan | `Yan15T` | Pending | — |
+| Team Member | GitHub Username | Approval Status | Confirmation Date | Evidence |
+| --- | --- | --- | --- | --- |
+| David Xu | `dehuixu2002` | Confirmed by explicit comment | 2026-12-01 | [Confirmation](https://github.com/dehuixu2002/SeattleAsianLife/pull/26#issuecomment-7327545319) |
+| Evan Fan | `EvanFan1213` | Confirmed by explicit comment | 2026-12-01 | [Confirmation](https://github.com/dehuixu2002/SeattleAsianLife/pull/26#issuecomment-7327566828) |
+| Johnson Zhang | `xinyz62` | Confirmed by explicit comment | 2026-12-01 | [Confirmation](https://github.com/dehuixu2002/SeattleAsianLife/pull/26#issuecomment-7327569127) |
+| Wentao Yan | `Yan15T` | Confirmed by explicit comment | 2026-12-01 | [Confirmation](https://github.com/dehuixu2002/SeattleAsianLife/pull/26#issuecomment-7327568601) |
