@@ -68,8 +68,10 @@ place sources may have sparse price coverage.
 
 Applications can call `search.search_places` and `accessibility.get_destination_accessibility`
 directly with the shared DataFrame schemas and receive `SearchResult` and `AccessibilitySummary`.
-The accessibility summary groups results by transit, bicycle parking and car parking. Transit,
-cycling and driving modes select the matching group. Walking or no mode shows all nearby
+The accessibility summary groups results by transit, bicycle parking and car parking, and
+includes per-category `source_availability` (`available`, `empty`, `not_loaded`, `error`) so UI
+callers can distinguish partial snapshot loads from zero nearby facilities or failed sources.
+Transit, cycling and driving modes select the matching group. Walking or no mode shows all nearby
 groups. Pass `None` for an unavailable transportation snapshot. An empty result describes the
 provided snapshot and search radius. Parking capacity and rates are static snapshot data.
 

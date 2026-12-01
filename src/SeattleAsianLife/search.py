@@ -6,7 +6,7 @@ from typing import cast
 
 import pandas as pd
 
-from .geospatial import _coordinate_pair, _nonnegative_number, calculate_distance
+from .geospatial import _coordinate_pair, _json_scalar, _nonnegative_number, calculate_distance
 from .models import (
     DISTANCE_CAVEAT,
     DISTANCE_UNIT,
@@ -95,7 +95,7 @@ def search_places(
         distance = calculate_distance(center, coords) if center and coords else None
         if max_distance_m is not None and (distance is None or distance > max_distance_m):
             continue
-        record = {key: None if pd.isna(value) else value for key, value in row.items()}
+        record = {key: _json_scalar(value) for key, value in row.items()}
         record["latitude"], record["longitude"] = coords if coords is not None else (None, None)
         if center is not None:
             record["distance_m"] = distance

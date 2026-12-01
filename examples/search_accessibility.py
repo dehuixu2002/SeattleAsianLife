@@ -48,6 +48,10 @@ def main() -> None:
         "search": result,
         "selected_accessibility": summary,
     }, indent=2, allow_nan=False))
+    if result["status"] in ("error", "invalid_origin") or (
+        summary is not None and summary["status"] in ("error", "invalid_coordinates")
+    ):
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

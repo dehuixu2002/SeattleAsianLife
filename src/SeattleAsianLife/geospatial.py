@@ -52,6 +52,19 @@ def _nonnegative_number(value: object) -> bool:
         return False
 
 
+def _json_scalar(value: object) -> object:
+    """Convert Pandas/NumPy scalars and non-finite floats into JSON-safe values."""
+    if value is None:
+        return None
+    if pd.api.types.is_scalar(value) and pd.isna(value):
+        return None
+    if hasattr(value, "item") and pd.api.types.is_scalar(value):
+        value = value.item()
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    return value
+
+
 def calculate_distance(origin: tuple[float, float], destination: tuple[float, float]) -> float:
     """Return Haversine distance in meters or raise ValueError for invalid coordinates."""
     start = _coordinate_pair(origin)
@@ -82,9 +95,10 @@ def find_nearby_facilities(
     an available snapshot with no records. Invalid input produces an explicit status.
     """
     center = _coordinate_pair(destination)
+    valid_radius = float(radius_m) if _nonnegative_number(radius_m) else None
     result: NearbyFacilitiesResult = {
-        "destination": center if center is not None else destination,
-        "radius_m": radius_m,
+        "destination": center,
+        "radius_m": valid_radius,
         "distance_unit": DISTANCE_UNIT,
         "distance_caveat": DISTANCE_CAVEAT,
         "facility_type": facility_type,
@@ -95,13 +109,12 @@ def find_nearby_facilities(
         result.update(status="invalid_coordinates", message="Destination coordinates are invalid.")
         return result
     types = facility_type if isinstance(facility_type, tuple) else (facility_type,)
-    if not _nonnegative_number(radius_m) or (
+    if valid_radius is None or (
         facility_type is not None
         and any(not isinstance(kind, str) or kind not in FACILITY_TYPES for kind in types)
     ):
         result.update(status="error", message="Expected a nonnegative radius and valid types.")
         return result
-    result["radius_m"] = float(radius_m)
     if facilities is None:
         result.update(status="unavailable", message="Transportation snapshot is unavailable.")
         return result
@@ -129,8 +142,8 @@ def find_nearby_facilities(
             skipped += 1
             continue
         distance = calculate_distance(center, coords)
-        if distance <= radius_m:
-            record = {key: None if pd.isna(value) else value for key, value in row.items()}
+        if distance <= valid_radius:
+            record = {key: _json_scalar(value) for key, value in row.items()}
             record.update(latitude=coords[0], longitude=coords[1], distance_m=distance)
             nearby.append(cast(NearbyFacilityRecord, record))
     nearby.sort(key=lambda record: record["distance_m"])

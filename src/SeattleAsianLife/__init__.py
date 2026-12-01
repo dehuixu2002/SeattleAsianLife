@@ -30,6 +30,8 @@ from SeattleAsianLife.models import (
     TRANSPORTATION_MODES,
     AccessibilityStatus,
     AccessibilitySummary,
+    CategoryAvailability,
+    CategoryAvailabilityStatus,
     DataLoadError,
     FacilityRecord,
     FacilityType,
@@ -61,6 +63,8 @@ except PackageNotFoundError:  # pragma: no cover - editable/uninstalled fallback
 __all__ = [
     "AccessibilityStatus",
     "AccessibilitySummary",
+    "CategoryAvailability",
+    "CategoryAvailabilityStatus",
     "DISTANCE_CAVEAT",
     "DISTANCE_UNIT",
     "DataLoadError",
