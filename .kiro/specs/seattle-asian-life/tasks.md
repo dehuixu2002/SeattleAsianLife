@@ -101,7 +101,7 @@
   - **Required Unit Tests:** `tests/test_geospatial.py`, `tests/test_accessibility.py`.
   - **Priority:** P0 (distance & transit) / P1 (bike & car parking)
 
-- [ ] **TASK-C3 — Implement Place Search & Filtering (`search.py`)**
+- [x] **TASK-C3 — Implement Place Search & Filtering (`search.py`)**
   - **Related Requirements:** REQ-F-05, REQ-F-07, REQ-E-01
   - **Related Issues:** #7, #9, #10, #11, #13, #15, #16, #17, #18
   - **Dependencies:** TASK-C2 (`geospatial.py`), TASK-003 (`sample_places_clean.csv`, `expected_outputs.json`)
