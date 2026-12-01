@@ -3,22 +3,22 @@
 **Status:** **DRAFT ON HOLD FOR TEAM REVIEW** — Ownership assignments are on hold pending team discussion. Do not create remote GitHub issues or assign teammates until confirmed by the team.  
 **Related Planning Docs:** [.kiro/specs/seattle-asian-life/tasks.md](../.kiro/specs/seattle-asian-life/tasks.md), [.kiro/specs/seattle-asian-life/design.md](../.kiro/specs/seattle-asian-life/design.md)
 
-Existing use-case issues `#7`–`#22` remain untouched. The four implementation issues below align with the updated Component Specification and proposed team ownership.
+Existing use-case issues `#7`–`#22` remain untouched. The four implementation issues below match the non-overlapping component boundaries in the updated Component Specification.
 
 ---
 
-## Issue A — Data Engineering: Place, Inspection & Transportation Ingestion and Cleaning
+## Issue A — General Data Processing: Shared Utilities, Place & Transportation Ingestion
 
 - **Proposed Branch:** `feature/data-processing`
-- **Proposed Owner (Unconfirmed):** Wentao Yan (`Yan15T`)
-- **Related Use Cases & Issues:** UC4 (`#12`), plus foundational data for UC1–UC6 (`#7`, `#8`, `#9`, `#15`, `#16`, `#17`, `#18`)
+- **Proposed Owner (On Hold):** Wentao Yan (`Yan15T`)
+- **Related Use Cases & Issues:** UC4 (`#12`), plus foundational place/transportation snapshots for UC1–UC6 (`#7`, `#9`, `#15`, `#16`, `#17`, `#18`)
 
 ### Objective
-Implement reproducible data loading (`data_loader.py`) and Pandas-based cleaning, normalization, deduplication, and provenance tracking (`data_processing.py`) for OpenStreetMap places, King County inspections (`r878-4sxa`), and transportation datasets (GTFS / Seattle GIS / OSM), in coordination with David Xu on transportation schemas.
+Implement shared tabular/JSON file-loading helpers (`data_loader.py`) and Pandas-based normalization, deduplication, and provenance tracking (`data_processing.py`) for place and transportation local snapshots.
 
 ### Acceptance Criteria & Testing
-- `load_places`, `load_inspections`, `load_transportation_facilities` validate required columns and raise `DataLoadError` on retrieval/schema errors.
-- `clean_places`, `clean_inspections`, `clean_transportation_facilities` conform to `models.py` contracts, preserve `pd.NA` for missing prices/rates/capacities, and flag invalid/duplicate rows.
+- `read_csv_records`, `load_places`, and `load_transportation_facilities` preserve leading-zero dtypes from `models.py`, return `SourceMetadata`, and raise `DataLoadError` on retrieval/schema errors.
+- `normalize_text`, `normalize_address`, `clean_places`, and `clean_transportation_facilities` preserve `pd.NA` for missing prices/rates/capacities and flag invalid/duplicate rows into `flagged_review_df`.
 - Unit tests (`tests/test_data_loader.py`, `tests/test_data_processing.py`) pass with docstrings and clean `ruff check .`.
 
 ---
@@ -26,32 +26,33 @@ Implement reproducible data loading (`data_loader.py`) and Pandas-based cleaning
 ## Issue B — Food Inspection Integration
 
 - **Proposed Branch:** `feature/inspections`
-- **Proposed Owner (Unconfirmed):** Evan Fan (`EvanFan1213`)
+- **Proposed Owner (On Hold):** Evan Fan (`EvanFan1213`)
 - **Related Use Cases & Issues:** UC3 (`#8`, `#14`, `#21`, `#22`), UC1 (`#9`, `#15`), UC4 (`#12`)
 
 ### Objective
-Implement safe place-to-establishment entity matching, grouped multi-violation inspection history, and availability status reporting (`inspections.py`).
+Implement inspection-specific snapshot loading and normalization (`load_inspections`, `clean_inspections`), safe establishment-to-place matching (`match_inspections`), multi-violation grouping, and inspection history retrieval (`inspections.py`).
 
 ### Acceptance Criteria & Testing
-- `match_inspections` outputs `confirmed`, `uncertain`, or `unmatched` without auto-merging uncertain matches.
-- `get_inspection_history` and `get_latest_inspection` group rows by `inspection_serial_num`, sort descending by `inspection_date`, include source attribution/disclaimers, and distinguish `unavailable` from safe status.
-- Unit tests (`tests/test_inspections.py`) pass offline against `tests/fixtures/` with docstrings and clean `ruff check .`.
+- Reuses shared CSV/text helpers where available while keeping inspection-specific rules encapsulated in `inspections.py`.
+- `match_inspections` outputs `confirmed`, `uncertain` (never auto-merged), or `unmatched`.
+- `get_inspection_history` and `get_latest_inspection` return `InspectionHistoryResult` / `InspectionSummary`, group violations by `inspection_serial_num`, sort descending by date, and distinguish `unavailable`/`uncertain` from safe status.
+- Unit tests (`tests/test_inspections.py`) pass offline against `tests/fixtures/` and `expected_outputs.json`.
 
 ---
 
-## Issue C — Place Search, Geospatial & Transportation Accessibility
+## Issue C — Search and Geospatial Accessibility
 
 - **Proposed Branch:** `feature/search-accessibility`
-- **Proposed Owner (Unconfirmed):** David Xu (`dehuixu2002`)
+- **Proposed Owner (On Hold):** David Xu (`dehuixu2002`)
 - **Related Use Cases & Issues:** UC1 (`#9`, `#15`), UC2 (`#7`, `#16`), UC5 (`#10`, `#11`, `#13`, `#17`, `#18`), UC6 (User Stories #12, #13)
 
 ### Objective
-Implement geospatial distance/radius utilities (`geospatial.py`), transit/bike/car accessibility queries (`accessibility.py`), and place search/filtering (`search.py`).
+Implement canonical meter-based geospatial calculations (`geospatial.py`), transit/bike/car accessibility queries (`accessibility.py`), and destination search/filtering (`search.py`).
 
 ### Acceptance Criteria & Testing
-- `validate_coordinates`, `calculate_distance`, and `find_nearby_facilities` handle identical coords (`0.0`), known Seattle distances, boundary `<= radius_m`, invalid/missing coords, and ascending distance sorting.
-- `get_nearby_transit_stops` (P0), `get_nearby_bicycle_parking` (P1), `get_nearby_car_parking` (P1), and `get_destination_accessibility` preserve missing capacities/rates and distinguish static capacity from live availability.
-- `search_places` excludes unknown prices from `max_price` filtering and returns empty DataFrames cleanly.
+- `calculate_distance` (meters) and `find_nearby_facilities` return `NearbyFacilitiesResult` handling identical coords (`0.0` m), known distances, exact boundary (`<= radius_m`), invalid/missing coords, and ascending distance sorting.
+- `get_nearby_transit_stops` (P0), `get_nearby_bicycle_parking` (P1), `get_nearby_car_parking` (P1), and `get_destination_accessibility` return `NearbyFacilitiesResult` / `AccessibilitySummary` with explicit `available`/`empty`/`invalid_coordinates`/`unavailable` statuses.
+- `search_places` returns `SearchResult`, excludes unknown prices from `max_price` filtering, and uses `max_distance_m` in meters.
 - Unit tests (`tests/test_geospatial.py`, `tests/test_accessibility.py`, `tests/test_search.py`) cover all 10 required geospatial/accessibility scenarios.
 
 ---
@@ -59,14 +60,14 @@ Implement geospatial distance/radius utilities (`geospatial.py`), transit/bike/c
 ## Issue D — User Interface and Map Visualization
 
 - **Proposed Branch:** `feature/ui`
-- **Proposed Owner (Unconfirmed):** Johnson Zhang (`xinyz62`)
+- **Proposed Owner (On Hold):** Johnson Zhang (`xinyz62`)
 - **Related Use Cases & Issues:** UC1–UC3, UC5–UC6 (`#7`, `#8`, `#9`, `#14`, `#15`, `#16`, `#21`, `#22`)
 
 ### Objective
 Select the UI framework with team agreement and implement `app.py` for destination search, place details, inspection histories, transportation accessibility display, map visualization with distinguishable facility markers, and external directions links.
 
 ### Acceptance Criteria & Testing
-- Presentation logic (`build_place_summary` and UI components) stays decoupled from spatial/data-processing modules.
-- Map visualization distinguishes destination categories, transit stops, bicycle parking, and car parking markers when feasible.
-- Explicitly displays missing prices, unavailable inspections, straight-line distance caveats, static-only parking info, and retrieval errors distinct from empty results.
+- `build_place_summary` returns `PlaceDetailSummary` and stays decoupled from spatial/data-processing modules.
+- Map visualization distinguishes destination categories, transit stops, bicycle parking, and car parking markers when feasible, converting internal meters to km/miles for presentation with `DISTANCE_CAVEAT`.
+- Explicitly displays missing prices, unavailable inspections, static-only parking info, and `error` notices distinct from `empty` results.
 - Unit/integration tests (`tests/test_app.py`) pass with docstrings and clean `ruff check .`.

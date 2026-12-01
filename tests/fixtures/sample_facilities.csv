@@ -1,7 +1,7 @@
 facility_id,facility_type,name,latitude,longitude,address,capacity,parking_rate,operating_hours,restrictions,route_ids,source,source_id,updated_at
-fac_kcm_stop_101,bus_stop,SYNTHETIC: University Way NE & NE 42nd St,47.6583,-122.3132,,,,,44;49;70,King County Metro,kcm:900101,2026-11-23T00:00:00Z
-fac_st_link_102,light_rail_station,SYNTHETIC: U District Station,47.6598,-122.3143,,,,,1 Line,Sound Transit,st:900102,2026-11-10T00:00:00Z
-fac_osm_bike_103,bicycle_rack,SYNTHETIC: Ave Bike Rack North,47.6580,-122.3130,4125 University Way NE,8,,,,OpenStreetMap,osm:900103,2026-11-20T00:00:00Z
+fac_kcm_stop_101,bus_stop,SYNTHETIC: University Way NE & NE 42nd St,47.6583,-122.3132,,,,,,044;049;070,King County Metro,kcm:900101,2026-11-23T00:00:00Z
+fac_st_link_102,light_rail_station,SYNTHETIC: U District Station,47.6598,-122.3143,,,,,,1 Line,Sound Transit,st:900102,2026-11-10T00:00:00Z
+fac_osm_bike_103,bicycle_rack,SYNTHETIC: Ave Bike Rack North,47.6580,-122.3130,4125 University Way NE,8,,,,,OpenStreetMap,osm:900103,2026-11-20T00:00:00Z
 fac_sea_lot_104,car_parking_lot,SYNTHETIC: U-District Public Lot A,47.6587,-122.3142,4210 Brooklyn Ave NE,35,$4.00/hr,Mo-Su 06:00-23:00,,,City of Seattle,sea:900104,2026-11-30T00:00:00Z
 fac_sea_gar_105,parking_garage,SYNTHETIC: Chinatown Gate Garage,47.5978,-122.3254,615 S Weller St,120,,Mo-Su 07:00-22:00,,,City of Seattle,sea:900105,2026-11-30T00:00:00Z
 fac_sea_str_106,street_parking,SYNTHETIC: S King St Metered Curb,47.5982,-122.3249,600 S King St,,,,2-hr limit Mo-Sa 08:00-18:00,,City of Seattle,sea:900106,2026-11-30T00:00:00Z

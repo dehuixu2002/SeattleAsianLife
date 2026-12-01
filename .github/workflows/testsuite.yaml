@@ -46,7 +46,7 @@ jobs:
           fi
 
       - name: Install package
-        run: python -m pip install --no-deps .
+        run: python -m pip install --no-deps --no-build-isolation .
 
       - name: Run linter (Ruff)
         run: ruff check .

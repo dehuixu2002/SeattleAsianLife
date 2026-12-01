@@ -5,3 +5,4 @@ sal_osm_node_900003,SYNTHETIC: Campus Asian Market,grocery,asian,4205 Brooklyn A
 sal_osm_node_900004,SYNTHETIC: Emerald Tea Pavilion,cultural,chinese,1300 S King St,Seattle,98144,,,,https://example.invalid/pavilion,Tu-Su 10:00-17:00,OpenStreetMap,osm:node/900004,2026-11-20T00:00:00Z
 sal_osm_node_900005,SYNTHETIC: New Opening Dumpling Bar,restaurant,chinese,4310 University Way NE,Seattle,98105,47.6596,-122.3131,18.0,,,OpenStreetMap,osm:node/900005,2026-11-20T00:00:00Z
 sal_osm_node_900006,SYNTHETIC: Harbor Dim Sum,restaurant,chinese,610 S Weller St,Seattle,98104,47.5975,-122.3258,24.0,https://example.invalid/dimsum,We-Su 10:00-15:00,OpenStreetMap,osm:node/900006,2026-11-20T00:00:00Z
+sal_osm_node_900007,SYNTHETIC: Northgate Pho Kitchen,restaurant,vietnamese,10505 Meridian Ave N,Seattle,98133,47.7085,-122.3235,16.0,https://example.invalid/pho,Mo-Su 11:00-21:00,OpenStreetMap,osm:node/900007,2026-11-20T00:00:00Z

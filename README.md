@@ -33,7 +33,7 @@ A searchable Python guide to Asian restaurants, cafés, grocery stores, and cult
 ```bash
 conda env create -f environment.yaml
 conda activate seattle-asian-life
-python -m pip install -e ".[dev]" --no-build-isolation
+python -m pip install --no-deps --no-build-isolation -e .
 ```
 
 ### Option B: Existing Python (`>=3.10`) Virtual Environment

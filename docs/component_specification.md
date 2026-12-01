@@ -6,362 +6,264 @@
 
 ## 1. Software Components
 
-SeattleAsianLife follows a modular `src`-layout Python package design (`src/SeattleAsianLife/`) that separates data ingestion, data processing, geospatial and transportation accessibility, food inspection integration, search logic, and user interface presentation.
+SeattleAsianLife follows a modular `src`-layout Python package design (`src/SeattleAsianLife/`) separating general data ingestion/cleaning, food inspection integration, geospatial and transportation accessibility, destination search, and presentation.
 
-Shared schema constants, record contracts, and exceptions live in `models.py`. Module names and interfaces below are proposed for team review and may be refined during implementation.
+Shared schema constants, Pandas dtype definitions, distance constants, lightweight validators, and typed return contracts live in `src/SeattleAsianLife/models.py`.
 
-### Component 1 — Data Loader
+### Component 1 — General Data Loader (Shared Utilities, Places & Transportation)
 
 - **Proposed module:** `src/SeattleAsianLife/data_loader.py`
-- **Purpose:** Acquire place, food safety inspection, and transportation facility datasets from supported local files or verified public endpoints and deliver raw tabular inputs with provenance metadata.
+- **Purpose:** Provide shared CSV/JSON/GeoJSON file-loading utilities and load raw place and transportation facility datasets with provenance metadata.
 
 **Inputs:**
 
-- Local CSV/JSON/GeoJSON/GTFS files or verified public data endpoints
-- Source configuration and required field definitions
+- Local snapshot paths (`str | Path`) or verified endpoint sources
+- Required column definitions from `models.py`
 
 **Outputs:**
 
-- Raw place DataFrame
-- Raw inspection DataFrame
-- Raw transportation facility DataFrame(s)
-- Available source, license attribution, and retrieval metadata
+- `(raw_df, SourceMetadata)` for places and transportation facilities
+- Raises `DataLoadError` on unreadable files, malformed formats, or missing required columns
 
 **Responsibilities:**
 
-- Read supported data formats (CSV, JSON, GeoJSON, GTFS `stops.txt`/`routes.txt`).
-- Validate the presence of required source columns.
-- Raise explicit retrieval/validation errors (`DataLoadError`) for inaccessible sources or malformed input.
-- Preserve reproducible access and retrieval timestamps.
+- Provide shared tabular/JSON reading helpers (`read_csv_records`, `read_json_records`) reusable by `inspections.py`.
+- Load place and transportation facility snapshots (`load_places`, `load_transportation_facilities`).
+- Validate required columns via `validate_required_columns`.
+- Attach `SourceMetadata` (`source`, `format`, `retrieved_at`, `record_count`, optional `license`, `attribution`).
 
 **Suggested interfaces:**
 
-- `load_places(source: str | Path) -> tuple[pd.DataFrame, dict[str, Any]]`
-- `load_inspections(source: str | Path) -> tuple[pd.DataFrame, dict[str, Any]]`
-- `load_transportation_facilities(source: str | Path, facility_source_type: str) -> tuple[pd.DataFrame, dict[str, Any]]`
+- `read_csv_records(source: str | Path, dtypes: Mapping[str, str] | None = None) -> pd.DataFrame`
+- `load_places(source: str | Path) -> tuple[pd.DataFrame, SourceMetadata]`
+- `load_transportation_facilities(source: str | Path, facility_source_type: str) -> tuple[pd.DataFrame, SourceMetadata]`
 
-### Component 2 — Data Cleaning and Integration
+### Component 2 — General Data Cleaning and Normalization (Places & Transportation)
 
 - **Proposed module:** `src/SeattleAsianLife/data_processing.py`
-- **Purpose:** Transform raw place, inspection, and transportation datasets into consistent, validated, deduplicated records.
+- **Purpose:** Provide shared text/address normalization helpers and clean raw place and transportation datasets into canonical contracts.
 
 **Inputs:**
 
-- Raw place DataFrame
-- Raw inspection DataFrame
-- Raw transportation facility DataFrame(s)
-- Field mappings and normalization rules
+- Raw place DataFrame (`raw_places`) or raw transportation facility DataFrame (`raw_facilities`)
 
 **Outputs:**
 
-- Cleaned place DataFrame
-- Cleaned inspection DataFrame
-- Cleaned transportation facility DataFrame
-- Records flagged for curator review (invalid rows, missing coordinates, duplicates)
+- `(cleaned_df, flagged_review_df)` conforming to `PLACES_COLUMNS` / `PLACES_DTYPES` or `FACILITIES_COLUMNS` / `FACILITIES_DTYPES`
 
 **Responsibilities:**
 
-- Normalize text, category labels, and street addresses.
-- Parse and validate numeric fields (coordinates, prices, capacities, scores) and dates.
-- Identify invalid and duplicate records without silently dropping conflicting provenance.
-- Maintain missing optional values (`pd.NA` / `None`) without inventing prices, capacities, or rates.
-- Normalize transportation datasets into the shared transportation facility contract while keeping unrelated facility-specific attributes optional.
+- Provide shared normalization helpers (`normalize_text`, `normalize_address`) reusable by `inspections.py`.
+- Preserve leading zeros on identifiers, postal codes (`zip_code`), and transit `route_ids` using Pandas `"string"` dtype.
+- Preserve missing optional attributes (`price`, `capacity`, `parking_rate`, `latitude`, `longitude`) as `pd.NA` without inventing defaults.
+- Flag invalid coordinates, missing required fields, and duplicates into `flagged_review_df`.
 
 **Technology choice:**
 
-Pandas (`>=2.2`) is the proposed library for the initial implementation.
-
-Our Technology Review compared Pandas (`3.1.2`), Polars (`1.44.2`), and DuckDB (`2.0.1`) using identical synthetic input datasets. All three implementations produced the expected output, including eight input places, six cleaned places, two missing prices, and two places retained without matching inspection records. Runtime and memory usage were not benchmarked. Pandas is proposed for readability, ecosystem maturity, and modular Python development.
+Pandas (`>=2.2`) is the proposed library for the initial implementation. Our Technology Review compared Pandas (`3.1.2`), Polars (`1.44.2`), and DuckDB (`2.0.1`) on synthetic data; all three produced identical validated output (8 input places → 6 cleaned places, 2 missing prices, 2 unmatched places). Runtime and memory were not benchmarked.
 
 **Suggested interfaces:**
 
 - `normalize_text(value: str | None) -> str`
 - `normalize_address(address: str | None) -> str`
 - `clean_places(raw_places: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]`
-- `clean_inspections(raw_inspections: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]`
 - `clean_transportation_facilities(raw_facilities: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]`
 
-### Component 3 — Place Search and Filtering
-
-- **Proposed module:** `src/SeattleAsianLife/search.py`
-- **Purpose:** Retrieve and filter destinations according to user-specified keyword, category, cuisine, budget, and optional proximity or accessibility criteria.
-
-**Inputs:**
-
-- Normalized place DataFrame
-- Optional keyword, category, cuisine, and maximum price
-- Optional origin coordinates and maximum straight-line radius (delegating distance math to `geospatial.py`)
-- Optional transportation accessibility filter constraints
-
-**Outputs:**
-
-- Filtered place DataFrame (with computed straight-line distance column when origin is supplied)
-- Explicit empty DataFrame when no records match
-
-**Responsibilities:**
-
-- Support case-insensitive keyword searches across name, cuisine, category, and address.
-- Filter places by normalized category and cuisine.
-- Enforce price constraints strictly on confirmed numeric prices (unknown prices never satisfy `max_price`).
-- Delegate geographic distance calculation to `geospatial.py` and clearly distinguish straight-line proximity from walking/driving time.
-- Return empty results cleanly without unhandled exceptions.
-
-**Suggested interface:**
-
-- `search_places(places: pd.DataFrame, keyword: str | None = None, category: str | None = None, cuisine: str | None = None, max_price: float | None = None, origin: tuple[float, float] | None = None, max_distance_km: float | None = None) -> pd.DataFrame`
-
-### Component 4 — Inspection Manager
+### Component 3 — Inspection Manager (Food Inspection Integration)
 
 - **Proposed module:** `src/SeattleAsianLife/inspections.py`
-- **Purpose:** Safely associate places with food safety establishments and provide ordered, source-attributed inspection histories.
+- **Purpose:** Own inspection-specific acquisition, normalization, establishment-to-place entity matching, multi-violation grouping, and chronological history retrieval.
 
 **Inputs:**
 
-- Normalized place records
-- Cleaned inspection records
-- Validated matching relationships
+- Raw King County snapshot path (`str | Path`) or `raw_inspections` DataFrame
+- Normalized `places_df` (`PLACES_COLUMNS`) and `inspections_df` (`INSPECTIONS_COLUMNS`)
+- Place identifier (`place_id`) and `matches_df` (`MATCHES_COLUMNS`)
 
 **Outputs:**
 
-- Place-to-establishment matching DataFrame (`confirmed`, `uncertain`, `unmatched`)
-- Grouped inspection history ordered chronologically
-- Most recent available inspection summary
-- Source attribution and explicit availability status (`available`, `unavailable`, `uncertain`)
+- `(raw_inspections_df, SourceMetadata)` from `load_inspections`
+- `(cleaned_inspections_df, flagged_review_df)` from `clean_inspections`
+- `matches_df` (`MATCHES_COLUMNS`) from `match_inspections`
+- `InspectionHistoryResult` from `get_inspection_history`
+- `InspectionSummary` from `get_latest_inspection`
 
 **Responsibilities:**
 
-- Match places with inspection establishments using normalized names and addresses without automatically merging uncertain matches.
-- Group multiple violation rows belonging to the same `inspection_serial_num`.
-- Order inspection history descending by `inspection_date`.
-- Preserve official findings, scores, grades, and disclaimers that historical records reflect conditions on the inspection date.
-- Distinguish missing/unmatched records from retrieval failures and never interpret missing records as satisfactory food safety.
+- Acquire and normalize King County food inspection records (`load_inspections`, `clean_inspections`), reusing shared file/text helpers from Components 1–2.
+- Match places to inspection establishments (`confirmed`, `uncertain`, `unmatched`) without auto-merging `uncertain` matches.
+- Group multiple violation rows sharing the same `inspection_serial_num` into a single `InspectionEvent` with `violations: list[ViolationRecord]`.
+- Sort history descending by `inspection_date` (`YYYY-MM-DD`).
+- Return explicit status semantics (`available`, `unavailable`, `uncertain`, `error`) and `INSPECTION_DISCLAIMER`; never interpret missing records as satisfactory food safety.
 
 **Suggested interfaces:**
 
+- `load_inspections(source: str | Path) -> tuple[pd.DataFrame, SourceMetadata]`
+- `clean_inspections(raw_inspections: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]`
 - `match_inspections(places: pd.DataFrame, inspections: pd.DataFrame) -> pd.DataFrame`
-- `get_inspection_history(place_id: str, inspections: pd.DataFrame, matches: pd.DataFrame) -> dict[str, Any]`
-- `get_latest_inspection(place_id: str, inspections: pd.DataFrame, matches: pd.DataFrame) -> dict[str, Any]`
+- `get_inspection_history(place_id: str, inspections: pd.DataFrame, matches: pd.DataFrame) -> InspectionHistoryResult`
+- `get_latest_inspection(place_id: str, inspections: pd.DataFrame, matches: pd.DataFrame) -> InspectionSummary`
+
+### Component 4 — Place Search and Filtering
+
+- **Proposed module:** `src/SeattleAsianLife/search.py`
+- **Purpose:** Filter and sort destinations by keyword, category, cuisine, confirmed budget, and optional straight-line proximity in meters.
+
+**Inputs:**
+
+- Normalized `places: pd.DataFrame` (`PLACES_COLUMNS`)
+- Optional `keyword: str | None`, `category: PlaceCategory | None`, `cuisine: str | None`, `max_price: float | None`
+- Optional `origin: tuple[float, float] | None` (WGS84 `(lat, lon)`), `max_distance_m: float | None` (canonical meters)
+
+**Outputs:**
+
+- `SearchResult` (`status` in `{"results", "empty", "invalid_origin", "error"}`, `total_count`, `places: list[PlaceSearchRecord]`, `distance_unit="meters"`, optional `origin`, `distance_caveat`, `message`)
+
+**Responsibilities:**
+
+- Case-insensitive keyword matching across `name`, `cuisine`, `category`, `address`.
+- Filter by normalized category and cuisine.
+- Enforce `price.notna() & (price <= max_price)` so unknown prices (`pd.NA`) never satisfy budget filters.
+- Delegate distance computation to `geospatial.calculate_distance` (in meters), filtering `distance_m <= max_distance_m` and excluding unlocated rows when a radius filter is active.
+- Return `status="empty"` with `places=[]` when zero rows match, and `status="invalid_origin"` if `origin` fails `validate_coordinates`.
+
+**Suggested interface:**
+
+- `search_places(places: pd.DataFrame, keyword: str | None = None, category: PlaceCategory | None = None, cuisine: str | None = None, max_price: float | None = None, origin: tuple[float, float] | None = None, max_distance_m: float | None = None) -> SearchResult`
 
 ### Component 5 — Geospatial and Transportation Accessibility
 
 - **Proposed modules:** `src/SeattleAsianLife/geospatial.py`, `src/SeattleAsianLife/accessibility.py`
-- **Purpose:** Provide reusable geographic distance calculations, radius-based spatial queries, and transportation accessibility summaries for destination search and visualization.
+- **Purpose:** Provide canonical meter-based Haversine distance math, radius spatial queries, and structured transportation accessibility summaries.
 
 **Inputs:**
 
-- Normalized place records or destination coordinates (`latitude`, `longitude`)
-- Origin coordinates (including optional predefined UW campus landmarks)
-- Normalized transportation facility records
-- Search radius in meters (`radius_m`)
-- Preferred transportation mode (`walking`, `cycling`, `transit`, `driving`) and optional facility filters
+- WGS84 `(latitude, longitude)` coordinates
+- Normalized `facilities: pd.DataFrame` (`FACILITIES_COLUMNS`)
+- `radius_m: float` (canonical internal unit: **meters**)
+- Optional `facility_type` or `mode: TransportationMode | None`
 
 **Outputs:**
 
-- Validated straight-line geographic distances (meters / kilometers)
-- Nearby transit stops (`bus_stop`, `light_rail_station`)
-- Nearby bicycle parking facilities (`bicycle_rack`)
-- Nearby automobile parking facilities (`car_parking_lot`, `parking_garage`, `street_parking`)
-- Transportation facility metadata (`capacity`, `parking_rate`, `operating_hours`, `restrictions`, `route_ids`) with source attribution
-- Explicit unavailable-data or invalid-coordinate statuses
+- `bool` from `validate_coordinates`
+- `float` (meters) from `calculate_distance` (raises `ValueError` on invalid coordinates)
+- `NearbyFacilitiesResult` from `find_nearby_facilities`, `get_nearby_transit_stops`, `get_nearby_bicycle_parking`, `get_nearby_car_parking`
+- `AccessibilitySummary` from `get_destination_accessibility`
 
 **Responsibilities:**
 
-- Validate latitude (`[-90, 90]`) and longitude (`[-180, 180]`) coordinates.
-- Calculate straight-line geographic distances (e.g., Haversine formula) cleanly and deterministically.
-- Perform radius-based spatial queries (including exact boundary inclusion `<= radius_m`) and sort nearby facilities by proximity.
-- Support filtering by `facility_type` (`bus_stop`, `light_rail_station`, `bicycle_rack`, `car_parking_lot`, `parking_garage`, `street_parking`).
-- Preserve dataset provenance (`source`, `source_id`, `updated_at`) for every facility returned.
-- Handle missing coordinates and empty transportation matches explicitly without crashing.
-- Clearly distinguish straight-line geographic distance from street/pedestrian network distance and travel time.
-- Avoid unsupported assumptions about real-time parking vacancy, bike rack occupancy, or live transit arrivals.
+- Validate finite WGS84 coordinates (`-90 <= lat <= 90`, `-180 <= lon <= 180`, rejecting `None`/`NaN`/`bool`).
+- Compute straight-line Haversine distance in meters (`0.0` for identical coordinates).
+- Perform boundary-inclusive spatial filtering (`distance_m <= radius_m`) sorted ascending by `distance_m`.
+- Return explicit `status` (`"available"`, `"empty"`, `"invalid_coordinates"`, `"unavailable"`, `"error"`) and `DISTANCE_CAVEAT`.
+- Never treat static rack `capacity` or garage `DEA_STALLS` as real-time vacancy, and never represent missing parking data as proof that no parking exists.
 
 **Suggested interfaces (`geospatial.py`):**
 
-- `validate_coordinates(lat: float | None, lon: float | None) -> bool`
-- `calculate_distance(origin: tuple[float, float], destination: tuple[float, float]) -> float` (returns distance in meters)
-- `find_nearby_facilities(destination: tuple[float, float], facilities: pd.DataFrame, radius_m: float, facility_type: str | tuple[str, ...] | None = None) -> pd.DataFrame`
+- `validate_coordinates(lat: Any, lon: Any) -> bool`
+- `calculate_distance(origin: tuple[float, float], destination: tuple[float, float]) -> float`
+- `find_nearby_facilities(destination: tuple[float, float], facilities: pd.DataFrame, radius_m: float, facility_type: FacilityType | tuple[FacilityType, ...] | None = None) -> NearbyFacilitiesResult`
 
 **Suggested interfaces (`accessibility.py`):**
 
-- `get_nearby_transit_stops(destination: tuple[float, float], transit_data: pd.DataFrame, radius_m: float = 500.0) -> pd.DataFrame`
-- `get_nearby_bicycle_parking(destination: tuple[float, float], bicycle_parking_data: pd.DataFrame, radius_m: float = 300.0) -> pd.DataFrame`
-- `get_nearby_car_parking(destination: tuple[float, float], parking_data: pd.DataFrame, radius_m: float = 500.0) -> pd.DataFrame`
-- `get_destination_accessibility(place_id: str, place_coords: tuple[float | None, float | None], transportation_data: pd.DataFrame, radius_m: float = 500.0) -> dict[str, Any]`
+- `get_nearby_transit_stops(destination: tuple[float, float], transit_data: pd.DataFrame, radius_m: float = 500.0) -> NearbyFacilitiesResult`
+- `get_nearby_bicycle_parking(destination: tuple[float, float], bicycle_parking_data: pd.DataFrame, radius_m: float = 300.0) -> NearbyFacilitiesResult`
+- `get_nearby_car_parking(destination: tuple[float, float], parking_data: pd.DataFrame, radius_m: float = 500.0) -> NearbyFacilitiesResult`
+- `get_destination_accessibility(place_id: str, place_coords: tuple[float | None, float | None], transportation_data: pd.DataFrame, mode: TransportationMode | None = None, radius_m: float = 500.0) -> AccessibilitySummary`
 
 ### Component 6 — User Interface and Visualization
 
 - **Proposed module:** `src/SeattleAsianLife/app.py`
-- **Purpose:** Provide an accessible presentation layer for searching destinations, viewing inspection histories, exploring transportation accessibility, and rendering map visualizations.
+- **Purpose:** Render search interactions, place details, inspection histories, transportation accessibility views, and map markers while remaining decoupled from core logic.
 
 **Inputs:**
 
-- User search criteria, selected origin, and preferred transportation mode
-- Filtered place search results
-- Selected place details, inspection summaries, and transportation accessibility summaries
+- User search inputs, `PlaceSearchRecord`, `InspectionSummary` / `InspectionHistoryResult`, `AccessibilitySummary`
 
 **Outputs:**
 
-- Search results and comparison views
-- Place detail views with inspection history and source disclaimers
-- Transportation accessibility summaries (transit, bicycle parking, automobile parking)
-- Map visualization with distinguishable markers (restaurants, cafés, grocery stores, cultural destinations, transit stops, bicycle parking, automobile parking) and external directions links
-- Clear error and missing-information notices
+- `PlaceDetailSummary` (`place`, `inspection_summary`, `accessibility_summary`, `missing_fields`, optional `map_url`, `directions_url`) and rendered UI views
 
 **Responsibilities:**
 
-- Accept search, budget, proximity, and transportation mode inputs.
-- Render results and facility markers cleanly while keeping UI logic decoupled from spatial and data-processing modules.
-- Communicate unavailable prices, missing inspections, static-only parking info, straight-line distance caveats, and data retrieval failures explicitly.
+- Convert internal meters to `km` (`meters / 1000.0`) or `mi` (`meters / 1609.344`) for display only while preserving `DISTANCE_CAVEAT`.
+- Render explicit notices for missing prices, `unavailable`/`uncertain` inspections, missing coordinates, `empty` facility searches, and `error` states.
+- Display distinguishable markers for destinations, transit stops, bicycle parking, and car parking where supported by the chosen UI framework.
 
-The final UI framework (e.g., Streamlit, Dash, or interactive web/CLI view) will be confirmed by team agreement before Workstream 4 implementation.
+**Suggested interface:**
+
+- `build_place_summary(place: PlaceSearchRecord, inspection_summary: InspectionSummary, accessibility_summary: AccessibilitySummary) -> PlaceDetailSummary`
+
+---
+
+### Canonical Distance, Missing-Value & Data Type Conventions
+
+- **Canonical distance unit:** **meters (`float`)** across all internal functions (`distance_m`, `radius_m`, `distance_unit="meters"`). Presentation converts using `METERS_PER_KM = 1000.0` or `METERS_PER_MILE = 1609.344`.
+- **Leading-zero preservation:** `place_id`, `source_id`, `inspection_id`, `establishment_id`, `inspection_serial_num`, `zip_code`, `parcel_number`, and `route_ids` use Pandas nullable `"string"` dtype (never numeric).
+- **Nullable numerics & dates:** `latitude`, `longitude`, `price`, `inspection_score`, `violation_points`, `match_score` use `"Float64"`; `capacity` uses `"Int64"`; `inspection_date` uses `"datetime64[ns]"` in cleaned DataFrames and ISO `YYYY-MM-DD` strings in `InspectionEvent`.
+- **Missing-value representation:** `""` in CSV -> `pd.NA`/`pd.NaT` in DataFrames -> `None` in public `TypedDict` returns.
+- **Status semantics:**
+  - `results` / `available`: valid query returned one or more records.
+  - `empty`: valid query completed with zero matches.
+  - `unavailable`: unmatched establishment or no transportation source/coverage.
+  - `uncertain`: ambiguous inspection candidate flagged for review (never shown as confirmed).
+  - `invalid_coordinates` / `invalid_origin`: missing or out-of-range coordinates.
+  - `error`: upstream load/validation failure (`DataLoadError`), distinct from `empty` or `unavailable`.
 
 ### Proposed Shared Data Model
 
-#### Place records
+*(Full required vs. optional column definitions, Pandas dtype dictionaries, and `TypedDict` contracts are maintained in `src/SeattleAsianLife/models.py`.)*
 
-| Field | Required | Description |
-| --- | --- | --- |
-| `place_id` | Yes (Internal) | Unique internal place identifier |
-| `name` | Yes | Place name |
-| `category` | Yes | Normalized category (`restaurant`, `cafe`, `grocery`, `cultural`, `other`) |
-| `cuisine` | No | Cuisine type, when available |
-| `address` | No | Street address |
-| `city`, `zip_code` | No | City and postal code |
-| `latitude`, `longitude` | No | WGS84 geographic coordinates |
-| `price` | No | Available estimated price (`pd.NA` when unknown) |
-| `website`, `opening_hours` | No | Optional website/menu URL and opening hours |
-| `source_id`, `source` | Yes | External identifier and original data provider |
-| `updated_at` | No | Data update or retrieval timestamp |
-
-#### Inspection records
-
-| Field | Required | Description |
-| --- | --- | --- |
-| `inspection_id` | Yes (Internal) | Unique internal inspection row identifier |
-| `establishment_id` | Yes (External) | Establishment identifier (`business_id` / `program_identifier`) |
-| `inspection_serial_num` | Yes (External) | Inspection event identifier shared across multiple violation rows |
-| `business_name` | Yes | Business name in inspection dataset |
-| `address`, `city`, `zip_code` | No | Establishment address fields |
-| `inspection_date` | Yes | Date of inspection |
-| `inspection_result` | No | Official inspection result |
-| `inspection_score`, `grade` | No | Official numeric score and grade |
-| `violation_type`, `violation_description`, `violation_points` | No | Violation details (grouped by `inspection_serial_num` in `inspections.py`) |
-| `source` | Yes | `"Public Health - Seattle & King County"` |
-
-#### Matching relationships
-
-| Field | Required | Description |
-| --- | --- | --- |
-| `place_id` | Yes | Internal place identifier |
-| `establishment_id` | No | Associated inspection-source establishment (`NA` if unmatched) |
-| `match_status` | Yes | `"confirmed"`, `"uncertain"`, or `"unmatched"` |
-| `match_method` | Yes | Method used to establish the relationship |
-| `match_score` | No | Similarity score for curator review |
-
-#### Transportation facility records
-
-Supported `facility_type` values: `bus_stop`, `light_rail_station`, `bicycle_rack`, `car_parking_lot`, `parking_garage`, `street_parking`.
-
-| Field | Required | Applicable Facility Types | Description |
-| --- | --- | --- | --- |
-| `facility_id` | Yes (Internal) | All | Unique internal transportation facility identifier |
-| `facility_type` | Yes | All | One of the six supported facility types above |
-| `name` | Yes | All | Stop, station, lot/garage, or location name |
-| `latitude`, `longitude` | Yes | All | WGS84 geographic coordinates required for spatial queries |
-| `address` | No | Parking / stations | Street address or cross-street description |
-| `capacity` | No | `bicycle_rack`, `car_parking_lot`, `parking_garage` | Static rack capacity or stall count (never live availability) |
-| `parking_rate` | No | Car parking | Posted parking rate text or hourly rate when available |
-| `operating_hours` | No | Car parking / transit | Posted operating hours when available |
-| `restrictions` | No | `street_parking`, parking lots | Time limits, permit zones, or peak-hour restrictions |
-| `route_ids` | No | `bus_stop`, `light_rail_station` | Comma-separated or list of served route identifiers (from GTFS) |
-| `source` | Yes | All | Original provider (e.g., `"King County Metro"`, `"Sound Transit"`, `"City of Seattle"`, `"OpenStreetMap"`) |
-| `source_id` | Yes | All | External identifier (`stop_id`, `OBJECTID`, `osm_id`) |
-| `updated_at` | No | All | Dataset update or retrieval timestamp |
-
-> Facility-specific optional columns remain `pd.NA`/`None` for unrelated facility types (e.g., `route_ids` is `NA` for parking lots; `parking_rate` is `NA` for bus stops).
+- **Place records (`PLACES_COLUMNS`):** `place_id` (required internal), `name` (required), `category` (required), `source` (required), `source_id` (required external); optional `cuisine`, `address`, `city`, `zip_code`, `latitude`, `longitude`, `price`, `website`, `opening_hours`, `updated_at`.
+- **Inspection records (`INSPECTIONS_COLUMNS`):** `inspection_id` (required internal), `establishment_id` (required external), `inspection_serial_num` (required external), `business_name` (required), `inspection_date` (required), `inspection_result` (required), `source` (required); optional `address`, `city`, `zip_code`, `inspection_type`, `inspection_score`, `grade`, `inspection_closed_business`, `violation_type`, `violation_description`, `violation_points`.
+- **Matching relationships (`MATCHES_COLUMNS`):** `place_id`, `establishment_id` (nullable), `match_status` (`confirmed` | `uncertain` | `unmatched`), `match_method`, `match_score`.
+- **Transportation facility records (`FACILITIES_COLUMNS`):** `facility_id` (required internal), `facility_type` (required: `bus_stop`, `light_rail_station`, `bicycle_rack`, `car_parking_lot`, `parking_garage`, `street_parking`), `name` (required), `latitude` (required), `longitude` (required), `source` (required), `source_id` (required external); optional `address`, `capacity` (`Int64`), `parking_rate`, `operating_hours`, `restrictions`, `route_ids`, `updated_at`.
 
 ## 2. Component Interactions to Accomplish Use Cases
 
 ### Component Architecture and Data Flow
 
 ```text
-Place Data          -> Data Loader -> Data Processing -> Normalized Places
-Inspection Data     -> Data Loader -> Data Processing -> Normalized Inspections
-Transportation Data -> Data Loader -> Data Processing -> Normalized Facilities
+Place Snapshots          -> General Data Loader & Processing -> Normalized Places
+Transportation Snapshots -> General Data Loader & Processing -> Normalized Facilities
+Inspection Snapshots     -> Inspection Manager (load/clean)  -> Normalized Inspections
 
-Normalized Places + Geospatial (`geospatial.py`)        -> Place Search (`search.py`)
-Normalized Places + Normalized Inspections              -> Inspection Manager (`inspections.py`)
-Normalized Facilities + Geospatial (`geospatial.py`)    -> Accessibility Component (`accessibility.py`)
+Normalized Places + Geospatial (`geospatial.py`)        -> Place Search (`search.py`) -> SearchResult
+Normalized Places + Normalized Inspections              -> Inspection Manager (`inspections.py`) -> InspectionSummary / History
+Normalized Facilities + Geospatial (`geospatial.py`)    -> Accessibility (`accessibility.py`) -> AccessibilitySummary
 
-Place Search + Accessibility Component + Inspection Manager -> User Interface & Visualization (`app.py`)
+SearchResult + InspectionSummary + AccessibilitySummary -> User Interface (`app.py`) -> PlaceDetailSummary & Views
 ```
-
-Data ingestion, cleaning, spatial math, search, and inspection management remain strictly decoupled from `app.py` so every core component can be tested independently offline.
 
 ### End-to-End Walkthrough: Finding a Convenient, Clean Chinese Restaurant (UC1 + UC6)
 
-**Related use cases:** UC1 (`#9`, `#15`) and UC6 (Evaluating Transportation Accessibility).
-
-1. **Ingestion & Cleaning:** `data_loader.py` loads place, inspection, and transportation datasets; `data_processing.py` standardizes fields, flags invalid rows, and produces `places_df`, `inspections_df`, and `facilities_df`.
-2. **Search & Proximity Filtering:** The user enters `"Chinese"`, a budget limit (`max_price=20`), and a UW campus origin in `app.py`. `search.py` filters matching restaurants with confirmed prices `<= 20` and calls `geospatial.calculate_distance` to sort by straight-line proximity.
-3. **Inspection Lookup:** The user selects a restaurant. `inspections.py` resolves `matches_df` and retrieves the grouped, chronologically sorted inspection history (or an explicit `"unavailable"` status).
-4. **Transportation Accessibility Lookup:** `accessibility.py` invokes `geospatial.find_nearby_facilities` around the restaurant's coordinates to return nearby bus stops, Link light rail stations, bicycle racks, and parking lots/garages sorted by straight-line distance.
-5. **Presentation:** `app.py` displays the restaurant details, dated inspection history with official attribution, nearby transit/bike/car parking options on a map with distinguishable markers, an external directions link, and explicit caveats for straight-line distance and static parking data.
+1. `data_loader.py` and `data_processing.py` load and normalize place and transportation snapshots into `places_df` and `facilities_df`.
+2. `inspections.py` loads and normalizes inspection snapshots into `inspections_df` and builds `matches_df` (`confirmed` / `uncertain` / `unmatched`).
+3. The user searches `"Chinese"` with `max_price=20.0` and a UW origin; `search.py` returns `SearchResult` (excluding unknown prices, computing straight-line `distance_m` via `geospatial.py`).
+4. For a selected place, `inspections.py` returns `InspectionHistoryResult` / `InspectionSummary`, and `accessibility.py` invokes `geospatial.find_nearby_facilities` (`radius_m=500.0`) to return `AccessibilitySummary`.
+5. `app.py` calls `build_place_summary` and renders results, `INSPECTION_DISCLAIMER`, `DISTANCE_CAVEAT`, map markers, and explicit missing-data notices.
 
 ## 3. Preliminary Plan, Priorities, and Proposed Ownership
 
 ### Proposed Feature Priorities (Subject to Team Review)
 
-- **P0 — Core Features:** Place discovery and search; category filtering; official food safety inspection integration; geographic distance calculation; nearby bus stops and light rail stations; clear handling of missing information.
+- **P0 — Core Features:** Place discovery and search; category filtering; official food safety inspection integration; geographic distance calculation (meters); nearby bus stops and light rail stations; explicit missing-information handling.
 - **P1 — Extended Features:** Bicycle parking rack discovery; public parking lot and garage discovery; street parking information; parking rates and restrictions where supported; transportation map markers; combined destination and accessibility filtering.
 - **P2 — Optional Features:** Pedestrian and bicycle network routing; estimated travel times; detailed transit route schedules; advanced parking filters; multi-destination trip planning.
-- **Future Work:** Real-time parking availability; real-time transit arrivals; dynamic multimodal route optimization; user-contributed reviews (#19).
+- **Future Work:** Real-time parking availability; real-time transit arrivals; dynamic multimodal route optimization; community reviews (#19).
 
 ### Proposed Team Ownership (On Hold — Pending Team Confirmation)
 
-To keep transportation data acquisition, spatial calculations, and map rendering clearly separated:
+To keep general data processing, inspection integration, spatial calculations, and map rendering clearly separated:
 
-- **David Xu (`dehuixu2002`) — Technical Lead and Core Developer**
-  - Architecture and shared interface contracts (`models.py`)
-  - Repository and branch management, GitHub Actions CI, and package/dependency management
-  - Place Search and Filtering (`search.py`)
-  - Geospatial and Transportation Accessibility (`geospatial.py`, `accessibility.py`)
-  - Cross-component integration, end-to-end testing, and release preparation
-- **Wentao Yan (`Yan15T`) — Data Engineering**
-  - Place data acquisition (`data_loader.py`)
-  - Transportation data acquisition and normalization, in coordination with David
-  - Data cleaning, standardization, deduplication, and provenance (`data_processing.py`)
-  - Data-processing unit tests
-- **Evan Fan (`EvanFan1213`) — Food Inspection Integration**
-  - Food inspection data acquisition and processing support
-  - Entity matching, grouped inspection history, and availability status logic (`inspections.py`)
-  - Matching and inspection unit tests
-- **Johnson Zhang (`xinyz62`) — User Interface and Visualization**
-  - Search interface, destination details, and inspection information display (`app.py`)
-  - Transportation accessibility display, map visualization, and distinguishable facility markers
-  - UI and integration tests
+- **David Xu (`dehuixu2002`) — Technical Lead & Search / Geospatial Accessibility (Proposed, On Hold):** Shared contracts (`models.py`), repository/CI/packaging, `search.py`, `geospatial.py`, `accessibility.py`, integration.
+- **Wentao Yan (`Yan15T`) — General Data Processing (Proposed, On Hold):** Shared file utilities, place and transportation snapshot acquisition & normalization (`data_loader.py`, `data_processing.py`), deduplication, provenance.
+- **Evan Fan (`EvanFan1213`) — Food Inspection Integration (Proposed, On Hold):** Inspection acquisition & normalization, entity matching, grouped inspection history (`inspections.py`).
+- **Johnson Zhang (`xinyz62`) — User Interface & Visualization (Proposed, On Hold):** Search UI, place details, inspection/accessibility views, map markers (`app.py`).
 
-### Testing Requirements (Including Geospatial & Accessibility)
+### Testing Requirements
 
-Unit and integration tests across the package must cover:
-
-1. Identical origin and destination coordinates returning `0.0` distance.
-2. Known Seattle coordinate pairs matching expected Haversine distances within tolerance.
-3. Invalid coordinates (out-of-range latitude/longitude) or missing (`NA`/`None`) coordinates handled safely without crashes.
-4. Radius-based facility searches returning only facilities within `radius_m`.
-5. Boundary conditions where a facility lies exactly on the search radius (`distance == radius_m`).
-6. Empty transportation search results returning clean empty DataFrames / `"unavailable"` notices.
-7. Sorting nearby facilities in ascending distance order.
-8. Missing parking capacity, missing parking rates, or missing `route_ids` preserved as unavailable rather than defaulted to `0`.
-9. Filtering across distinct `facility_type` values (`bus_stop`, `light_rail_station`, `bicycle_rack`, `car_parking_lot`, `parking_garage`, `street_parking`).
-10. End-to-end integration linking destination search (`search.py`), inspections (`inspections.py`), accessibility (`accessibility.py`), and presentation (`app.py`).
-
-### Preliminary Task Phases
-
-- **Priority 1 — Data and Design:** Confirm transportation/OSM snapshot acquisition strategy, verify schemas (`models.py`), finalize UI framework, and confirm team ownership.
-- **Priority 2 — Core Implementation:** Implement P0 modules (`data_loader.py`, `data_processing.py`, `inspections.py`, `geospatial.py`, `accessibility.py`, `search.py`, `app.py`) on separate feature branches, followed by P1 extensions.
-- **Priority 3 — Testing and Software Quality:** Implement unit tests for all 10 geospatial/accessibility cases plus data/search/inspection/UI edge cases; enforce docstrings, Ruff linting, and GitHub Actions CI.
-- **Priority 4 — Documentation and Delivery:** Complete README usage instructions, reproducible examples, data limitations, team contribution records, and final demonstration.
+Unit and integration tests must cover: identical coordinates (`0.0` m), known Seattle Haversine distances, invalid/missing coordinates, radius filtering (`<= radius_m`), exact boundary hits, empty transportation results, ascending distance sorting, missing parking capacities/rates, all 6 `facility_type` values, leading-zero identifier/postal preservation, unknown-price exclusion under `max_price`, multi-violation grouping, and end-to-end UI integration.
 
 ## References
 
@@ -369,4 +271,3 @@ Unit and integration tests across the package must cover:
 - [Project Use Cases](../use_cases.md)
 - [Project repository](https://github.com/dehuixu2002/SeattleAsianLife)
 - [Pandas documentation](https://pandas.pydata.org/docs/)
-- SeattleAsianLife Technology Review and synthetic data-cleaning experiment.

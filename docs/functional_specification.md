@@ -90,20 +90,20 @@ A single inspection (`inspection_serial_num`) may span multiple rows when multip
    - *URL:* <https://www.openstreetmap.org/> (via Nominatim/Overpass snapshots, ODbL 1.0).
    - *Coverage & fields:* Community-mapped bicycle parking (`amenity=bicycle_parking`, optional `capacity` and `bicycle_parking` rack type) and parking areas (`amenity=parking`). Static capacity tags do not reflect real-time bike rack occupancy.
 
-#### Candidate / Backup Transportation Sources
+#### Candidate / Further-Investigation & Unreliable Sources
 
-- **SDOT Bike Racks (`data.seattle.gov` catalog entries `hgdw-64h3`, `cbyb-69xx` / Seattle GIS manual export):** Catalog entries exist, though direct Socrata API/CSV endpoints (`/resource/hgdw-64h3.json` and `rows.csv`) returned `404 Not found` during verification. **Team policy:** retain and locally download/cache **both** OpenStreetMap `amenity=bicycle_parking` and any verified SDOT/Seattle GIS bike rack export as dual backup datasets in `data/raw/`.
-- **SDOT `SDOT_Bike_Facilities` (`FeatureServer`):** Verified as polyline bike-lane and multi-use trail segments rather than point bicycle parking racks; candidate for future P2 cycling-route features.
+- **SDOT Bike Racks (`data.seattle.gov` catalog entries `hgdw-64h3`, `cbyb-69xx`):** Catalog entries exist, though direct Socrata JSON/CSV endpoints (`/resource/hgdw-64h3.json` and `rows.csv`) returned `404 Not found` during verification. **Practical acquisition policy:** download and cache **both** OpenStreetMap `amenity=bicycle_parking` snapshots and any verified SDOT/Seattle GIS bike rack export as dual local backup files (`data/raw/`) rather than relying on unverified live API calls.
+- **SDOT `SDOT_Bike_Facilities` (`FeatureServer`):** Verified as polyline bike-lane and multi-use trail segments rather than point bicycle parking racks; optional candidate only for future P2 cycling-route features.
 - **SDOT `Metered Parking Rates` (`attu-rcw6`) / Blockface Curb Parking:** Listed on `data.seattle.gov`, requires schema verification before inclusion.
+- **Public Overpass API Servers (`overpass-api.de`, `overpass.kumi.systems`):** Observed returning `502 Gateway Timeout` / request timeouts under load; unreliable for live runtime queries and replaced by reproducible local snapshots in the initial implementation.
 - **Real-Time Transit Arrivals & Parking Occupancy (e.g., OneBusAway / GTFS-RT / Smart Parking Sensors):** Not verified or integrated in the current scope; reserved for Future Work.
 
-### 3.4 Data Integration and Limitations
+### 3.4 Practical Local-Snapshot Strategy & Limitations
 
-- Place and inspection records lack a shared primary key and will be associated using normalized business names and addresses; uncertain matches must be flagged for review rather than automatically merged.
-- Transportation facilities are associated with destinations by validated geographic coordinates (`latitude`, `longitude`) and radius queries, preserving each dataset's provenance (`source`, `source_id`, `updated_at`).
-- Straight-line (geographic) distance is not equivalent to actual sidewalk/street walking distance, cycling distance, or travel time and must be labeled accurately.
-- Bicycle parking capacity and public garage stall counts describe static facility capacity, **not** real-time availability.
-- Missing prices, unavailable inspection records, missing coordinates, unavailable transportation metadata, and failed data retrieval must be represented explicitly.
+- **Local-snapshot-first acquisition:** For the initial course implementation, place, inspection, and transportation datasets should be acquired into reproducible local snapshots (`data/raw/`) and normalized offline rather than requiring live external API calls on every search or test run.
+- **Entity matching & missing prices:** Place and inspection records lack a shared primary key and are linked using normalized names and addresses; uncertain matches are flagged for review rather than automatically merged. Because OpenStreetMap and King County datasets rarely contain reliable menu prices, budget filtering applies strictly when reliable price values exist and communicates missing real-world price coverage as a known limitation.
+- **Distance & capacity semantics:** Straight-line geographic distance (measured internally in meters) is not equivalent to actual sidewalk/street walking distance, cycling distance, or travel time. Bicycle parking capacity and public garage stall counts describe static facility capacity, **not** real-time availability.
+- **Explicit missing-state reporting:** Missing prices, unavailable inspection records, missing coordinates, unavailable transportation metadata, and failed data retrieval must be represented explicitly.
 
 ## 4. Functional Requirements and Use Cases
 
