@@ -92,7 +92,7 @@
   - **Required Unit Tests:** `tests/test_transportation_data.py`.
   - **Priority:** P0 (transit) / P1 (bike & car parking)
 
-- [ ] **TASK-C2 — Implement Geospatial Distance & Accessibility Queries (`geospatial.py`, `accessibility.py`)**
+- [x] **TASK-C2 — Implement Geospatial Distance & Accessibility Queries (`geospatial.py`, `accessibility.py`)**
   - **Related Requirements:** REQ-F-07, REQ-F-08, REQ-F-09, REQ-F-10
   - **Related Issues:** #7, #9, #10, #11, #15, #16, #17, #18 (User Stories #12, #13)
   - **Dependencies:** TASK-003 (`sample_facilities.csv`, `expected_outputs.json`)

@@ -72,13 +72,13 @@ def calculate_distance(origin: tuple[float, float], destination: tuple[float, fl
 
 def find_nearby_facilities(
     destination: tuple[float, float],
-    facilities: pd.DataFrame,
+    facilities: pd.DataFrame | None,
     radius_m: float,
     facility_type: FacilityType | tuple[FacilityType, ...] | None = None,
 ) -> NearbyFacilitiesResult:
     """Return valid facilities inside an inclusive radius with stable distance ordering.
 
-    Pass None at runtime for an unavailable dataset. A valid empty frame represents
+    Pass None for an unavailable dataset. A valid empty frame represents
     an available snapshot with no records. Invalid input produces an explicit status.
     """
     center = _coordinate_pair(destination)
@@ -117,7 +117,9 @@ def find_nearby_facilities(
     skipped = 0
     for row in selected.reindex(columns=FACILITIES_COLUMNS).to_dict("records"):
         coords = _coordinate_pair((row["latitude"], row["longitude"]))
-        if coords is None or row["facility_type"] not in FACILITY_TYPES or any(
+        if coords is None or not isinstance(row["facility_type"], str) or (
+            row["facility_type"] not in FACILITY_TYPES
+        ) or any(
             pd.isna(row[key]) or not str(row[key]).strip()
             for key in ("facility_id", "name", "source", "source_id")
         ):
