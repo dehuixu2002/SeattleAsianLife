@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import json
 from collections import defaultdict
@@ -49,6 +50,61 @@ _STREET_CATEGORIES = {
     "Unrestricted Parking", "Time Limited Parking",
 }
 _OFFSTREET_TYPES = {"GARAGE": "parking_garage", "SURFACE LOT": "car_parking_lot"}
+_SEATTLE_REQUIRED_FIELDS: dict[str, tuple[str, ...]] = {
+    "seattle_offstreet": ("FAC_TYPE",),
+    "seattle_street": ("PARKING_CATEGORY",),
+    "seattle_bike": ("CURRENT_STATUS",),
+}
+
+
+def resolve_manifest_snapshot(
+    manifest_path: str | Path, *, verify_checksum: bool = True,
+) -> tuple[Path, dict[str, Any]]:
+    """Resolve and optionally SHA-256 verify a versioned snapshot file from its manifest."""
+    manifest_file = Path(manifest_path)
+    try:
+        manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise DataLoadError(f"Could not read manifest {manifest_file}: {exc}") from exc
+    if not isinstance(manifest, dict) or not _text(manifest.get("file")):
+        raise DataLoadError(f"Manifest {manifest_file} is missing a valid 'file' reference.")
+    data_name = str(manifest["file"])
+    manifest_dir = manifest_file.resolve().parent
+    resolved = (manifest_dir / data_name).resolve()
+    if resolved.parent != manifest_dir:
+        raise DataLoadError(f"Manifest {manifest_file} references a file outside its directory.")
+    if not resolved.is_file():
+        raise DataLoadError(
+            f"Snapshot file {resolved} referenced by {manifest_file} does not exist."
+        )
+    if verify_checksum:
+        expected_sha = _text(manifest.get("sha256"))
+        if expected_sha is None:
+            raise DataLoadError(f"Manifest {manifest_file} is missing required 'sha256' checksum.")
+        actual_sha = hashlib.sha256(resolved.read_bytes()).hexdigest()
+        if actual_sha != expected_sha:
+            raise DataLoadError(
+                f"Checksum mismatch for {resolved}: expected {expected_sha}, got {actual_sha}."
+            )
+    return resolved, manifest
+
+
+def load_transportation_snapshot(
+    manifest_path: str | Path,
+    facility_source_type: str | None = None,
+    *,
+    verify_checksum: bool = True,
+) -> tuple[pd.DataFrame, dict[str, Any]]:
+    """Load the versioned snapshot referenced by a manifest after checksum verification."""
+    data_path, manifest = resolve_manifest_snapshot(
+        manifest_path, verify_checksum=verify_checksum,
+    )
+    inferred_kind = facility_source_type
+    if inferred_kind is None:
+        stem = Path(manifest_path).name.removesuffix(".manifest.json")
+        inferred_kind = stem if stem in _SOURCE_NAMES else "normalized_csv"
+    raw, _ = load_transportation_facilities(data_path, inferred_kind)
+    return raw, manifest
 
 
 def load_transportation_facilities(
@@ -111,8 +167,19 @@ def _gtfs_rows(archive: ZipFile, table: str, required: set[str]) -> Iterator[dic
         yield from reader
 
 
+def _gtfs_stop_signature(row: dict[str, Any]) -> tuple[str | None, ...]:
+    return (
+        _text(row.get("stop_name")),
+        _text(row.get("stop_lat")),
+        _text(row.get("stop_lon")),
+        _text(row.get("location_type")),
+        _text(row.get("parent_station")),
+    )
+
+
 def _read_gtfs(archive: ZipFile, kind: str) -> list[dict[str, Any]]:
     rail = kind == "sound_transit_gtfs"
+    facility_type = "light_rail_station" if rail else "bus_stop"
     route_type = "0" if rail else "3"
     route_ids = {
         row["route_id"] for row in _gtfs_rows(archive, "routes.txt", {"route_id", "route_type"})
@@ -123,16 +190,35 @@ def _read_gtfs(archive: ZipFile, kind: str) -> list[dict[str, Any]]:
         for row in _gtfs_rows(archive, "trips.txt", {"trip_id", "route_id"})
         if row["route_id"] in route_ids
     }
-    stops = {
-        row["stop_id"]: row for row in _gtfs_rows(
-            archive, "stops.txt", {"stop_id", "stop_name", "stop_lat", "stop_lon"},
-        ) if row["stop_id"]
-    }
+    stops: dict[str, dict[str, str]] = {}
+    stop_signatures: dict[str, tuple[str | None, ...]] = {}
+    conflicts: set[str] = set()
+    quarantined: list[dict[str, Any]] = []
+    for row in _gtfs_rows(archive, "stops.txt", {"stop_id", "stop_name", "stop_lat", "stop_lon"}):
+        stop_id = _text(row.get("stop_id"))
+        if stop_id is None:
+            quarantined.append(_record(
+                kind, None, facility_type,
+                row.get("stop_name"), row.get("stop_lat"), row.get("stop_lon"),
+            ))
+            continue
+        signature = _gtfs_stop_signature(row)
+        if stop_id not in stops:
+            stops[stop_id] = {**row, "stop_id": stop_id}
+            stop_signatures[stop_id] = signature
+        elif stop_signatures[stop_id] != signature:
+            conflicts.add(stop_id)
+    if conflicts:
+        raise DataLoadError(
+            f"Conflicting duplicate GTFS stop_id(s) in {kind}: {', '.join(sorted(conflicts))}"
+        )
+
     parents: dict[str, str] = {}
     if rail:
         for stop_id, stop in stops.items():
-            parent = stops.get(stop.get("parent_station", ""))
-            if parent and parent.get("location_type") == "1" and _coordinate_pair((
+            parent_id = _text(stop.get("parent_station"))
+            parent = stops.get(parent_id) if parent_id else None
+            if parent and _text(parent.get("location_type")) == "1" and _coordinate_pair((
                 parent["stop_lat"], parent["stop_lon"],
             )):
                 parents[stop_id] = parent["stop_id"]
@@ -140,20 +226,21 @@ def _read_gtfs(archive: ZipFile, kind: str) -> list[dict[str, Any]]:
     routes_by_stop: dict[str, set[str]] = defaultdict(set)
     for row in _gtfs_rows(archive, "stop_times.txt", {"trip_id", "stop_id"}):
         route = trips.get(row["trip_id"])
-        stop_id = row["stop_id"]
-        stop = stops.get(stop_id)
+        stop_id = _text(row.get("stop_id"))
+        stop = stops.get(stop_id) if stop_id else None
         if route is None or stop is None or stop.get("location_type") not in (None, "", "0", "1"):
             continue
         routes_by_stop[parents.get(stop_id, stop_id)].add(route)
 
-    return [
+    rows = [
         _record(
-            kind, stop_id, "light_rail_station" if rail else "bus_stop",
+            kind, stop_id, facility_type,
             stops[stop_id]["stop_name"], stops[stop_id]["stop_lat"], stops[stop_id]["stop_lon"],
             route_ids=";".join(sorted(routes)),
         )
         for stop_id, routes in sorted(routes_by_stop.items())
     ]
+    return [*rows, *quarantined]
 
 
 def _record(
@@ -214,8 +301,18 @@ def _read_seattle(payload: dict, kind: str) -> list[dict[str, Any]]:
         raise DataLoadError("Seattle GIS exports must use WGS84 longitude and latitude.")
 
     rows = []
+    required_fields = _SEATTLE_REQUIRED_FIELDS[kind]
     for feature in payload["features"]:
+        if not isinstance(feature, dict) or not isinstance(feature.get("properties"), dict):
+            raise DataLoadError(f"{kind} feature must include a JSON object 'properties' field.")
         props = feature["properties"]
+        missing = [field for field in required_fields if field not in props]
+        if missing:
+            raise DataLoadError(f"{kind} feature missing required field(s): {', '.join(missing)}")
+        if "OBJECTID" not in props and "id" not in feature and (
+            kind != "seattle_bike" or "UNITID" not in props
+        ):
+            raise DataLoadError(f"{kind} feature missing required identifier field: OBJECTID")
         geometry = feature.get("geometry") or {}
         values = geometry.get("coordinates") or []
         coords = _geojson_pair(values) if geometry.get("type") == "Point" else None
@@ -265,7 +362,11 @@ def _read_osm(payload: dict) -> list[dict[str, Any]]:
         raise DataLoadError("Expected a complete Overpass JSON response.")
     rows = []
     for element in payload["elements"]:
-        tags = element.get("tags", {})
+        if not isinstance(element, dict) or "type" not in element or "id" not in element:
+            raise DataLoadError("OSM element missing required 'type' or 'id' field.")
+        tags = element.get("tags") or {}
+        if not isinstance(tags, dict):
+            raise DataLoadError("OSM element 'tags' field must be an object.")
         if tags.get("amenity") != "bicycle_parking" or tags.get("access") in ("private", "no"):
             continue
         coords = element.get("center") or element
