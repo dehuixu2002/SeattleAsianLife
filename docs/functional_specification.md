@@ -157,7 +157,7 @@ The complete set of project use cases is maintained in [use_cases.md](../use_cas
 
 ## References
 
-- [Project repository](https://github.com/dehuixu2002/CSE583-SeattleAsianLife)
+- [Project repository](https://github.com/dehuixu2002/SeattleAsianLife)
 - [User Stories](../user_stories.md)
 - [Use Cases](../use_cases.md)
-- [GitHub Issues](https://github.com/dehuixu2002/CSE583-SeattleAsianLife/issues)
+- [GitHub Issues](https://github.com/dehuixu2002/SeattleAsianLife/issues)

@@ -282,6 +282,6 @@ The following tasks are organized in proposed priority order.
 
 - [Functional Specification](./functional_specification.md)
 - [Project Use Cases](../use_cases.md)
-- [Project repository](https://github.com/dehuixu2002/CSE583-SeattleAsianLife)
+- [Project repository](https://github.com/dehuixu2002/SeattleAsianLife)
 - [Pandas documentation](https://pandas.pydata.org/docs/)
 - SeattleAsianLife Technology Review and synthetic data-cleaning experiment.
