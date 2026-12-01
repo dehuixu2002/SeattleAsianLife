@@ -59,12 +59,13 @@ All three implementations produced outputs matching the expected reference CSV.
 
 ---
 
-## 4. Missing Original Artifacts (To Be Supplied by Team)
+## 4. Presentation & Remaining Experiment Artifacts
 
-The original Technology Review script, synthetic CSV files, and presentation slides are **not yet committed** to this repository. To preserve reproducibility and course documentation, the team should add the original files (without fabricating replacements) under `examples/technology_review/` and `docs/`:
+- **Presentation slides:** Archived at [technology_review_slides.pdf](./technology_review_slides.pdf).
+
+The original Technology Review script and synthetic CSV files are **not yet committed** to this repository. To preserve reproducibility and course documentation, the team should add the original files (without fabricating replacements) under `examples/technology_review/`:
 
 - `examples/technology_review/review.py` — original comparison runner script
 - `examples/technology_review/` — synthetic input CSV files, expected output CSV, and captured run output
 - `examples/technology_review/requirements.txt` (or separate environment notes) — pinning `pandas==3.1.2`, `polars==1.44.2`, `duckdb==2.0.1` separately from the main package `pyproject.toml`
 - `examples/technology_review/README.md` — exact reproduction instructions (`python review.py all`)
-- `docs/` — Technology Review presentation slides (if the team decides to archive them in the repo)
