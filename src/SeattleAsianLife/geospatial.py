@@ -96,7 +96,8 @@ def find_nearby_facilities(
         return result
     types = facility_type if isinstance(facility_type, tuple) else (facility_type,)
     if not _nonnegative_number(radius_m) or (
-        facility_type is not None and any(kind not in FACILITY_TYPES for kind in types)
+        facility_type is not None
+        and any(not isinstance(kind, str) or kind not in FACILITY_TYPES for kind in types)
     ):
         result.update(status="error", message="Expected a nonnegative radius and valid types.")
         return result
@@ -117,11 +118,13 @@ def find_nearby_facilities(
     skipped = 0
     for row in selected.reindex(columns=FACILITIES_COLUMNS).to_dict("records"):
         coords = _coordinate_pair((row["latitude"], row["longitude"]))
-        if coords is None or not isinstance(row["facility_type"], str) or (
-            row["facility_type"] not in FACILITY_TYPES
-        ) or any(
+        kind = row["facility_type"]
+        missing_identity = any(
             pd.isna(row[key]) or not str(row[key]).strip()
             for key in ("facility_id", "name", "source", "source_id")
+        )
+        if coords is None or not isinstance(kind, str) or kind not in FACILITY_TYPES or (
+            missing_identity
         ):
             skipped += 1
             continue

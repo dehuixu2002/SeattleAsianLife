@@ -88,7 +88,7 @@ def get_destination_accessibility(
     if center is None:
         summary["message"] = "Destination coordinates are invalid or missing."
         return summary
-    if mode is not None and mode not in TRANSPORTATION_MODES:
+    if mode is not None and (not isinstance(mode, str) or mode not in TRANSPORTATION_MODES):
         summary.update(status="error", message="Unknown transportation mode.")
         return summary
 
