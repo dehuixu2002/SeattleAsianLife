@@ -21,3 +21,7 @@ python -m SeattleAsianLife.discovery uw-discovery.html
 Open `uw-discovery.html` in your browser. Try Chinese cuisine and a $15 budget, then select the result to see the unmatched-inspection state. Clear the budget to compare two branches with the same name and different inspection histories.
 
 The sample listings, prices, and inspections are fictional. The package joins the two included CSV files by normalized name and address during export. The page filters the resulting listings in the browser. The interactive map loads Leaflet and OpenStreetMap online.
+
+### Open the local website
+
+After installation, run `seattle-asian-life`. To run directly from the repository in Ubuntu without installing, use `PYTHONPATH=src python3 -m SeattleAsianLife.app`. The command opens your browser and prints the local address. Press Ctrl+C in the terminal to stop the server.
