@@ -1,5 +1,6 @@
 """Offline tests for straight-line distances and inclusive facility searches."""
 
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -26,10 +27,28 @@ def test_invalid_coordinates(coords):
         calculate_distance(coords, ORIGIN)
 
 
-@pytest.mark.parametrize("radius", [-1, float("nan"), float("inf"), True, "500"])
-def test_invalid_radius_returns_error(radius):
+@pytest.mark.parametrize("radius", [-1, float("nan"), float("inf"), float("-inf"), True, "500"])
+def test_invalid_radius_returns_error_and_is_json_serializable(radius):
     facilities = pd.read_csv(FIXTURES / "sample_facilities.csv", dtype=FACILITIES_DTYPES)
-    assert find_nearby_facilities(ORIGIN, facilities, radius)["status"] == "error"
+    response = find_nearby_facilities(ORIGIN, facilities, radius)
+    assert response["status"] == "error"
+    assert response["radius_m"] is None
+    serialized = json.loads(json.dumps(response, allow_nan=False))
+    assert serialized["radius_m"] is None
+
+
+@pytest.mark.parametrize(
+    "bad_dest",
+    [(91, 0), (float("nan"), -122.3), (pd.NA, -122.3), (None, None), (1,)],
+)
+def test_invalid_destination_error_response_is_json_serializable(bad_dest):
+    facilities = pd.read_csv(FIXTURES / "sample_facilities.csv", dtype=FACILITIES_DTYPES)
+    response = find_nearby_facilities(bad_dest, facilities, float("nan"))
+    assert response["status"] == "invalid_coordinates"
+    assert response["destination"] is None
+    assert response["radius_m"] is None
+    serialized = json.loads(json.dumps(response, allow_nan=False))
+    assert serialized["destination"] is None
 
 
 def test_inclusive_boundary_sorting_zero_radius_and_no_mutation():

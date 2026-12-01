@@ -76,3 +76,50 @@ def test_modes_and_data_availability(facilities):
     broken = facilities.assign(latitude=pd.NA, facility_type=pd.NA)
     assert get_destination_accessibility("place", ORIGIN, broken)["status"] == "unavailable"
     assert get_nearby_transit_stops(ORIGIN, None)["status"] == "unavailable"
+
+
+@pytest.mark.parametrize("bad_coords", [(91, 0), (pd.NA, -122.3), (None, -122.3)])
+@pytest.mark.parametrize("bad_radius", [float("nan"), float("inf"), -10.0])
+def test_accessibility_error_responses_strict_json_serializable(facilities, bad_coords, bad_radius):
+    summary = get_destination_accessibility("place", bad_coords, facilities, radius_m=bad_radius)
+    assert summary["status"] == "invalid_coordinates"
+    assert summary["destination"] is None and summary["radius_m"] is None
+    serialized = json.loads(json.dumps(summary, allow_nan=False))
+    assert serialized["radius_m"] is None
+
+
+def test_accessibility_valid_and_nan_radius_strict_json_serializable(facilities):
+    valid = get_destination_accessibility("place", ORIGIN, facilities, radius_m=500.0)
+    assert json.loads(json.dumps(valid, allow_nan=False))["status"] == "available"
+
+    nan_radius = get_destination_accessibility("place", ORIGIN, facilities, radius_m=float("nan"))
+    assert nan_radius["status"] == "error"
+    assert nan_radius["radius_m"] is None
+    assert json.loads(json.dumps(nan_radius, allow_nan=False))["status"] == "error"
+
+
+def test_partial_transportation_source_availability(facilities):
+    # Transit-only snapshot distinguishes available transit from unloaded bike and car sources.
+    transit_only = facilities[facilities["facility_type"].isin(["bus_stop", "light_rail_station"])]
+    partial = get_destination_accessibility("sal_osm_node_900001", ORIGIN, transit_only)
+    assert partial["status"] == "available"
+    assert partial["source_availability"]["transit"]["status"] == "available"
+    assert partial["source_availability"]["bicycle_parking"]["status"] == "not_loaded"
+    assert partial["source_availability"]["car_parking"]["status"] == "not_loaded"
+    assert json.loads(json.dumps(partial, allow_nan=False))["status"] == "available"
+
+    # Loaded snapshot with 0 nearby facilities vs explicit source error are distinguished cleanly.
+    northgate_empty = get_destination_accessibility(
+        "sal_osm_node_900007",
+        (47.7085, -122.3235),
+        transit_only,
+        source_statuses={
+            "transit": "loaded",
+            "bicycle_parking": "not_loaded",
+            "car_parking": {"status": "error", "message": "Checksum mismatch"},
+        },
+    )
+    assert northgate_empty["source_availability"]["transit"]["status"] == "empty"
+    assert northgate_empty["source_availability"]["bicycle_parking"]["status"] == "not_loaded"
+    assert northgate_empty["source_availability"]["car_parking"]["status"] == "error"
+    assert "Checksum mismatch" in northgate_empty["source_availability"]["car_parking"]["message"]

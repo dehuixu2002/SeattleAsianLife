@@ -31,3 +31,15 @@ def test_search_and_accessibility_example():
     assert summary["bicycle_parking"][0]["parking_rate"] is None
     assert summary["car_parking"][0]["parking_rate"] == "$4.00/hr"
     assert "static" in summary["message"].lower()
+
+
+def test_search_and_accessibility_example_handles_nan_radius_gracefully():
+    process = subprocess.run(
+        [sys.executable, "examples/search_accessibility.py", "--facility-radius", "nan"],
+        cwd=ROOT, check=False, capture_output=True, text=True,
+    )
+    assert process.returncode != 0
+    assert "ValueError" not in process.stderr
+    output = json.loads(process.stdout)
+    assert output["selected_accessibility"]["status"] == "error"
+    assert output["selected_accessibility"]["radius_m"] is None
