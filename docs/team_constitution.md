@@ -1,82 +1,200 @@
-# SeattleAsianLife — Team Constitution (Proposed Draft)
+# SeattleAsianLife — Team Constitution & Development Responsibility Agreement
 
 **Course:** CSE 583 — Software Development for Data Scientists (Autumn 2026)  
 **Repository:** <https://github.com/dehuixu2002/SeattleAsianLife>  
-**Status:** **PROPOSED DRAFT (ON HOLD) — Ownership and working agreements are on hold pending review and explicit approval by all four team members.**
-
-> No team member is bound by these arrangements until reviewed, adjusted if needed, and approved by the team.
+**Status:** **PROPOSED FOR TEAM APPROVAL** — Remains provisional until all four team members independently confirm acceptance on the team agreement Pull Request.
 
 ---
 
-## 1. Team Members & Proposed Ownership (Unconfirmed)
+## 1. Proposed Team Responsibilities (Provisional)
 
-| Name | GitHub Username | Proposed Role & Workstream (Unconfirmed) |
-| --- | --- | --- |
-| David Xu | `dehuixu2002` | Technical Lead & Core Developer: architecture, shared contracts, CI/package setup, Place Search & Filtering (`search.py`), Geospatial & Transportation Accessibility (`geospatial.py`, `accessibility.py`), integration |
-| Wentao Yan | `Yan15T` | Data Engineering: place & transportation data acquisition (in coordination with David), cleaning, standardization, deduplication, provenance (`data_loader.py`, `data_processing.py`) |
-| Evan Fan | `EvanFan1213` | Food Inspection Integration: food inspection acquisition/processing, entity matching, inspection history & availability statuses (`inspections.py`) |
-| Johnson Zhang | `xinyz62` | User Interface & Visualization: search UI, destination details, inspection display, transportation accessibility display, map visualization & facility markers (`app.py`) |
+### David Xu — Technical Lead and Core Developer (`dehuixu2002`)
+
+**Primary responsibilities:**
+- System architecture and shared interface contracts (`models.py`)
+- Spec-driven development coordination
+- Repository and branch management
+- GitHub Actions and continuous integration
+- Python package configuration and dependency management
+- Search and filtering
+- Geographic distance calculations and spatial proximity queries
+- Transportation data acquisition and normalization
+- Public transit accessibility, bicycle parking discovery, and automobile parking discovery
+- Cross-component integration, end-to-end testing, and release preparation
+
+**Proposed modules:** `search.py`, `geospatial.py`, `accessibility.py`, `transportation_data.py`
+
+David will also maintain shared infrastructure and coordinate changes to public interfaces.
+
+### Wentao Yan — Place Data Engineering (`Yan15T`)
+
+**Primary responsibilities:**
+- Real-world place data acquisition and reproducible data snapshots
+- General-purpose data-loading utilities
+- Place data cleaning and normalization
+- Asian business and destination classification
+- Address and coordinate normalization
+- Duplicate detection and missing-value handling
+- Data provenance, attribution, and place data quality validation
+- Unit tests, docstrings, and relevant documentation
+
+**Proposed modules:** `data_loader.py`, `data_processing.py`
+
+**Primary deliverable:** A reproducible pipeline transforming raw place records into validated records conforming to the shared place-data contract.
+
+### Evan Fan — Food Inspection and Entity Matching (`EvanFan1213`)
+
+**Primary responsibilities:**
+- Acquisition of official King County food inspection data
+- Inspection-specific cleaning and normalization
+- Establishment name and address normalization
+- Place-to-establishment entity matching
+- `confirmed`, `uncertain`, and `unmatched` relationship handling
+- Grouping multiple violations associated with one inspection
+- Latest inspection retrieval and historical inspection retrieval
+- Validation of matching quality
+- Unit tests, docstrings, and relevant documentation
+
+**Proposed modules:** `inspection_processing.py`, `matching.py`, `inspections.py`
+
+**Primary deliverable:** A reliable inspection subsystem providing source-attributed inspection information for selected places. Missing or unmatched inspection records must never be presented as evidence of satisfactory food safety.
+
+### Johnson Zhang — Application and Visualization (`xinyz62`)
+
+**Primary responsibilities:**
+- Application framework selection, subject to team agreement (Streamlit is a candidate, not a mandatory framework; prefer a lightweight architecture suited to the course project)
+- Search interface and category, budget, and distance filter controls
+- Search results presentation and place detail views
+- Food inspection history and transportation accessibility presentation
+- Map visualization and transit, bicycle parking, and automobile parking markers
+- Empty-result and unavailable-information states
+- Application startup documentation
+- UI and application-level testing
+
+**Proposed modules:** `app.py`, `visualization.py`
+
+**Primary deliverable:** A usable application allowing users to discover destinations and understand available food safety and transportation information.
 
 ---
 
-## 2. Communication Expectations (Proposed)
+## 2. Workload Balance
 
-- **Primary asynchronous channel:** Team group chat / Slack / Discord (to be confirmed by the team) for daily blockers, PR review pings, and coordination.
-- **GitHub Issues & PRs:** All technical decisions, schema changes, and task status updates are documented on the relevant GitHub Issue or Pull Request so progress remains traceable.
-- **Response time:** Team members aim to respond to direct PR review requests or blocking questions within 24 hours (or notify the team in advance during busy exam/assignment weeks).
-
----
-
-## 3. Meeting and Stand-Up Arrangements (Proposed)
-
-- **Weekly sync:** One scheduled 30-minute team sync per week (in person or video) to review milestone progress, unblock dependencies, and align on integration interfaces.
-- **Lightweight async check-in:** Brief status update mid-week covering: (1) completed work, (2) next task, and (3) any blockers.
+- David will take additional responsibility for technical leadership, shared infrastructure, transportation functionality, and final integration.
+- The other three team members have approximately balanced workloads and independently own meaningful technical deliverables.
+- The team does not establish rigid contribution percentages or grading allocations.
+- Workload should be reassessed if a data source, technical dependency, or implementation task becomes unexpectedly difficult.
+- No team member is expected to complete another member's entire assigned component.
+- All members are responsible for understanding, reviewing, testing, and documenting their own contributions.
 
 ---
 
-## 4. Individual Responsibilities & Task Assignment (Proposed)
+## 3. Contract-First Parallel Development
 
-- Each member owns their proposed primary workstream while sharing responsibility for shared data contracts, code quality, unit/integration tests, docstrings, and final presentation preparation.
-- Transportation data acquisition (`data_loader.py`/`data_processing.py`), spatial calculations (`geospatial.py`/`accessibility.py`), and map rendering (`app.py`) remain clearly separated responsibilities across owners.
-- Task assignments in `.kiro/specs/seattle-asian-life/tasks.md` and GitHub Issues are **provisional** until confirmed by the team.
-- Any team member proposing a change to shared interfaces (`src/SeattleAsianLife/models.py` or `tests/fixtures/`) must notify the other three owners before merging.
+The team will follow contract-first development:
 
----
+1. Agree on shared data schemas and public function interfaces (`src/SeattleAsianLife/models.py`).
+2. Use shared synthetic fixtures and expected outputs (`tests/fixtures/`).
+3. Implement components independently on feature branches.
+4. Use mock services where another component is not yet available.
+5. Integrate real implementations incrementally.
+6. Verify the integrated application using automated tests.
 
-## 5. Git Workflow (Proposed)
+### Independent Development Inputs
 
-- **`main` branch protection:** Never commit directly to `main` once parallel feature development begins; never force-push or rewrite history on shared branches.
-- **Feature branches:** Develop in dedicated branches off `main` (e.g., `feature/data-processing`, `feature/inspections`, `feature/search-accessibility`, `feature/ui`, `chore/...`, `docs/...`).
-- **Small, focused commits:** Write clear, descriptive commit messages attributed to the actual author so individual contributions remain traceable in `git log`.
+- **Wentao (`Yan15T`):** Develops using raw place fixtures (`sample_places_raw.csv`) and the normalized place contract (`PLACES_COLUMNS`, `PLACES_DTYPES`).
+- **Evan (`EvanFan1213`):** Develops using normalized place fixtures (`sample_places_clean.csv`), raw/normalized inspection fixtures (`sample_inspections_raw.csv`, `sample_inspections_clean.csv`), match fixtures (`sample_matches.csv`), and `expected_outputs.json`.
+- **David (`dehuixu2002`):** Develops search, transportation acquisition/normalization, and spatial accessibility functions using normalized place and transportation fixtures (`sample_places_clean.csv`, `sample_facilities.csv`, `expected_outputs.json`).
+- **Johnson (`xinyz62`):** Develops the application using mock search, inspection, and accessibility services conforming to `SearchResult`, `InspectionSummary`, `InspectionHistoryResult`, `AccessibilitySummary`, and `PlaceDetailSummary`.
 
----
-
-## 6. Pull Request and Code Review Expectations (Proposed)
-
-- Every PR should reference its corresponding GitHub Issue(s) and include a concise summary of changes and local validation run.
-- Automated CI checks (`.github/workflows/testsuite.yaml`: `pytest`, coverage reporting, and `ruff check .`) must pass before merging.
-- Each PR should receive at least **one teammate review** before merging into `main`. Reviewers check correctness, docstrings, edge-case tests, and adherence to shared contracts.
+No developer needs to wait for another developer to finish an entire component before starting work. Mock services must be clearly labeled as development or testing infrastructure and must never be misrepresented as functioning production integrations.
 
 ---
 
-## 7. Conflict Resolution & Handling Blocked Tasks (Proposed)
+## 4. Shared Interface Change Policy
 
-- **Technical disagreements:** Discuss options on the relevant GitHub Issue or weekly sync using objective criteria (course requirements, scope feasibility, testability). If needed, vote as a team of four; if tied, prioritize the simplest approach that satisfies the MVP.
-- **Blocked tasks:** If blocked for more than 24 hours (e.g., upstream dataset outage or unclear schema), flag the blocker in the team channel immediately and proceed using the shared synthetic fixtures (`tests/fixtures/`) until resolved.
-- **Scope management:** If a feature cannot be completed reliably before course deadlines, move it transparently to Future Work rather than shipping fabricated data or fragile hacks.
+Shared models, schemas, function signatures, and output contracts in `src/SeattleAsianLife/models.py` are team-wide dependencies. When a developer needs to change a public interface:
+
+1. Explain the reason for the change.
+2. Identify affected components.
+3. Discuss the proposed change with affected developers.
+4. Update the relevant specification, type definitions, and fixtures.
+5. Update affected tests.
+6. Coordinate integration before merging incompatible changes.
+
+Unilateral breaking changes to shared interfaces should be avoided. David coordinates shared interface changes, with affected component owners participating in the decision.
 
 ---
 
-## 8. Contribution Tracking
+## 5. Git and Collaboration Agreement
 
-- Individual contributions are tracked transparently through Git commits, Pull Requests, code reviews, and documented issue ownership.
-- Team members are personally responsible for reviewing, understanding, and testing any code they commit.
+The team follows a lightweight GitHub Flow:
+
+- The `main` branch remains stable.
+- Development takes place in dedicated feature branches.
+- Changes are submitted through reasonably small, independently reviewable Pull Requests.
+- Developers regularly synchronize their feature branches with the latest `main`.
+- Each developer owns their component's implementation, unit tests, and docstrings.
+- Automated checks (`.github/workflows/testsuite.yaml`) should pass before merging.
+- At least one other team member should review each Pull Request before merging whenever practical.
+- David coordinates integration, merge conflicts, and repository maintenance; David's own Pull Requests should also be reviewed by another team member.
+- Never force-push, rewrite shared Git history, or overwrite unrelated team contributions.
+
+**Proposed future feature branches (not yet created):**
+- `feature/search-accessibility`
+- `feature/data-processing`
+- `feature/inspections`
+- `feature/ui`
 
 ---
 
-## Approval Record (Pending)
+## 6. Definition of Done
 
-- [ ] David Xu (`dehuixu2002`)
-- [ ] Evan Fan (`EvanFan1213`)
-- [ ] Johnson Zhang (`xinyz62`)
-- [ ] Wentao Yan (`Yan15T`)
+A development task is complete when:
+
+- The implementation satisfies its agreed requirements.
+- Public interfaces conform to the shared contracts.
+- Relevant unit tests have been added and existing tests continue to pass.
+- Code follows the agreed Ruff linting standards.
+- Public functions and modules have appropriate docstrings.
+- Data limitations and error behavior are documented.
+- The implementation does not contain unreported mock behavior.
+- The developer has reviewed and understands the submitted code.
+- The Pull Request has been reviewed and integrated as appropriate.
+
+Each member should provide meaningful code contributions rather than only administrative or presentation work.
+
+---
+
+## 7. Communication and Progress Tracking
+
+Team members should:
+
+- Communicate progress and blockers regularly.
+- Notify affected developers before changing shared interfaces.
+- Keep relevant GitHub issues and Pull Requests updated.
+- Ask for assistance when a dependency or implementation problem blocks progress.
+- Participate in integration testing and final presentation preparation.
+
+GitHub serves as the primary durable record for technical decisions, tasks, code review, and contributions. Meeting frequency, messaging channels, and response-time expectations remain open for team discussion and are not fixed in advance.
+
+---
+
+## 8. Scope and Priorities
+
+- Preserve the existing P0, P1, P2, and Future Work distinctions.
+- Prioritize a working end-to-end application before optional functionality.
+- Advanced routing, real-time transit arrivals, and real-time parking availability must not delay the core project.
+- When implementation difficulties arise, prioritize correctness, testing, reproducibility, and integration over adding more features.
+
+---
+
+## 9. Team Approval Record
+
+This agreement remains proposed until all four members independently confirm their acceptance through the associated GitHub Pull Request (either via formal PR approval where permitted or an explicit confirmation comment).
+
+| Team Member | GitHub Username | Approval Status | Approval Date |
+| --- | --- | --- | --- |
+| David Xu | `dehuixu2002` | Pending | — |
+| Evan Fan | `EvanFan1213` | Pending | — |
+| Johnson Zhang | `xinyz62` | Pending | — |
+| Wentao Yan | `Yan15T` | Pending | — |

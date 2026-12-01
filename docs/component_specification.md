@@ -10,25 +10,25 @@ SeattleAsianLife follows a modular `src`-layout Python package design (`src/Seat
 
 Shared schema constants, Pandas dtype definitions, distance constants, lightweight validators, and typed return contracts live in `src/SeattleAsianLife/models.py`.
 
-### Component 1 — General Data Loader (Shared Utilities, Places & Transportation)
+### Component 1 — General Data Loader (Shared Utilities & Places)
 
 - **Proposed module:** `src/SeattleAsianLife/data_loader.py`
-- **Purpose:** Provide shared CSV/JSON/GeoJSON file-loading utilities and load raw place and transportation facility datasets with provenance metadata.
+- **Purpose:** Provide shared CSV/JSON/GeoJSON file-loading utilities and load raw place datasets with provenance metadata.
 
 **Inputs:**
 
-- Local snapshot paths (`str | Path`) or verified endpoint sources
+- Local place snapshot paths (`str | Path`) or verified place sources
 - Required column definitions from `models.py`
 
 **Outputs:**
 
-- `(raw_df, SourceMetadata)` for places and transportation facilities
+- `(raw_places_df, SourceMetadata)`
 - Raises `DataLoadError` on unreadable files, malformed formats, or missing required columns
 
 **Responsibilities:**
 
-- Provide shared tabular/JSON reading helpers (`read_csv_records`, `read_json_records`) reusable by `inspections.py`.
-- Load place and transportation facility snapshots (`load_places`, `load_transportation_facilities`).
+- Provide shared tabular/JSON reading helpers (`read_csv_records`, `read_json_records`) reusable by `transportation_data.py` and `inspection_processing.py`.
+- Load place snapshots (`load_places`).
 - Validate required columns via `validate_required_columns`.
 - Attach `SourceMetadata` (`source`, `format`, `retrieved_at`, `record_count`, optional `license`, `attribution`).
 
@@ -36,26 +36,25 @@ Shared schema constants, Pandas dtype definitions, distance constants, lightweig
 
 - `read_csv_records(source: str | Path, dtypes: Mapping[str, str] | None = None) -> pd.DataFrame`
 - `load_places(source: str | Path) -> tuple[pd.DataFrame, SourceMetadata]`
-- `load_transportation_facilities(source: str | Path, facility_source_type: str) -> tuple[pd.DataFrame, SourceMetadata]`
 
-### Component 2 — General Data Cleaning and Normalization (Places & Transportation)
+### Component 2 — Place Data Cleaning and Normalization
 
 - **Proposed module:** `src/SeattleAsianLife/data_processing.py`
-- **Purpose:** Provide shared text/address normalization helpers and clean raw place and transportation datasets into canonical contracts.
+- **Purpose:** Provide shared text/address normalization helpers and clean raw place datasets into canonical contracts.
 
 **Inputs:**
 
-- Raw place DataFrame (`raw_places`) or raw transportation facility DataFrame (`raw_facilities`)
+- Raw place DataFrame (`raw_places`)
 
 **Outputs:**
 
-- `(cleaned_df, flagged_review_df)` conforming to `PLACES_COLUMNS` / `PLACES_DTYPES` or `FACILITIES_COLUMNS` / `FACILITIES_DTYPES`
+- `(cleaned_places_df, flagged_review_df)` conforming to `PLACES_COLUMNS` / `PLACES_DTYPES`
 
 **Responsibilities:**
 
-- Provide shared normalization helpers (`normalize_text`, `normalize_address`) reusable by `inspections.py`.
-- Preserve leading zeros on identifiers, postal codes (`zip_code`), and transit `route_ids` using Pandas `"string"` dtype.
-- Preserve missing optional attributes (`price`, `capacity`, `parking_rate`, `latitude`, `longitude`) as `pd.NA` without inventing defaults.
+- Provide shared normalization helpers (`normalize_text`, `normalize_address`) reusable across components.
+- Classify Asian destinations and preserve leading zeros on identifiers and `zip_code` using Pandas `"string"` dtype.
+- Preserve missing optional attributes (`price`, `latitude`, `longitude`) as `pd.NA` without inventing defaults.
 - Flag invalid coordinates, missing required fields, and duplicates into `flagged_review_df`.
 
 **Technology choice:**
@@ -67,11 +66,10 @@ Pandas (`>=2.2`) is the proposed library for the initial implementation. Our Tec
 - `normalize_text(value: str | None) -> str`
 - `normalize_address(address: str | None) -> str`
 - `clean_places(raw_places: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]`
-- `clean_transportation_facilities(raw_facilities: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]`
 
-### Component 3 — Inspection Manager (Food Inspection Integration)
+### Component 3 — Inspection Manager (Food Inspection and Entity Matching)
 
-- **Proposed module:** `src/SeattleAsianLife/inspections.py`
+- **Proposed modules:** `src/SeattleAsianLife/inspection_processing.py`, `src/SeattleAsianLife/matching.py`, `src/SeattleAsianLife/inspections.py`
 - **Purpose:** Own inspection-specific acquisition, normalization, establishment-to-place entity matching, multi-violation grouping, and chronological history retrieval.
 
 **Inputs:**
@@ -90,19 +88,18 @@ Pandas (`>=2.2`) is the proposed library for the initial implementation. Our Tec
 
 **Responsibilities:**
 
-- Acquire and normalize King County food inspection records (`load_inspections`, `clean_inspections`), reusing shared file/text helpers from Components 1–2.
-- Match places to inspection establishments (`confirmed`, `uncertain`, `unmatched`) without auto-merging `uncertain` matches.
-- Group multiple violation rows sharing the same `inspection_serial_num` into a single `InspectionEvent` with `violations: list[ViolationRecord]`.
-- Sort history descending by `inspection_date` (`YYYY-MM-DD`).
+- Acquire and normalize King County food inspection records (`inspection_processing.py`), reusing shared file/text helpers from Components 1–2.
+- Match places to inspection establishments (`matching.py`: `confirmed`, `uncertain`, `unmatched`) without auto-merging `uncertain` matches.
+- Group multiple violation rows sharing the same `inspection_serial_num` into a single `InspectionEvent` (`inspections.py`), sorted descending by `inspection_date` (`YYYY-MM-DD`).
 - Return explicit status semantics (`available`, `unavailable`, `uncertain`, `error`) and `INSPECTION_DISCLAIMER`; never interpret missing records as satisfactory food safety.
 
 **Suggested interfaces:**
 
-- `load_inspections(source: str | Path) -> tuple[pd.DataFrame, SourceMetadata]`
-- `clean_inspections(raw_inspections: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]`
-- `match_inspections(places: pd.DataFrame, inspections: pd.DataFrame) -> pd.DataFrame`
-- `get_inspection_history(place_id: str, inspections: pd.DataFrame, matches: pd.DataFrame) -> InspectionHistoryResult`
-- `get_latest_inspection(place_id: str, inspections: pd.DataFrame, matches: pd.DataFrame) -> InspectionSummary`
+- `load_inspections(source: str | Path) -> tuple[pd.DataFrame, SourceMetadata]` (`inspection_processing.py`)
+- `clean_inspections(raw_inspections: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]` (`inspection_processing.py`)
+- `match_inspections(places: pd.DataFrame, inspections: pd.DataFrame) -> pd.DataFrame` (`matching.py`)
+- `get_inspection_history(place_id: str, inspections: pd.DataFrame, matches: pd.DataFrame) -> InspectionHistoryResult` (`inspections.py`)
+- `get_latest_inspection(place_id: str, inspections: pd.DataFrame, matches: pd.DataFrame) -> InspectionSummary` (`inspections.py`)
 
 ### Component 4 — Place Search and Filtering
 
@@ -131,10 +128,10 @@ Pandas (`>=2.2`) is the proposed library for the initial implementation. Our Tec
 
 - `search_places(places: pd.DataFrame, keyword: str | None = None, category: PlaceCategory | None = None, cuisine: str | None = None, max_price: float | None = None, origin: tuple[float, float] | None = None, max_distance_m: float | None = None) -> SearchResult`
 
-### Component 5 — Geospatial and Transportation Accessibility
+### Component 5 — Geospatial, Transportation Data, and Accessibility
 
-- **Proposed modules:** `src/SeattleAsianLife/geospatial.py`, `src/SeattleAsianLife/accessibility.py`
-- **Purpose:** Provide canonical meter-based Haversine distance math, radius spatial queries, and structured transportation accessibility summaries.
+- **Proposed modules:** `src/SeattleAsianLife/transportation_data.py`, `src/SeattleAsianLife/geospatial.py`, `src/SeattleAsianLife/accessibility.py`
+- **Purpose:** Acquire and normalize transportation facility datasets (`transportation_data.py`), compute canonical meter-based Haversine distances and spatial queries (`geospatial.py`), and provide transportation accessibility summaries (`accessibility.py`).
 
 **Inputs:**
 
@@ -158,6 +155,11 @@ Pandas (`>=2.2`) is the proposed library for the initial implementation. Our Tec
 - Return explicit `status` (`"available"`, `"empty"`, `"invalid_coordinates"`, `"unavailable"`, `"error"`) and `DISTANCE_CAVEAT`.
 - Never treat static rack `capacity` or garage `DEA_STALLS` as real-time vacancy, and never represent missing parking data as proof that no parking exists.
 
+**Suggested interfaces (`transportation_data.py`):**
+
+- `load_transportation_facilities(source: str | Path, facility_source_type: str) -> tuple[pd.DataFrame, SourceMetadata]`
+- `clean_transportation_facilities(raw_facilities: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]`
+
 **Suggested interfaces (`geospatial.py`):**
 
 - `validate_coordinates(lat: Any, lon: Any) -> bool`
@@ -173,7 +175,7 @@ Pandas (`>=2.2`) is the proposed library for the initial implementation. Our Tec
 
 ### Component 6 — User Interface and Visualization
 
-- **Proposed module:** `src/SeattleAsianLife/app.py`
+- **Proposed modules:** `src/SeattleAsianLife/app.py`, `src/SeattleAsianLife/visualization.py`
 - **Purpose:** Render search interactions, place details, inspection histories, transportation accessibility views, and map markers while remaining decoupled from core logic.
 
 **Inputs:**
@@ -225,23 +227,23 @@ Pandas (`>=2.2`) is the proposed library for the initial implementation. Our Tec
 
 ```text
 Place Snapshots          -> General Data Loader & Processing -> Normalized Places
-Transportation Snapshots -> General Data Loader & Processing -> Normalized Facilities
-Inspection Snapshots     -> Inspection Manager (load/clean)  -> Normalized Inspections
+Transportation Snapshots -> Transportation Data (`transportation_data.py`) -> Normalized Facilities
+Inspection Snapshots     -> Inspection Processing (`inspection_processing.py`) -> Normalized Inspections
 
 Normalized Places + Geospatial (`geospatial.py`)        -> Place Search (`search.py`) -> SearchResult
-Normalized Places + Normalized Inspections              -> Inspection Manager (`inspections.py`) -> InspectionSummary / History
+Normalized Places + Normalized Inspections              -> Matching & Inspections (`matching.py`, `inspections.py`) -> InspectionSummary / History
 Normalized Facilities + Geospatial (`geospatial.py`)    -> Accessibility (`accessibility.py`) -> AccessibilitySummary
 
-SearchResult + InspectionSummary + AccessibilitySummary -> User Interface (`app.py`) -> PlaceDetailSummary & Views
+SearchResult + InspectionSummary + AccessibilitySummary -> App & Visualization (`app.py`, `visualization.py`) -> PlaceDetailSummary & Views
 ```
 
 ### End-to-End Walkthrough: Finding a Convenient, Clean Chinese Restaurant (UC1 + UC6)
 
-1. `data_loader.py` and `data_processing.py` load and normalize place and transportation snapshots into `places_df` and `facilities_df`.
-2. `inspections.py` loads and normalizes inspection snapshots into `inspections_df` and builds `matches_df` (`confirmed` / `uncertain` / `unmatched`).
+1. `data_loader.py` and `data_processing.py` load and normalize place snapshots into `places_df`; `transportation_data.py` loads and normalizes transportation snapshots into `facilities_df`.
+2. `inspection_processing.py` loads and normalizes inspection snapshots into `inspections_df`, and `matching.py` builds `matches_df` (`confirmed` / `uncertain` / `unmatched`).
 3. The user searches `"Chinese"` with `max_price=20.0` and a UW origin; `search.py` returns `SearchResult` (excluding unknown prices, computing straight-line `distance_m` via `geospatial.py`).
 4. For a selected place, `inspections.py` returns `InspectionHistoryResult` / `InspectionSummary`, and `accessibility.py` invokes `geospatial.find_nearby_facilities` (`radius_m=500.0`) to return `AccessibilitySummary`.
-5. `app.py` calls `build_place_summary` and renders results, `INSPECTION_DISCLAIMER`, `DISTANCE_CAVEAT`, map markers, and explicit missing-data notices.
+5. `app.py` and `visualization.py` call `build_place_summary` and render results, `INSPECTION_DISCLAIMER`, `DISTANCE_CAVEAT`, map markers, and explicit missing-data notices.
 
 ## 3. Preliminary Plan, Priorities, and Proposed Ownership
 
@@ -252,14 +254,14 @@ SearchResult + InspectionSummary + AccessibilitySummary -> User Interface (`app.
 - **P2 — Optional Features:** Pedestrian and bicycle network routing; estimated travel times; detailed transit route schedules; advanced parking filters; multi-destination trip planning.
 - **Future Work:** Real-time parking availability; real-time transit arrivals; dynamic multimodal route optimization; community reviews (#19).
 
-### Proposed Team Ownership (On Hold — Pending Team Confirmation)
+### Proposed Team Ownership (Provisional — Pending Team Approval)
 
-To keep general data processing, inspection integration, spatial calculations, and map rendering clearly separated:
+To keep place engineering, transportation engineering/accessibility, food inspection integration, and UI/map rendering clearly separated:
 
-- **David Xu (`dehuixu2002`) — Technical Lead & Search / Geospatial Accessibility (Proposed, On Hold):** Shared contracts (`models.py`), repository/CI/packaging, `search.py`, `geospatial.py`, `accessibility.py`, integration.
-- **Wentao Yan (`Yan15T`) — General Data Processing (Proposed, On Hold):** Shared file utilities, place and transportation snapshot acquisition & normalization (`data_loader.py`, `data_processing.py`), deduplication, provenance.
-- **Evan Fan (`EvanFan1213`) — Food Inspection Integration (Proposed, On Hold):** Inspection acquisition & normalization, entity matching, grouped inspection history (`inspections.py`).
-- **Johnson Zhang (`xinyz62`) — User Interface & Visualization (Proposed, On Hold):** Search UI, place details, inspection/accessibility views, map markers (`app.py`).
+- **David Xu (`dehuixu2002`) — Technical Lead and Core Developer (Provisional):** Shared contracts (`models.py`), spec/repo/CI/packaging maintenance, `search.py`, `geospatial.py`, `accessibility.py`, `transportation_data.py`, cross-component integration, and end-to-end testing.
+- **Wentao Yan (`Yan15T`) — Place Data Engineering (Provisional):** Shared data-loading utilities, real-world place acquisition & snapshots, place cleaning, classification, deduplication, provenance, and place unit tests (`data_loader.py`, `data_processing.py`).
+- **Evan Fan (`EvanFan1213`) — Food Inspection and Entity Matching (Provisional):** King County inspection acquisition, inspection cleaning, entity matching, multi-violation grouping, inspection retrieval, and tests (`inspection_processing.py`, `matching.py`, `inspections.py`).
+- **Johnson Zhang (`xinyz62`) — Application and Visualization (Provisional):** Application framework selection (Streamlit candidate, not mandatory), search UI, place details, inspection/accessibility views, map visualization & facility markers, and UI tests (`app.py`, `visualization.py`).
 
 ### Testing Requirements
 
