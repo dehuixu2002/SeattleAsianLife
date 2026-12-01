@@ -1,0 +1,339 @@
+"""Read and validate local GTFS, Seattle GIS and OpenStreetMap snapshots."""
+
+from __future__ import annotations
+
+import csv
+import io
+import json
+from collections import defaultdict
+from collections.abc import Iterator
+from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+from typing import Any
+from zipfile import BadZipFile, ZipFile
+
+import pandas as pd
+
+from .geospatial import _coordinate_pair, calculate_distance
+from .models import (
+    FACILITIES_COLUMNS,
+    FACILITIES_DTYPES,
+    FACILITIES_REQUIRED_COLUMNS,
+    FACILITY_TYPES,
+    DataLoadError,
+    SourceMetadata,
+    validate_required_columns,
+)
+
+_SEATTLE_GIS = "https://services.arcgis.com/ZOyb2t4B0UYuYNYH/ArcGIS/rest/services"
+SNAPSHOT_URLS = {
+    "metro_gtfs": "https://metro.kingcounty.gov/GTFS/google_transit.zip",
+    "sound_transit_gtfs": "https://gtfs.sound.obaweb.org/prod/40_gtfs.zip",
+    "seattle_offstreet": f"{_SEATTLE_GIS}/Public_Garages_and_Parking_Lots/FeatureServer/1",
+    "seattle_street": f"{_SEATTLE_GIS}/Parking_Features/FeatureServer/2",
+    "seattle_bike": f"{_SEATTLE_GIS}/Bicycle_Racks_CDL/FeatureServer/0",
+    "osm_bike": "https://overpass-api.de/api/interpreter",
+}
+_SOURCE_NAMES = {
+    "metro_gtfs": "King County Metro",
+    "sound_transit_gtfs": "Sound Transit",
+    "seattle_offstreet": "City of Seattle / SDOT",
+    "seattle_street": "City of Seattle / SDOT",
+    "seattle_bike": "City of Seattle / SDOT",
+    "osm_bike": "OpenStreetMap",
+    "normalized_csv": "Local transportation snapshot",
+}
+_STREET_CATEGORIES = {
+    "Carpool Parking", "Restricted Parking Zone", "Paid Parking",
+    "Unrestricted Parking", "Time Limited Parking",
+}
+_OFFSTREET_TYPES = {"GARAGE": "parking_garage", "SURFACE LOT": "car_parking_lot"}
+
+
+def load_transportation_facilities(
+    source: str | Path, facility_source_type: str,
+) -> tuple[pd.DataFrame, SourceMetadata]:
+    """Read one local snapshot into facility-shaped rows plus provenance metadata.
+
+    Supported types are metro_gtfs, sound_transit_gtfs, seattle_offstreet,
+    seattle_street, seattle_bike, osm_bike and normalized_csv. The timestamp
+    records the local snapshot file's modification time. Use the acquisition
+    script's manifest for the timestamp and checksum of a downloaded snapshot.
+    """
+    if not isinstance(facility_source_type, str) or facility_source_type not in _SOURCE_NAMES:
+        raise DataLoadError(f"Unsupported transportation source type: {facility_source_type!r}")
+    path = Path(source)
+    kind = facility_source_type
+    source_name = _SOURCE_NAMES[kind]
+    try:
+        if kind == "normalized_csv":
+            # Keep IDs, codes and invalid values intact until cleaning and review.
+            raw = pd.read_csv(path, dtype="string", keep_default_na=False)
+            validate_required_columns(raw, FACILITIES_REQUIRED_COLUMNS, "transportation")
+            file_format = "csv"
+        elif kind.endswith("_gtfs"):
+            with ZipFile(path) as archive:
+                rows = _read_gtfs(archive, kind)
+            raw = pd.DataFrame(rows, columns=FACILITIES_COLUMNS, dtype=object)
+            file_format = "gtfs"
+        else:
+            with path.open(encoding="utf-8-sig") as snapshot:
+                payload = json.load(snapshot)
+            rows = _read_osm(payload) if kind == "osm_bike" else _read_seattle(payload, kind)
+            raw = pd.DataFrame(rows, columns=FACILITIES_COLUMNS, dtype=object)
+            file_format = "json" if kind == "osm_bike" else "geojson"
+        retrieved_at = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).isoformat()
+    except (OSError, ValueError, TypeError, AttributeError, KeyError, BadZipFile, csv.Error) as exc:
+        raise DataLoadError(f"Could not read {kind} snapshot {path}: {exc}") from exc
+
+    metadata: SourceMetadata = {
+        "source": source_name, "format": file_format,
+        "retrieved_at": retrieved_at, "record_count": len(raw),
+    }
+    if kind != "normalized_csv":
+        metadata.update(url=SNAPSHOT_URLS[kind], attribution=source_name)
+    if kind == "metro_gtfs":
+        metadata["attribution"] = (
+            "Transit scheduling, geographic, and real-time data provided by permission "
+            "of King County"
+        )
+    elif kind == "osm_bike":
+        metadata.update(attribution="© OpenStreetMap contributors", license="ODbL 1.0")
+    return raw, metadata
+
+
+def _gtfs_rows(archive: ZipFile, table: str, required: set[str]) -> Iterator[dict[str, str]]:
+    with archive.open(table) as file, io.TextIOWrapper(file, encoding="utf-8-sig") as text:
+        reader = csv.DictReader(text)
+        if missing := required - set(reader.fieldnames or []):
+            raise DataLoadError(f"{table} missing GTFS columns: {', '.join(sorted(missing))}")
+        yield from reader
+
+
+def _read_gtfs(archive: ZipFile, kind: str) -> list[dict[str, Any]]:
+    rail = kind == "sound_transit_gtfs"
+    route_type = "0" if rail else "3"
+    route_ids = {
+        row["route_id"] for row in _gtfs_rows(archive, "routes.txt", {"route_id", "route_type"})
+        if row["route_type"] == route_type and row["route_id"]
+    }
+    trips = {
+        row["trip_id"]: row["route_id"]
+        for row in _gtfs_rows(archive, "trips.txt", {"trip_id", "route_id"})
+        if row["route_id"] in route_ids
+    }
+    stops = {
+        row["stop_id"]: row for row in _gtfs_rows(
+            archive, "stops.txt", {"stop_id", "stop_name", "stop_lat", "stop_lon"},
+        ) if row["stop_id"]
+    }
+    parents: dict[str, str] = {}
+    if rail:
+        for stop_id, stop in stops.items():
+            parent = stops.get(stop.get("parent_station", ""))
+            if parent and parent.get("location_type") == "1" and _coordinate_pair((
+                parent["stop_lat"], parent["stop_lon"],
+            )):
+                parents[stop_id] = parent["stop_id"]
+
+    routes_by_stop: dict[str, set[str]] = defaultdict(set)
+    for row in _gtfs_rows(archive, "stop_times.txt", {"trip_id", "stop_id"}):
+        route = trips.get(row["trip_id"])
+        stop_id = row["stop_id"]
+        stop = stops.get(stop_id)
+        if route is None or stop is None or stop.get("location_type") not in (None, "", "0", "1"):
+            continue
+        routes_by_stop[parents.get(stop_id, stop_id)].add(route)
+
+    return [
+        _record(
+            kind, stop_id, "light_rail_station" if rail else "bus_stop",
+            stops[stop_id]["stop_name"], stops[stop_id]["stop_lat"], stops[stop_id]["stop_lon"],
+            route_ids=";".join(sorted(routes)),
+        )
+        for stop_id, routes in sorted(routes_by_stop.items())
+    ]
+
+
+def _record(
+    kind: str, source_id: Any, facility_type: str | None, name: Any,
+    latitude: Any, longitude: Any, **optional: Any,
+) -> dict[str, Any]:
+    source_id = _text(source_id)
+    return {
+        "facility_id": f"{kind}:{source_id}" if source_id is not None else None,
+        "source_id": source_id, "source": _SOURCE_NAMES[kind], "facility_type": facility_type,
+        "name": name, "latitude": latitude, "longitude": longitude, **optional,
+    }
+
+
+def _labeled_fields(properties: dict, fields: tuple[tuple[str, str], ...]) -> str | None:
+    values = [
+        f"{label}: {value}" for field, label in fields
+        if (value := _text(properties.get(field))) is not None
+    ]
+    return " | ".join(values) or None
+
+
+def _geojson_pair(value: Any) -> tuple[float, float] | None:
+    if isinstance(value, list) and len(value) >= 2:
+        return _coordinate_pair((value[1], value[0]))
+    return None
+
+
+def _line_midpoint(coordinates: list) -> tuple[float, float] | None:
+    points = [_geojson_pair(point) for point in coordinates]
+    if len(points) < 2 or any(point is None for point in points):
+        return None
+    segments = [(a, b, calculate_distance(a, b)) for a, b in zip(points, points[1:])]
+    total = sum(length for _, _, length in segments)
+    if total == 0:
+        return points[0]
+    remaining = total / 2
+    for start, end, length in segments:
+        if 0 < length and remaining <= length:
+            fraction = remaining / length
+            return (
+                start[0] + fraction * (end[0] - start[0]),
+                start[1] + fraction * (end[1] - start[1]),
+            )
+        remaining -= length
+    return points[-1]
+
+
+def _read_seattle(payload: dict, kind: str) -> list[dict[str, Any]]:
+    if payload.get("type") != "FeatureCollection" or not isinstance(payload.get("features"), list):
+        raise DataLoadError("Expected a Seattle GIS GeoJSON FeatureCollection.")
+    if payload.get("properties", {}).get("exceededTransferLimit"):
+        raise DataLoadError("Seattle GIS response is truncated. Fetch all pages first.")
+    crs = payload.get("crs")
+    if crs and crs.get("properties", {}).get("name") not in (
+        "EPSG:4326", "urn:ogc:def:crs:OGC:1.3:CRS84", "urn:ogc:def:crs:EPSG::4326",
+    ):
+        raise DataLoadError("Seattle GIS exports must use WGS84 longitude and latitude.")
+
+    rows = []
+    for feature in payload["features"]:
+        props = feature["properties"]
+        geometry = feature.get("geometry") or {}
+        values = geometry.get("coordinates") or []
+        coords = _geojson_pair(values) if geometry.get("type") == "Point" else None
+        source_id = props.get("OBJECTID", feature.get("id"))
+        if kind == "seattle_offstreet":
+            if str(props.get("OUTOFSERV", "")).strip().upper() in ("Y", "YES", "TRUE", "1"):
+                continue
+            facility_type = _OFFSTREET_TYPES.get(str(props.get("FAC_TYPE")).strip().upper())
+            name = _text(props.get("FAC_NAME")) or _text(props.get("DEA_FACILITY_NAME"))
+            optional = {
+                "address": props.get("DEA_FACILITY_ADDRESS"), "capacity": props.get("DEA_STALLS"),
+                "parking_rate": _labeled_fields(props, (
+                    ("RTE_1HR", "1 hour"), ("RTE_2HR", "2 hours"),
+                    ("RTE_3HR", "3 hours"), ("RTE_ALLDAY", "All day"),
+                )),
+                "operating_hours": _labeled_fields(props, (
+                    ("HRS_MONFRI", "Mon–Fri"), ("HRS_SAT", "Sat"), ("HRS_SUN", "Sun"),
+                )),
+            }
+        elif kind == "seattle_street":
+            category = _text(props.get("PARKING_CATEGORY"))
+            if category == "No Parking Allowed":
+                continue
+            facility_type = "street_parking" if category in _STREET_CATEGORIES else None
+            name = props.get("UNITDESC")
+            if geometry.get("type") == "LineString":
+                coords = _line_midpoint(values)
+            restrictions = [
+                category, _text(props.get("PEAK_HOUR")),
+                f"RPZ {zone}" if (zone := _text(props.get("RPZ_ZONE"))) else None,
+            ]
+            optional = {"restrictions": " | ".join(filter(None, restrictions)) or None}
+        else:
+            if _text(props.get("CURRENT_STATUS")) != "INSVC":
+                continue
+            facility_type = "bicycle_rack"
+            source_id = _text(props.get("UNITID")) or source_id
+            name = _text(props.get("UNITDESC")) or "Bicycle parking"
+            optional = {"capacity": props.get("RACK_CAPACITY")}
+        latitude, longitude = coords if coords else (None, None)
+        rows.append(_record(kind, source_id, facility_type, name, latitude, longitude, **optional))
+    return rows
+
+
+def _read_osm(payload: dict) -> list[dict[str, Any]]:
+    if payload.get("remark") or not isinstance(payload.get("elements"), list):
+        raise DataLoadError("Expected a complete Overpass JSON response.")
+    rows = []
+    for element in payload["elements"]:
+        tags = element.get("tags", {})
+        if tags.get("amenity") != "bicycle_parking" or tags.get("access") in ("private", "no"):
+            continue
+        coords = element.get("center") or element
+        source_id = f"{element['type']}/{element['id']}"
+        rows.append(_record(
+            "osm_bike", source_id, "bicycle_rack",
+            _text(tags.get("name")) or "Bicycle parking", coords.get("lat"), coords.get("lon"),
+            capacity=tags.get("capacity"), restrictions=tags.get("access"),
+        ))
+    return rows
+
+
+def _text(value: Any) -> str | None:
+    return None if pd.isna(value) else str(value).strip() or None
+
+
+def _capacity(value: Any) -> int | None:
+    try:
+        count = Decimal(str(value))
+    except InvalidOperation:
+        return None
+    if count.is_finite() and 0 <= count < 2**63 and count == count.to_integral_value():
+        return int(count)
+    return None
+
+
+def clean_transportation_facilities(
+    raw_facilities: pd.DataFrame,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Return typed facilities and review rows without mutating the source frame.
+
+    Reject invalid identities, facility types, coordinates and duplicate IDs.
+    Keep a usable facility with an invalid capacity, clear that capacity, and
+    flag the original row for review.
+    """
+    validate_required_columns(raw_facilities, FACILITIES_REQUIRED_COLUMNS, "transportation")
+    clean, flagged = [], []
+    seen_ids: set[str] = set()
+    seen_source_ids: set[tuple[str, str]] = set()
+    for row in raw_facilities.reindex(columns=FACILITIES_COLUMNS).to_dict("records"):
+        record = {
+            key: _text(value) if FACILITIES_DTYPES[key] == "string" else value
+            for key, value in row.items()
+        }
+        coordinates = _coordinate_pair((record["latitude"], record["longitude"]))
+        identity = (record["source"], record["source_id"])
+        facility_id = record["facility_id"]
+        if not all((facility_id, *identity, record["name"])):
+            reason = "missing facility identity"
+        elif record["facility_type"] not in FACILITY_TYPES:
+            reason = "unknown facility type"
+        elif coordinates is None:
+            reason = "invalid coordinates"
+        elif facility_id in seen_ids or identity in seen_source_ids:
+            reason = "duplicate facility"
+        else:
+            record["latitude"], record["longitude"] = coordinates
+            record["capacity"] = _capacity(row["capacity"])
+            clean.append(record)
+            seen_ids.add(facility_id)
+            seen_source_ids.add(identity)
+            reason = (
+                "invalid capacity" if _text(row["capacity"]) is not None
+                and record["capacity"] is None else None
+            )
+        if reason:
+            flagged.append({**row, "review_reason": reason})
+    # Build from object records to keep integers exact until casting to nullable Int64.
+    valid = pd.DataFrame(clean, columns=FACILITIES_COLUMNS, dtype=object).astype(FACILITIES_DTYPES)
+    review = pd.DataFrame(flagged, columns=(*FACILITIES_COLUMNS, "review_reason"))
+    return valid, review

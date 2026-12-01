@@ -83,7 +83,7 @@
 
 **Proposed Owner (Provisional):** David Xu (`dehuixu2002`)
 
-- [ ] **TASK-C1 — Implement Transportation Acquisition & Normalization (`transportation_data.py`)**
+- [x] **TASK-C1 — Implement Transportation Acquisition & Normalization (`transportation_data.py`)**
   - **Related Requirements:** REQ-F-01, REQ-F-02, REQ-D-01, REQ-D-02
   - **Related Issues:** #7, #9, #15, #16, #18 (User Stories #12, #13)
   - **Dependencies:** TASK-003 (`sample_facilities.csv`)
