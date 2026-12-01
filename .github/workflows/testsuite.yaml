@@ -1,0 +1,55 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    name: Testing (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    env:
+      ENV_NAME: seattle-asian-life
+      PYTHON: ${{ matrix.python-version }}
+    defaults:
+      run:
+        shell: bash -l {0}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python-version: ["3.10", "3.12", "3.13"]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Miniconda
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          miniforge-version: latest
+          python-version: ${{ env.PYTHON }}
+          environment-file: environment.yaml
+          activate-environment: ${{ env.ENV_NAME }}
+          conda-remove-defaults: "true"
+
+      - name: Verify Python and Conda environment
+        run: |
+          conda info -a
+          conda list
+          PYVER=$(python -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')")
+          if [[ "$PYVER" != "$PYTHON" ]]; then
+            echo "Expected Python $PYTHON, got $PYVER"
+            exit 1
+          fi
+
+      - name: Install package
+        run: python -m pip install --no-deps .
+
+      - name: Run linter (Ruff)
+        run: ruff check .
+
+      - name: Run tests with coverage
+        run: python -m pytest --cov=SeattleAsianLife --cov-report=term-missing
