@@ -70,10 +70,13 @@ Applications can call `search.search_places` and `accessibility.get_destination_
 directly with the shared DataFrame schemas and receive `SearchResult` and `AccessibilitySummary`.
 The accessibility summary groups results by transit, bicycle parking and car parking, and
 includes per-category `source_availability` (`available`, `empty`, `not_loaded`, `error`) so UI
-callers can distinguish partial snapshot loads from zero nearby facilities or failed sources.
-Transit, cycling and driving modes select the matching group. Walking or no mode shows all nearby
-groups. Pass `None` for an unavailable transportation snapshot. An empty result describes the
-provided snapshot and search radius. Parking capacity and rates are static snapshot data.
+callers can distinguish partial snapshot loads from zero nearby facilities or failed sources
+(category-level granularity; sub-sources within a category such as garages vs. street parking
+share the `car_parking` status). Invalid `destination` or `radius_m` error fields normalize to
+JSON `null`. Transit, cycling and driving modes select the matching group. Walking or no mode
+shows all nearby groups. Pass `None` for an unavailable transportation snapshot. An empty result
+describes the provided snapshot and search radius. Parking capacity and rates are static snapshot
+data.
 
 See [Transportation snapshots](docs/transportation_snapshots.md) for acquisition commands,
 field mappings and verified coverage.

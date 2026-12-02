@@ -158,20 +158,22 @@ Pandas (`>=2.2`) is the proposed library for the initial implementation. Our Tec
 **Suggested interfaces (`transportation_data.py`):**
 
 - `load_transportation_facilities(source: str | Path, facility_source_type: str) -> tuple[pd.DataFrame, SourceMetadata]`
+- `resolve_manifest_snapshot(manifest_path: str | Path, *, verify_checksum: bool = True) -> tuple[Path, dict[str, Any]]`
+- `load_transportation_snapshot(manifest_path: str | Path, facility_source_type: str | None = None, *, verify_checksum: bool = True) -> tuple[pd.DataFrame, dict[str, Any]]`
 - `clean_transportation_facilities(raw_facilities: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]`
 
 **Suggested interfaces (`geospatial.py`):**
 
 - `validate_coordinates(lat: Any, lon: Any) -> bool`
 - `calculate_distance(origin: tuple[float, float], destination: tuple[float, float]) -> float`
-- `find_nearby_facilities(destination: tuple[float, float], facilities: pd.DataFrame, radius_m: float, facility_type: FacilityType | tuple[FacilityType, ...] | None = None) -> NearbyFacilitiesResult`
+- `find_nearby_facilities(destination: tuple[float, float], facilities: pd.DataFrame | None, radius_m: float, facility_type: FacilityType | tuple[FacilityType, ...] | None = None) -> NearbyFacilitiesResult`
 
 **Suggested interfaces (`accessibility.py`):**
 
-- `get_nearby_transit_stops(destination: tuple[float, float], transit_data: pd.DataFrame, radius_m: float = 500.0) -> NearbyFacilitiesResult`
-- `get_nearby_bicycle_parking(destination: tuple[float, float], bicycle_parking_data: pd.DataFrame, radius_m: float = 300.0) -> NearbyFacilitiesResult`
-- `get_nearby_car_parking(destination: tuple[float, float], parking_data: pd.DataFrame, radius_m: float = 500.0) -> NearbyFacilitiesResult`
-- `get_destination_accessibility(place_id: str, place_coords: tuple[float | None, float | None], transportation_data: pd.DataFrame, mode: TransportationMode | None = None, radius_m: float = 500.0) -> AccessibilitySummary`
+- `get_nearby_transit_stops(destination: tuple[float, float], transit_data: pd.DataFrame | None, radius_m: float = 500.0) -> NearbyFacilitiesResult`
+- `get_nearby_bicycle_parking(destination: tuple[float, float], bicycle_parking_data: pd.DataFrame | None, radius_m: float = 300.0) -> NearbyFacilitiesResult`
+- `get_nearby_car_parking(destination: tuple[float, float], parking_data: pd.DataFrame | None, radius_m: float = 500.0) -> NearbyFacilitiesResult`
+- `get_destination_accessibility(place_id: str, place_coords: tuple[float | None, float | None], transportation_data: pd.DataFrame | None, mode: TransportationMode | None = None, radius_m: float = 500.0, source_statuses: Mapping[str, str | Mapping[str, Any]] | None = None) -> AccessibilitySummary`
 
 ### Component 6 — User Interface and Visualization
 
@@ -203,7 +205,8 @@ Pandas (`>=2.2`) is the proposed library for the initial implementation. Our Tec
 - **Canonical distance unit:** **meters (`float`)** across all internal functions (`distance_m`, `radius_m`, `distance_unit="meters"`). Presentation converts using `METERS_PER_KM = 1000.0` or `METERS_PER_MILE = 1609.344`.
 - **Leading-zero preservation:** `place_id`, `source_id`, `inspection_id`, `establishment_id`, `inspection_serial_num`, `zip_code`, `parcel_number`, and `route_ids` use Pandas nullable `"string"` dtype (never numeric).
 - **Nullable numerics & dates:** `latitude`, `longitude`, `price`, `inspection_score`, `violation_points`, `match_score` use `"Float64"`; `capacity` uses `"Int64"`; `inspection_date` uses `"datetime64[ns]"` in cleaned DataFrames and ISO `YYYY-MM-DD` strings in `InspectionEvent`.
-- **Missing-value representation:** `""` in CSV -> `pd.NA`/`pd.NaT` in DataFrames -> `None` in public `TypedDict` returns.
+- **Missing-value representation & JSON safety:** `""` in CSV -> `pd.NA`/`pd.NaT` in DataFrames -> `None` (`null` in JSON) in public `TypedDict` returns. In `NearbyFacilitiesResult` and `AccessibilitySummary`, invalid `destination` and invalid/non-finite `radius_m` return `None` (`null` in JSON) so responses always satisfy strict `json.dumps(..., allow_nan=False)`.
+- **Per-category `source_availability` (UI integration):** `AccessibilitySummary` includes optional `source_availability` (`transit`, `bicycle_parking`, `car_parking` -> `available` | `empty` | `not_loaded` | `error` with `record_count` and `nearby_count`). Availability is tracked **at the category level** rather than per sub-source: if one sub-source in a category succeeds (e.g., `seattle_offstreet` garages load while `seattle_street` street parking is missing or fails, or `metro_gtfs` loads without `sound_transit_gtfs`), the category reports `"available"` (or `"empty"`). Callers needing sub-source status must check per-manifest acquisition status or `facility_type` counts directly.
 - **Status semantics:**
   - `results` / `available`: valid query returned one or more records.
   - `empty`: valid query completed with zero matches.

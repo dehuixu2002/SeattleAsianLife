@@ -87,3 +87,15 @@ The Seattle Bicycle Racks FeatureServer replaces the unavailable earlier Socrata
 The primary Overpass request returned HTTP 502 and a request to the alternate Private.coffee
 endpoint timed out. The OSM JSON adapter is verified offline. SDOT racks provide the current
 verified bike baseline. A newer refresh may yield different counts.
+
+Note on earlier unversioned local manifests: snapshots created prior to the versioned-filename
+change still pass `load_transportation_snapshot(..., verify_checksum=True)` as long as their
+`file` and `sha256` match, and re-running `python examples/acquire_transportation.py` publishes
+new immutable versioned files (`<source>.<version>.<ext>`) with `"version"` metadata.
+
+Note on category-level availability: `AccessibilitySummary["source_availability"]` aggregates
+availability per category (`transit`, `bicycle_parking`, `car_parking`) rather than per individual
+sub-source (`seattle_offstreet` vs. `seattle_street`, or `metro_gtfs` vs. `sound_transit_gtfs`).
+If garage data loads successfully while street parking fails or is omitted, `car_parking` still
+reports `available` (or `empty`); inspect per-manifest status or `facility_type` counts when
+sub-source distinction is required.
