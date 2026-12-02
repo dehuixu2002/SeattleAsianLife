@@ -49,7 +49,12 @@ _STREET_CATEGORIES = {
     "Carpool Parking", "Restricted Parking Zone", "Paid Parking",
     "Unrestricted Parking", "Time Limited Parking",
 }
-_OFFSTREET_TYPES = {"GARAGE": "parking_garage", "SURFACE LOT": "car_parking_lot"}
+_OFFSTREET_TYPES = {
+    "GARAGE": "parking_garage",
+    "PARKING GARAGE": "parking_garage",
+    "SURFACE LOT": "car_parking_lot",
+    "SURFACE_LOT": "car_parking_lot",
+}
 _SEATTLE_REQUIRED_FIELDS: dict[str, tuple[str, ...]] = {
     "seattle_offstreet": ("FAC_TYPE",),
     "seattle_street": ("PARKING_CATEGORY",),
@@ -320,8 +325,13 @@ def _read_seattle(payload: dict, kind: str) -> list[dict[str, Any]]:
         if kind == "seattle_offstreet":
             if str(props.get("OUTOFSERV", "")).strip().upper() in ("Y", "YES", "TRUE", "1"):
                 continue
-            facility_type = _OFFSTREET_TYPES.get(str(props.get("FAC_TYPE")).strip().upper())
-            name = _text(props.get("FAC_NAME")) or _text(props.get("DEA_FACILITY_NAME"))
+            raw_type = _text(props.get("FAC_TYPE"))
+            facility_type = _OFFSTREET_TYPES.get(raw_type.upper()) if raw_type else None
+            name = (
+                _text(props.get("FAC_NAME"))
+                or _text(props.get("DEA_FACILITY_NAME"))
+                or _text(props.get("OP_NAME"))
+            )
             optional = {
                 "address": props.get("DEA_FACILITY_ADDRESS"), "capacity": props.get("DEA_STALLS"),
                 "parking_rate": _labeled_fields(props, (
@@ -393,6 +403,10 @@ def _capacity(value: Any) -> int | None:
     return None
 
 
+def _norm_key_text(value: str | None) -> str:
+    return " ".join((value or "").upper().split())
+
+
 def clean_transportation_facilities(
     raw_facilities: pd.DataFrame,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -400,12 +414,14 @@ def clean_transportation_facilities(
 
     Reject invalid identities, facility types, coordinates and duplicate IDs.
     Keep a usable facility with an invalid capacity, clear that capacity, and
-    flag the original row for review.
+    flag the original row for review. Distinguishes zero-capacity non-facility
+    business-license rows and exact duplicate off-street entries in review output.
     """
     validate_required_columns(raw_facilities, FACILITIES_REQUIRED_COLUMNS, "transportation")
     clean, flagged = [], []
     seen_ids: set[str] = set()
     seen_source_ids: set[tuple[str, str]] = set()
+    seen_offstreet_locations: set[tuple[str, str, str, float, float]] = set()
     for row in raw_facilities.reindex(columns=FACILITIES_COLUMNS).to_dict("records"):
         record = {
             key: _text(value) if FACILITIES_DTYPES[key] == "string" else value
@@ -414,25 +430,50 @@ def clean_transportation_facilities(
         coordinates = _coordinate_pair((record["latitude"], record["longitude"]))
         identity = (record["source"], record["source_id"])
         facility_id = record["facility_id"]
+        parsed_capacity = _capacity(row["capacity"])
+        offstreet_loc_key = None
+        if (
+            record["source"] == "City of Seattle / SDOT"
+            and coordinates is not None
+            and record["name"]
+            and record["address"]
+        ):
+            offstreet_loc_key = (
+                record["source"],
+                _norm_key_text(record["name"]),
+                _norm_key_text(record["address"]),
+                round(coordinates[0], 5),
+                round(coordinates[1], 5),
+            )
+
         if not all((facility_id, *identity, record["name"])):
             reason = "missing facility identity"
-        elif record["facility_type"] not in FACILITY_TYPES:
-            reason = "unknown facility type"
         elif coordinates is None:
             reason = "invalid coordinates"
-        elif facility_id in seen_ids or identity in seen_source_ids:
+        elif facility_id in seen_ids or identity in seen_source_ids or (
+            offstreet_loc_key is not None and offstreet_loc_key in seen_offstreet_locations
+        ):
             reason = "duplicate facility"
+        elif record["facility_type"] not in FACILITY_TYPES:
+            if parsed_capacity == 0:
+                reason = "zero capacity non-facility"
+            else:
+                reason = "unknown facility type"
         else:
             record["latitude"], record["longitude"] = coordinates
-            record["capacity"] = _capacity(row["capacity"])
+            record["capacity"] = parsed_capacity
             clean.append(record)
             seen_ids.add(facility_id)
             seen_source_ids.add(identity)
+            if offstreet_loc_key is not None:
+                seen_offstreet_locations.add(offstreet_loc_key)
             reason = (
                 "invalid capacity" if _text(row["capacity"]) is not None
                 and record["capacity"] is None else None
             )
         if reason:
+            if offstreet_loc_key is not None and reason == "unknown facility type":
+                seen_offstreet_locations.add(offstreet_loc_key)
             flagged.append({**row, "review_reason": reason})
     # Build from object records to keep integers exact until casting to nullable Int64.
     valid = pd.DataFrame(clean, columns=FACILITIES_COLUMNS, dtype=object).astype(FACILITIES_DTYPES)

@@ -100,6 +100,45 @@ def test_gis_car_parking_preserves_static_metadata_and_flags_unknown_type(tmp_pa
     assert flagged["source_id"].tolist() == ["3"]
 
 
+def test_offstreet_deduplication_zero_stalls_and_operator_fallback(tmp_path):
+    path = _geojson(tmp_path, [
+        _feature({
+            "OBJECTID": 10, "FAC_TYPE": "PARKING GARAGE", "OP_NAME": "Operator Garage",
+            "DEA_STALLS": 50, "OUTOFSERV": "N",
+        }),
+        _feature({
+            "OBJECTID": 11, "FAC_TYPE": "SURFACE_LOT", "FAC_NAME": "Surface Lot",
+            "DEA_STALLS": 20,
+        }, coordinates=(-122.311, 47.651)),
+        _feature({
+            "OBJECTID": 12, "FAC_TYPE": "GARAGE", "FAC_NAME": "Closed Garage",
+            "OUTOFSERV": "Y",
+        }, coordinates=(-122.312, 47.652)),
+        _feature({
+            "OBJECTID": 13, "FAC_TYPE": None, "DEA_FACILITY_NAME": "Valid Unclassified Lot",
+            "DEA_FACILITY_ADDRESS": "4315 15TH AVE NE, SEATTLE, WA 98105", "DEA_STALLS": 95,
+        }, coordinates=(-122.3124, 47.6592)),
+        _feature({
+            "OBJECTID": 14, "FAC_TYPE": None, "DEA_FACILITY_NAME": "Valid Unclassified Lot",
+            "DEA_FACILITY_ADDRESS": "4315 15TH AVE NE, SEATTLE, WA 98105", "DEA_STALLS": 95,
+        }, coordinates=(-122.3124, 47.6592)),
+        _feature({
+            "OBJECTID": 15, "FAC_TYPE": None, "DEA_FACILITY_NAME": "Office Suite License",
+            "DEA_FACILITY_ADDRESS": "605 1ST AVE # 600, SEATTLE, WA 98104", "DEA_STALLS": 0,
+        }, coordinates=(-122.334, 47.602)),
+    ])
+    raw, _ = load_transportation_facilities(path, "seattle_offstreet")
+    assert len(raw) == 5  # OUTOFSERV='Y' excluded
+    clean, review = clean_transportation_facilities(raw)
+    assert clean["facility_type"].tolist() == ["parking_garage", "car_parking_lot"]
+    assert clean["name"].tolist() == ["Operator Garage", "Surface Lot"]
+    assert dict(zip(review["source_id"], review["review_reason"])) == {
+        "13": "unknown facility type",
+        "14": "duplicate facility",
+        "15": "zero capacity non-facility",
+    }
+
+
 def test_street_midpoint_and_no_parking_filter(tmp_path):
     path = _geojson(tmp_path, [
         _feature({"OBJECTID": 1, "UNITDESC": "First Ave", "PARKING_CATEGORY": "Paid Parking",
