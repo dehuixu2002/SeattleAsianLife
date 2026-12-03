@@ -4,7 +4,7 @@
 **Repository:** <https://github.com/dehuixu2002/SeattleAsianLife>  
 **Status:** Original baseline **APPROVED BY ALL FOUR TEAM MEMBERS** in [PR #26](https://github.com/dehuixu2002/SeattleAsianLife/pull/26) (merged `a7543a3`). **Amendment 1 (Section 10 — Architecture V2, Parking Integration & Updated Responsibilities)** is **PROPOSED — PENDING TEAM APPROVAL**.
 
-> **Dependency note:** David Xu's core search, geospatial, GTFS/SDOT acquisition, and accessibility implementation currently resides in open [PR #31](https://github.com/dehuixu2002/SeattleAsianLife/pull/31) (`feature/search-accessibility`) and remains under review separately from this architecture amendment.
+> **Dependency note:** David Xu's core search, geospatial, GTFS/SDOT acquisition, and accessibility implementation was merged into `main` via [PR #31](https://github.com/dehuixu2002/SeattleAsianLife/pull/31) (`4a986c9`). Section 10 below records Architecture V2 and updated responsibilities separately pending team confirmation in [PR #32](https://github.com/dehuixu2002/SeattleAsianLife/pull/32).
 
 ---
 
@@ -240,11 +240,11 @@ All four members independently confirmed acceptance of this agreement, their ass
   - `feature/data-processing` (Wentao — existing branch retained) — Place data pipeline
   - `feature/inspections` (Evan — existing branch retained) — Food inspection pipeline
 
-### 10.4 Amendment 1 Team Approval Record (Pending)
+### 10.4 Amendment 1 Team Approval Record (Pending Full Confirmation)
 
 | Team Member | GitHub Username | Amendment 1 Status | Confirmation Date | Evidence |
 | --- | --- | --- | --- | --- |
-| David Xu | `dehuixu2002` | Pending review | — | Awaiting Architecture PR confirmation |
+| David Xu | `dehuixu2002` | Pending review (author) | — | Awaiting full team confirmation on [PR #32](https://github.com/dehuixu2002/SeattleAsianLife/pull/32) |
 | Evan Fan | `EvanFan1213` | Pending review | — | Awaiting Architecture PR confirmation |
 | Johnson Zhang | `xinyz62` | Pending review | — | Awaiting Architecture PR confirmation |
-| Wentao Yan | `Yan15T` | Pending review | — | Awaiting Architecture PR confirmation |
+| Wentao Yan | `Yan15T` | Approved (`fd2321b` prior to `origin/main` merge) | 2026-12-03 | [PR #32 Review](https://github.com/dehuixu2002/SeattleAsianLife/pull/32) (`PRR_kwDOVcKj0M8AAAABcERmTQ`; re-review may be required after conflict-resolution push) |

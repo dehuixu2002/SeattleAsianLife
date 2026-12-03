@@ -3,9 +3,8 @@
 A searchable guide to Asian restaurants, cafés, grocery stores, and cultural destinations in Seattle, integrating place information with Public Health – Seattle & King County food establishment inspection records and regional transit, bicycle, and parking accessibility data.
 
 > **Project Status:**
-> - **Implemented on `main`:** Core repository layout, CI workflow, shared data schemas (`src/SeattleAsianLife/models.py`), synthetic fixtures, and baseline tests.
-> - **Open in [PR #31](https://github.com/dehuixu2002/SeattleAsianLife/pull/31) (`feature/search-accessibility`):** Place search, meter-based Haversine geospatial math, GTFS/SDOT transportation acquisition & normalization, and destination accessibility summaries (pending review & merge).
-> - **Proposed Architecture V2 (`docs/architecture-update`, pending team approval):** Transition from the tentative Streamlit UI concept to a unified local **React + TypeScript + Vite + React Leaflet** web frontend backed by a **FastAPI + Uvicorn** REST API wrapping `SeattleAsianLife`, alongside **offline BBBike OSM + SDOT off-street parking enrichment**. React and FastAPI components are **not yet implemented** until the architecture amendment is confirmed by all four team members.
+> - **Implemented on `main`:** Core repository layout, CI workflow, shared data schemas (`src/SeattleAsianLife/models.py`), synthetic fixtures, place search (`search.py`), meter-based Haversine geospatial math (`geospatial.py`), GTFS/SDOT transportation acquisition & normalization (`transportation_data.py`), and destination accessibility summaries (`accessibility.py`, merged via [PR #31](https://github.com/dehuixu2002/SeattleAsianLife/pull/31)).
+> - **Proposed Architecture V2 (`docs/architecture-update`, pending team approval in [PR #32](https://github.com/dehuixu2002/SeattleAsianLife/pull/32)):** Transition from the tentative Streamlit UI concept to a unified local **React + TypeScript + Vite + React Leaflet** web frontend backed by a **FastAPI + Uvicorn** REST API wrapping `SeattleAsianLife`, alongside **offline BBBike OSM + SDOT off-street parking enrichment**. React and FastAPI components are **not yet implemented** until the architecture amendment is confirmed by all four team members.
 
 ## Contributors
 
@@ -58,7 +57,36 @@ python -m pytest --cov=SeattleAsianLife --cov-report=term-missing
 ruff check .
 ```
 
-## Planned Local Architecture V2 Overview
+## Search and transportation example (Implemented on `main`)
+
+Run the offline example from the repository root after installing the package:
+
+```bash
+python examples/search_accessibility.py --keyword Chinese --category restaurant \
+  --max-price 20 --origin 47.6578 -122.3131 --search-radius 500 --facility-radius 500
+```
+
+The example reads synthetic place and facility fixtures, filters normalized places,
+and reports nearby transit and parking for the first result. Distances are straight-line
+meters. Unknown prices stay unknown and are excluded by a maximum-price filter. Real
+place sources may have sparse price coverage.
+
+Applications can call `search.search_places` and `accessibility.get_destination_accessibility`
+directly with the shared DataFrame schemas and receive `SearchResult` and `AccessibilitySummary`.
+The accessibility summary groups results by transit, bicycle parking and car parking, and
+includes per-category `source_availability` (`available`, `empty`, `not_loaded`, `error`) so UI
+callers can distinguish partial snapshot loads from zero nearby facilities or failed sources
+(category-level granularity; sub-sources within a category such as garages vs. street parking
+share the `car_parking` status). Invalid `destination` or `radius_m` error fields normalize to
+JSON `null`. Transit, cycling and driving modes select the matching group. Walking or no mode
+shows all nearby groups. Pass `None` for an unavailable transportation snapshot. An empty result
+describes the provided snapshot and search radius. Parking capacity and rates are static snapshot
+data.
+
+See [Transportation snapshots](docs/transportation_snapshots.md) for acquisition commands,
+field mappings and verified coverage.
+
+## Planned Local Architecture V2 Overview (Proposed — Pending Approval)
 
 - **Python Core (`src/SeattleAsianLife/`):** Independently importable and testable Pandas-based place cleaning, King County food inspection matching/history, search, geospatial distance (canonical **meters**), and transportation accessibility modules.
 - **REST API (`src/SeattleAsianLife/api/`, planned):** FastAPI + Uvicorn wrapping the core Python package under `/api/v1/` with Pydantic validation, OpenAPI docs, and strict JSON output (`null` for missing values).

@@ -10,7 +10,7 @@ SeattleAsianLife follows a three-layer **Architecture V2** centered on a modular
 
 Shared schema constants, Pandas dtype definitions, distance constants, lightweight validators, and typed return contracts live in `src/SeattleAsianLife/models.py`.
 
-> **Dependency note:** Core modules `search.py`, `geospatial.py`, `accessibility.py`, and `transportation_data.py` are implemented and verified in open [PR #31](https://github.com/dehuixu2002/SeattleAsianLife/pull/31) (`feature/search-accessibility`). Components 6–8 below represent the proposed Architecture V2 extension pending team approval.
+> **Dependency & status note:** Core modules `search.py`, `geospatial.py`, `accessibility.py`, and `transportation_data.py` are **implemented and merged into `main` via [PR #31](https://github.com/dehuixu2002/SeattleAsianLife/pull/31)** (`4a986c9`). Components 6–7 below represent the proposed Architecture V2 extension pending team approval in [PR #32](https://github.com/dehuixu2002/SeattleAsianLife/pull/32).
 
 ### Component 1 — General Data Loader (Shared Utilities & Places)
 
@@ -214,8 +214,8 @@ Pandas (`>=2.2`) is the proposed library for the initial implementation. Our Tec
 - **Canonical distance unit:** **meters (`float`)** across all internal functions and REST API responses (`distance_m`, `radius_m`, `distance_unit="meters"`). Frontend converts using `METERS_PER_KM = 1000.0` or `METERS_PER_MILE = 1609.344` for display only.
 - **Leading-zero preservation:** `place_id`, `source_id`, `inspection_id`, `establishment_id`, `inspection_serial_num`, `zip_code`, `parcel_number`, and `route_ids` use Pandas nullable `"string"` dtype (never numeric).
 - **Nullable numerics & dates:** `latitude`, `longitude`, `price`, `inspection_score`, `violation_points`, `match_score` use `"Float64"`; `capacity` uses `"Int64"`; `inspection_date` uses `"datetime64[ns]"` in cleaned DataFrames and ISO `YYYY-MM-DD` strings in `InspectionEvent`.
-- **Missing-value representation & JSON safety:** `""` in CSV -> `pd.NA`/`pd.NaT` in DataFrames -> `None` (`null` in JSON) in Python `TypedDict` and FastAPI JSON returns. Invalid `destination` and invalid/non-finite `radius_m` return `None` (`null` in JSON) so responses always satisfy strict `json.dumps(..., allow_nan=False)`.
-- **Per-category `source_availability`:** `AccessibilitySummary` exposes optional `source_availability` (`transit`, `bicycle_parking`, `car_parking` -> `available` | `empty` | `not_loaded` | `error` with `record_count` and `nearby_count`). Because this status is category-level (combining sub-sources such as `seattle_offstreet` and `seattle_street`), callers needing sub-source status inspect `GET /api/v1/data-status` or `facility_type` counts.
+- **Missing-value representation & JSON safety:** `""` in CSV -> `pd.NA`/`pd.NaT` in DataFrames -> `None` (`null` in JSON) in Python `TypedDict` and FastAPI JSON returns. In `NearbyFacilitiesResult` and `AccessibilitySummary`, invalid `destination` and invalid/non-finite `radius_m` return `None` (`null` in JSON) so responses always satisfy strict `json.dumps(..., allow_nan=False)`.
+- **Per-category `source_availability`:** `AccessibilitySummary` exposes optional `source_availability` (`transit`, `bicycle_parking`, `car_parking` -> `available` | `empty` | `not_loaded` | `error` with `record_count` and `nearby_count`). Availability is tracked **at the category level** rather than per sub-source: if one sub-source in a category succeeds (e.g., `seattle_offstreet` garages load while `seattle_street` street parking is missing or fails, or `metro_gtfs` loads without `sound_transit_gtfs`), the category reports `"available"` (or `"empty"`). Callers needing sub-source distinction inspect `GET /api/v1/data-status`, per-manifest acquisition status, or `facility_type` counts directly.
 - **Status semantics:**
   - `results` / `available`: valid query returned one or more records.
   - `empty`: valid query completed with zero matches.
@@ -232,9 +232,9 @@ Pandas (`>=2.2`) is the proposed library for the initial implementation. Our Tec
 - **Inspection records (`INSPECTIONS_COLUMNS`):** `inspection_id` (required internal), `establishment_id` (required external), `inspection_serial_num` (required external), `business_name` (required), `inspection_date` (required), `inspection_result` (required), `source` (required); optional `address`, `city`, `zip_code`, `inspection_type`, `inspection_score`, `grade`, `inspection_closed_business`, `violation_type`, `violation_description`, `violation_points`.
 - **Matching relationships (`MATCHES_COLUMNS`):** `place_id`, `establishment_id` (nullable), `match_status` (`confirmed` | `uncertain` | `unmatched`), `match_method`, `match_score`.
 - **Transportation facility records (`FACILITIES_COLUMNS` + Proposed Parking V2 Extension):**
-  - *Existing required `FACILITY_TYPES` preserved:* `bus_stop`, `light_rail_station`, `bicycle_rack`, `car_parking_lot`, `parking_garage`, `street_parking`.
-  - *Proposed 7th type:* `offstreet_parking_unknown` (admits valid unclassified SDOT business-licensed parking candidates without fabricating garage vs. surface-lot classification).
-  - *Proposed orthogonal parking attributes (additive nullable fields):*
+  - *Implemented required `FACILITY_TYPES` in `models.py` (merged in PR #31):* `bus_stop`, `light_rail_station`, `bicycle_rack`, `car_parking_lot`, `parking_garage`, `street_parking` (`address`, `capacity` `Int64`, `parking_rate`, `operating_hours`, `restrictions`, `route_ids`, `updated_at`).
+  - *Proposed 7th type (Architecture V2, refining earlier `"offstreet_parking"` note):* `offstreet_parking_unknown` (admits ~622 valid deduplicated SDOT business-licensed facilities whose upstream `FAC_TYPE` is `None` without guessing garage vs. surface-lot classification).
+  - *Proposed orthogonal parking attributes (additive nullable fields, pending team approval):*
     - `access_status`: `public` | `permissive` | `customers` | `permit` | `private` | `prohibited` | `unknown`
     - `verification_status`: `source_verified` | `cross_source_matched` | `manually_verified` | `unverified` | `conflict_flagged`
     - `pricing_status`: `paid` | `free` | `free_with_validation` | `unknown`

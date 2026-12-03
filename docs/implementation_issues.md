@@ -1,16 +1,16 @@
 # SeattleAsianLife — Implementation Issues & Architecture V2 Branch Plan
 
-**Status:** **ARCHITECTURE V2 SYNC PROPOSAL (PENDING TEAM APPROVAL)** — Live GitHub Issues `#27`–`#30` and new workstream issues must only be synchronized on GitHub **after** all four team members confirm Architecture V2 (`docs/architecture-update`). Original use-case issues `#7`–`#22` remain untouched.
+**Status:** **ARCHITECTURE V2 SYNC PROPOSAL (PENDING FULL TEAM APPROVAL)** — Live GitHub Issues `#28`–`#30` and new workstream issues must only be synchronized on GitHub **after** all four team members confirm Architecture V2 ([PR #32](https://github.com/dehuixu2002/SeattleAsianLife/pull/32)). Original use-case issues `#7`–`#22` remain untouched.
 **Related Planning Docs:** [team_constitution.md](./team_constitution.md), [component_specification.md](./component_specification.md), [.kiro/specs/seattle-asian-life/tasks.md](../.kiro/specs/seattle-asian-life/tasks.md), [.kiro/specs/seattle-asian-life/design.md](../.kiro/specs/seattle-asian-life/design.md)
 
 ---
 
 ## Existing vs. Proposed Issue Synchronization Plan
 
-| GitHub Issue | Current State (`main`) | Proposed Architecture V2 Scope & Branch | Owner | Sync Action After Approval |
+| GitHub Issue | Current State | Proposed Architecture V2 Scope & Branch | Owner | Sync Action After Approval |
 | --- | --- | --- | --- | --- |
 | `#7`–`#22` | Open `[Use Case]` issues | Preserved unchanged as functional trace targets | Team | Keep untouched |
-| `#27` | `[Implementation] Search, Geospatial and Transportation Accessibility` | Core search, geospatial, GTFS/SDOT acquisition & accessibility (open in PR #31 on `feature/search-accessibility`) | `dehuixu2002` | Keep linked to PR #31; close when PR #31 merges |
+| `#27` | `[Implementation] Search, Geospatial and Transportation Accessibility` | Core search, geospatial, GTFS/SDOT acquisition & accessibility (**merged into `main` via PR #31**, `4a986c9`) | `dehuixu2002` | Close / mark completed from PR #31 |
 | `#28` | `[Implementation] Place Data Acquisition and Processing` | Unchanged: `data_loader.py` & `data_processing.py` on `feature/data-processing` | `Yan15T` | Unchanged (add optional BBBike OSM PBF reuse note) |
 | `#29` | `[Implementation] Food Inspection Integration and Entity Matching` | Unchanged: `inspection_processing.py`, `matching.py`, `inspections.py` on `feature/inspections` | `EvanFan1213` | Unchanged |
 | `#30` | `[Implementation] Application Interface and Visualization` | Updated from Streamlit to React Leaflet map, place details, inspection history, accessibility panels, and 3-group parking visualization on `feature/ui` | `xinyz62` | Update issue `#30` body/title in place after Amendment 1 approval |
@@ -54,14 +54,19 @@ Implement King County inspection snapshot loading and normalization (`inspection
 
 ---
 
-## Issue C (`#27`) — Search, Transportation Data, and Geospatial Accessibility
+## Issue C (`#27`) — Search, Transportation Data, and Geospatial Accessibility (Completed & Merged)
 
-- **Branch:** `feature/search-accessibility` (PR #31 open at `c9eed99`)
+- **Branch:** `feature/search-accessibility` (merged into `main` via [PR #31](https://github.com/dehuixu2002/SeattleAsianLife/pull/31) at `4a986c9`)
 - **Owner:** David Xu (`dehuixu2002`)
 - **Related Use Cases & Issues:** UC1 (`#9`, `#15`), UC2 (`#7`, `#16`), UC5 (`#10`, `#11`, `#13`, `#17`, `#18`), UC6 (User Stories #12, #13)
 
-### Objective & Current State
-Implement transportation snapshot acquisition & normalization (`transportation_data.py`), canonical meter-based geospatial calculations (`geospatial.py`), transit/bike/car accessibility queries (`accessibility.py`), and destination search/filtering (`search.py`). Implemented and verified in open PR #31 pending human review and merge to `main`.
+### Objective & Completed Scope
+Implemented transportation snapshot acquisition & normalization (`transportation_data.py`), canonical meter-based geospatial calculations (`geospatial.py`), transit/bike/car accessibility queries (`accessibility.py`), and destination search/filtering (`search.py`):
+- `load_transportation_snapshot`, `resolve_manifest_snapshot`, `load_transportation_facilities`, and `clean_transportation_facilities` normalize GTFS/Seattle GIS/OSM snapshots into `FACILITIES_COLUMNS`/`FACILITIES_DTYPES`.
+- `calculate_distance` (meters) and `find_nearby_facilities` return JSON-safe `NearbyFacilitiesResult` handling identical coords (`0.0` m), known distances, exact boundary (`<= radius_m`), invalid/missing coords, and ascending distance sorting.
+- `get_nearby_transit_stops` (P0), `get_nearby_bicycle_parking` (P1), `get_nearby_car_parking` (P1), and `get_destination_accessibility` return JSON-safe `NearbyFacilitiesResult` / `AccessibilitySummary` (`None` for invalid coords/radius, explicit `available`/`empty`/`invalid_coordinates`/`unavailable`/`error` statuses, and per-category `source_availability`).
+- `search_places` returns `SearchResult`, excludes unknown prices from `max_price` filtering, and uses `max_distance_m` in meters.
+- Regression and integration test suites (`tests/test_transportation_data.py`, `tests/test_geospatial.py`, `tests/test_accessibility.py`, `tests/test_search.py`, `tests/test_search_accessibility_integration.py`) verified and merged into `main`.
 
 ---
 
@@ -72,11 +77,11 @@ Implement transportation snapshot acquisition & normalization (`transportation_d
 - **Related Use Cases & Issues:** UC1–UC3, UC5–UC6 (`#7`, `#8`, `#9`, `#14`, `#15`, `#16`, `#21`, `#22`)
 
 ### Objective (Updated for Architecture V2)
-Replace the tentative Streamlit plan with substantive React component ownership in `frontend/src/components/{map,details,inspections,accessibility,parking}/`: interactive React Leaflet map, distinguishable place & transit/bike/parking layers, place detail views, food inspection history & violation displays, accessibility panels with `source_availability` notices, and three-group parking visualization (`public/permissive`, `restricted/customer`, `unverified` hidden by default).
+Replace the tentative Streamlit plan with substantive React component ownership in `frontend/src/components/{map,details,inspections,accessibility,parking}/`: interactive React Leaflet map, distinguishable place & transit/bike/parking layers, place detail views, food inspection history & violation displays, accessibility panels with `source_availability` notices (noting category-level aggregation across garages vs. street parking), and three-group parking visualization (`public/permissive`, `restricted/customer`, `unverified` hidden by default).
 
 ### Acceptance Criteria & Testing
 - Starts immediately on top of `feature/web-foundation` typed TypeScript contracts and mock responses without waiting for FastAPI completion.
-- Converts internal meters (`distance_m`, `radius_m`) to `km`/`mi` for display only while preserving `DISTANCE_CAVEAT`, `INSPECTION_DISCLAIMER`, static-capacity notices, and unknown-pricing disclaimers.
+- Converts internal meters (`distance_m`, `radius_m`) to `km`/`mi` for display only while preserving `DISTANCE_CAVEAT`, `INSPECTION_DISCLAIMER`, static-capacity notices, unknown-pricing disclaimers, and explicit `error` vs. `empty` notices.
 - Vitest + React Testing Library component tests pass for owned components alongside responsive/a11y checks.
 
 ---

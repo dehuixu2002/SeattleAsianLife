@@ -93,18 +93,64 @@ flowchart LR
 
 All existing schemas, Pandas nullable dtypes, and `TypedDict` contracts live in [models.py](../../../src/SeattleAsianLife/models.py):
 
-- **Dtypes:** Leading-zero string IDs/codes (`"string"`); nullable floats (`"Float64"`); nullable integers (`"Int64"` for `capacity`); dates (`"datetime64[ns]"` in DataFrames, ISO `YYYY-MM-DD` strings in JSON).
-- **Units & Strict JSON:** Internal distances in **meters (`float`)** (`distance_unit="meters"`, converted in UI using `1000.0` / `1609.344`). Missing/invalid values serialize to JSON `null` (`allow_nan=False`).
-- **Parking Contract V2 Extension (Proposed):**
+- **Canonical DataFrame Dtypes:**
+  - Leading-zero string IDs & codes (`"string"`): `place_id`, `source_id`, `inspection_id`, `establishment_id`, `inspection_serial_num`, `zip_code`, `parcel_number`, `route_ids`.
+  - Nullable floats (`"Float64"`): `latitude`, `longitude`, `price`, `inspection_score`, `violation_points`, `match_score`.
+  - Nullable integers (`"Int64"`): `capacity`.
+  - Dates: `"datetime64[ns]"` in cleaned `inspections_df`; ISO `YYYY-MM-DD` strings in serialized `InspectionEvent`.
+- **Missing Value & Strict JSON Conventions:** `""` in CSV -> `pd.NA`/`pd.NaT` in Pandas DataFrames -> `None` (`null` in JSON) in public `TypedDict` and FastAPI REST returns. Invalid `destination` and invalid/non-finite `radius_m` return `None` in `NearbyFacilitiesResult` and `AccessibilitySummary` so strict JSON serialization (`allow_nan=False`) always succeeds without fabricating numeric defaults.
+- **Per-Category `source_availability`:** `AccessibilitySummary` exposes optional `source_availability` (`transit`, `bicycle_parking`, `car_parking` with `status` in `available | empty | not_loaded | error`). Availability is tracked per category rather than per sub-source (e.g., `car_parking` combines `seattle_offstreet` and `seattle_street`; `/api/v1/data-status` and manifest counts expose sub-source status when needed).
+- **Canonical Distance Unit:** `meters` (`float`) internally and in API responses (`distance_m`, `radius_m`, `distance_unit="meters"`), converted to `km` (`/ 1000.0`) or `mi` (`/ 1609.344`) only in UI presentation.
+- **Parking Contract V2 Extension (Proposed — Pending Approval):**
   - Preserves all 6 `FACILITY_TYPES` (`bus_stop`, `light_rail_station`, `bicycle_rack`, `car_parking_lot`, `parking_garage`, `street_parking`) and adds **`offstreet_parking_unknown`**.
   - Separates `access_status` (`public`, `permissive`, `customers`, `permit`, `private`, `prohibited`, `unknown`), `verification_status` (`source_verified`, `cross_source_matched`, `manually_verified`, `unverified`, `conflict_flagged`), `pricing_status` (`paid`, `free`, `free_with_validation`, `unknown`), `source_provenance`, and `conflict_details`.
   - Conservative matching rules (`feature/offstreet-parking`) re-audit all 57 high-confidence PoC matches (especially the 22 operator-brand + polygon pairs), prohibit matching on operator brand alone, flag `1:N`/`N:1` and duplicate OSM geometry collisions, keep private/prohibited facilities out of public parking recommendations, and preserve unknown values without defaulting to `car_parking_lot`, `public`, or `free`.
 
 ---
 
-## 4. Python Core Contracts
+## 4. Python Core Contracts (Implemented & Source of Truth)
 
 Existing function signatures in `data_loader.py`, `data_processing.py`, `inspection_processing.py`, `matching.py`, `inspections.py`, `transportation_data.py`, `geospatial.py`, `accessibility.py`, and `search.py` remain the **single source of truth** for business logic. TypeScript components must never reimplement Haversine math, keyword search, price exclusion, violation grouping, or `source_availability` aggregation.
+
+### Implemented Search, Transportation & Accessibility Signatures (Merged via PR #31)
+
+```python
+def load_transportation_facilities(source: str | Path, facility_source_type: str) -> tuple[pd.DataFrame, SourceMetadata]: ...
+def resolve_manifest_snapshot(manifest_path: str | Path, *, verify_checksum: bool = True) -> tuple[Path, dict[str, Any]]: ...
+def load_transportation_snapshot(manifest_path: str | Path, facility_source_type: str | None = None, *, verify_checksum: bool = True) -> tuple[pd.DataFrame, dict[str, Any]]: ...
+def clean_transportation_facilities(raw_facilities: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]: ...
+
+def validate_coordinates(lat: Any, lon: Any) -> bool: ...
+def calculate_distance(origin: tuple[float, float], destination: tuple[float, float]) -> float: ...
+def find_nearby_facilities(
+    destination: tuple[float, float],
+    facilities: pd.DataFrame | None,
+    radius_m: float,
+    facility_type: FacilityType | tuple[FacilityType, ...] | None = None,
+) -> NearbyFacilitiesResult: ...
+
+def get_nearby_transit_stops(destination: tuple[float, float], transit_data: pd.DataFrame | None, radius_m: float = 500.0) -> NearbyFacilitiesResult: ...
+def get_nearby_bicycle_parking(destination: tuple[float, float], bicycle_parking_data: pd.DataFrame | None, radius_m: float = 300.0) -> NearbyFacilitiesResult: ...
+def get_nearby_car_parking(destination: tuple[float, float], parking_data: pd.DataFrame | None, radius_m: float = 500.0) -> NearbyFacilitiesResult: ...
+def get_destination_accessibility(
+    place_id: str,
+    place_coords: tuple[float | None, float | None],
+    transportation_data: pd.DataFrame | None,
+    mode: TransportationMode | None = None,
+    radius_m: float = 500.0,
+    source_statuses: Mapping[str, str | Mapping[str, Any]] | None = None,
+) -> AccessibilitySummary: ...
+
+def search_places(
+    places: pd.DataFrame,
+    keyword: str | None = None,
+    category: PlaceCategory | None = None,
+    cuisine: str | None = None,
+    max_price: float | None = None,
+    origin: tuple[float, float] | None = None,
+    max_distance_m: float | None = None,
+) -> SearchResult: ...
+```
 
 ---
 

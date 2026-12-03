@@ -1,6 +1,6 @@
 # SeattleAsianLife — Execution Plan (Kiro Tasks — Architecture V2)
 
-**Status:** Architecture V2 update proposed for team review. Completed baseline tasks remain checked; core search/accessibility tasks (`TASK-C1..C3`) are implemented on open [PR #31](https://github.com/dehuixu2002/SeattleAsianLife/pull/31) pending merge to `main`; React, FastAPI, and Parking V2 tasks remain `[ ]` until approved, implemented, and tested.
+**Status:** Architecture V2 update proposed for team review. Completed baseline tasks and PR #31 core search/accessibility tasks (`TASK-C1..C3`) are checked `[x]` on `main`; React, FastAPI, and Parking V2 tasks remain `[ ]` until approved, implemented, and tested.
 **Requirements Reference:** [requirements.md](./requirements.md)
 **Design Reference:** [design.md](./design.md)
 
@@ -31,7 +31,7 @@
   - **Related Requirements:** REQ-F-14, REQ-F-15, REQ-API-01, REQ-D-03, REQ-D-04, REQ-NF-02
   - **Owner:** All four members (proposed & coordinated by `dehuixu2002`)
   - **Files:** `docs/team_constitution.md`, `docs/functional_specification.md`, `docs/component_specification.md`, `docs/data_sources_and_contracts.md`, `docs/transportation_snapshots.md`, `docs/implementation_issues.md`, `.kiro/specs/seattle-asian-life/*`, `README.md`
-  - **Definition of Done:** Architecture PR (`docs/architecture-update`) reviewed and confirmed by Johnson, Evan, Wentao, and David; open PR #31 merged separately; GitHub issue `#30` updated and new workstream issues/branches opened cleanly.
+  - **Definition of Done:** Architecture PR ([PR #32](https://github.com/dehuixu2002/SeattleAsianLife/pull/32), `docs/architecture-update`) reviewed and confirmed by Johnson, Evan, Wentao, and David (PR #31 already merged into `main` at `4a986c9`); GitHub issue `#30` updated and new workstream issues/branches opened cleanly.
 
 ---
 
@@ -69,20 +69,20 @@
   - **Files:** `src/SeattleAsianLife/matching.py`, `src/SeattleAsianLife/inspections.py`, `tests/test_matching.py`, `tests/test_inspections.py`
   - **Acceptance Criteria:** Conservative `confirmed` / `uncertain` / `unmatched` matching; multi-violation grouping by `inspection_serial_num`; descending date sort; `INSPECTION_DISCLAIMER` included.
 
-### Workstream C — Search, Transportation Data & Accessibility (`feature/search-accessibility`, Open PR #31)
+### Workstream C — Search, Transportation Data & Accessibility (`feature/search-accessibility`, Merged in PR #31)
 
 **Owner:** David Xu (`dehuixu2002`)
-*(Implemented and verified at `c9eed99` with 63 local tests / 6 CI checks passing; awaiting merge to `main` via PR #31.)*
+*(Implemented, tested with regression coverage, and merged into `main` via PR #31 at `4a986c9`.)*
 
-- [ ] **TASK-C1 — Merge Transportation Acquisition & Normalization (`transportation_data.py`) via PR #31**
+- [x] **TASK-C1 — Implement Transportation Acquisition & Normalization (`transportation_data.py`)**
   - **Related Requirements:** REQ-F-01, REQ-F-02, REQ-D-01, REQ-D-02
   - **Related Issues:** #7, #9, #15, #16, #18, #27
 
-- [ ] **TASK-C2 — Merge Geospatial Distance & Accessibility Queries (`geospatial.py`, `accessibility.py`) via PR #31**
+- [x] **TASK-C2 — Implement Geospatial Distance & Accessibility Queries (`geospatial.py`, `accessibility.py`)**
   - **Related Requirements:** REQ-F-07, REQ-F-08, REQ-F-09, REQ-F-10
   - **Related Issues:** #7, #9, #10, #11, #15, #16, #17, #18, #27
 
-- [ ] **TASK-C3 — Merge Place Search & Filtering (`search.py`) via PR #31**
+- [x] **TASK-C3 — Implement Place Search & Filtering (`search.py`)**
   - **Related Requirements:** REQ-F-05, REQ-F-07, REQ-E-01
   - **Related Issues:** #7, #9, #10, #11, #13, #15, #16, #17, #18, #27
 

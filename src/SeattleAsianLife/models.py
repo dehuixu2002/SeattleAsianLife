@@ -43,6 +43,12 @@ AccessibilityStatus = Literal[
     "unavailable",
     "error",
 ]
+CategoryAvailabilityStatus = Literal[
+    "available",
+    "empty",
+    "not_loaded",
+    "error",
+]
 SearchStatus = Literal["results", "empty", "invalid_origin", "error"]
 
 PLACE_CATEGORIES: tuple[str, ...] = (
@@ -447,8 +453,8 @@ class NearbyFacilityRecord(_NearbyFacilityRequired, total=False):
 
 
 class _NearbyFacilitiesResultRequired(TypedDict):
-    destination: tuple[float, float]
-    radius_m: float
+    destination: tuple[float, float] | None
+    radius_m: float | None
     distance_unit: Literal["meters"]
     status: AccessibilityStatus
     facilities: list[NearbyFacilityRecord]
@@ -462,10 +468,22 @@ class NearbyFacilitiesResult(_NearbyFacilitiesResultRequired, total=False):
     message: str
 
 
+class _CategoryAvailabilityRequired(TypedDict):
+    status: CategoryAvailabilityStatus
+    record_count: int
+    nearby_count: int
+
+
+class CategoryAvailability(_CategoryAvailabilityRequired, total=False):
+    """Per-category snapshot load and proximity availability status."""
+
+    message: str
+
+
 class _AccessibilitySummaryRequired(TypedDict):
     place_id: str
     status: AccessibilityStatus
-    radius_m: float
+    radius_m: float | None
     distance_unit: Literal["meters"]
     distance_caveat: str
     transit_stops: list[NearbyFacilityRecord]
@@ -479,6 +497,7 @@ class AccessibilitySummary(_AccessibilitySummaryRequired, total=False):
     destination: tuple[float, float] | None
     mode: TransportationMode | None
     message: str
+    source_availability: dict[str, CategoryAvailability]
 
 
 class _PlaceDetailSummaryRequired(TypedDict):
