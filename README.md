@@ -21,6 +21,8 @@ A searchable guide to Asian restaurants, cafés, grocery stores, and cultural de
 - [Component Specification](./docs/component_specification.md)
 - [Team Constitution & Amendment 1 (Pending Approval)](./docs/team_constitution.md)
 - [Data Sources & Contracts](./docs/data_sources_and_contracts.md)
+- [Place Processing & Shared Helper Handoff](./docs/place_data_processing.md)
+- [Place Acquisition & Local Data Policy](./data/raw/README.md)
 - [Transportation Snapshots & Parking Integration](./docs/transportation_snapshots.md)
 - [Technology Review Summary](./docs/technology_review.md)
 - [Implementation Issues & Branch Plan](./docs/implementation_issues.md)
