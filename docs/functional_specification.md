@@ -2,7 +2,9 @@
 
 **Course:** CSE 583 — Software Development for Data Scientists  
 **Team:** David Xu, Evan Fan, Johnson Zhang, Wentao Yan  
-**Status:** Draft for team review
+**Status:** Architecture V2 update proposed for team review (supersedes tentative Streamlit UI assumption from baseline draft)
+
+> **Implementation status note:** Core Python package search (`search.py`), geospatial (`geospatial.py`), GTFS/SDOT snapshot acquisition (`transportation_data.py`), and accessibility (`accessibility.py`) modules are **implemented and merged into `main` via [PR #31](https://github.com/dehuixu2002/SeattleAsianLife/pull/31)** (`4a986c9`). The React + FastAPI web layer and multi-source off-street parking enrichment described below are proposed additions under Architecture V2 pending team approval in [PR #32](https://github.com/dehuixu2002/SeattleAsianLife/pull/32).
 
 ## 1. Background
 
@@ -44,7 +46,7 @@ The following datasets were evaluated for the initial implementation. Confirmed 
 ### 3.1 Place Information (Confirmed Source)
 
 - **Confirmed source:** [OpenStreetMap](https://www.openstreetmap.org/)
-  - *Verified access:* Nominatim Search API (`https://nominatim.openstreetmap.org/search`, `format=jsonv2`, requiring a descriptive `User-Agent` and 1 req/sec rate limit). Public Overpass endpoints (`overpass-api.de`, `overpass.kumi.systems`) were observed returning `502 Gateway Timeout` / timeouts under heavy load, so local Seattle snapshots or bounded retry logic should be used for reliable acquisition.
+  - *Verified access:* Offline BBBike Seattle OSM PBF extract (`https://download.bbbike.org/osm/bbbike/Seattle/Seattle.osm.pbf`, ~66 MB, local cache at `data/raw/osm/Seattle.osm.pbf`) and Nominatim Search API (`https://nominatim.openstreetmap.org/search`, `format=jsonv2`, requiring a descriptive `User-Agent` and 1 req/sec rate limit). Public Overpass endpoints (`overpass-api.de`, `overpass.kumi.systems`, `overpass.private.coffee`) returned `502 Gateway Timeout` or timeouts during live checks, so local offline Seattle snapshots are required for reliable acquisition.
   - *License & attribution:* Open Database License (**ODbL 1.0**); attribution required: `© OpenStreetMap contributors`.
 
 The place dataset provides available attributes such as:
@@ -56,6 +58,8 @@ The place dataset provides available attributes such as:
 - Source identifier (`osm_type`/`osm_id`)
 
 Prices, menus, seating capacity, and other optional attributes are frequently absent in OpenStreetMap and may be incomplete or outdated.
+
+- **Candidate commercial-permissive place source (researched, not yet integrated):** [Overture Maps Places](https://docs.overturemaps.org/guides/places/) (`2026-10-21.0`, `taxonomy.primary`, predominantly `CDLA-Permissive-2.0` and `Apache 2.0`), evaluated as a future non-ODbL POI enrichment candidate.
 
 ### 3.2 Food Safety Inspection Information (Confirmed Source)
 
@@ -76,30 +80,31 @@ A single inspection (`inspection_serial_num`) may span multiple rows when multip
 #### Confirmed Accessible Transportation Sources
 
 1. **King County Metro GTFS (Bus Transit)**
-   - *URL:* `https://metro.kingcounty.gov/GTFS/google_transit.zip` (verified accessible, ~10.8 MB ZIP archive; 6,244 bus stops extracted in local validation).
+   - *URL:* `https://metro.kingcounty.gov/GTFS/google_transit.zip` (verified live, ~10.8 MB ZIP archive; 6,244 usable bus stops extracted in local validation).
    - *Coverage & fields:* King County bus stops (`stops.txt`: `stop_id`, `stop_name`, `stop_lat`, `stop_lon`), routes (`routes.txt`: `route_id`, `route_type=3`), and `trips.txt`/`stop_times.txt` associations.
    - *Attribution & limits:* Required attribution: `"Transit scheduling, geographic, and real-time data provided by permission of King County."` Static stop/route associations only, not real-time bus arrivals.
 2. **Sound Transit Link Rail GTFS & Seattle GIS Light Rail Station Layer**
-   - *URLs:* `https://gtfs.sound.obaweb.org/prod/40_gtfs.zip` (redirect target of `www.soundtransit.org/GTFS-rail/40_gtfs.zip`, ~3.2 MB ZIP; 51 Link light rail stations extracted) and Seattle City GIS `Sound_Transit_Link_Light_Station_Point` (`FeatureServer/0`).
-   - *Coverage & attribution:* Puget Sound / Seattle Link light rail stations; follow Sound Transit Open Transit Data Terms of Use before redistributing Sound Transit data or derived records. Static station locations and routes, not real-time arrivals.
+   - *URLs:* `https://gtfs.sound.obaweb.org/prod/40_gtfs.zip` (redirect target of `www.soundtransit.org/GTFS-rail/40_gtfs.zip`, ~3.2 MB ZIP; 51 Link light rail stations extracted) and Seattle City GIS `Sound_Transit_Link_Light_Station_Point` (`FeatureServer/0`, GeoJSON Point geometry).
+   - *Coverage & attribution:* Puget Sound / Seattle Link light rail stations; follow Sound Transit Open Transit Data Terms of Use before redistributing Sound Transit data or derived records / City of Seattle Open Data. Static station locations and routes, not real-time arrivals.
 3. **Seattle City GIS / SDOT — Bicycle Racks (`Bicycle_Racks_CDL`)**
    - *URL:* `https://services.arcgis.com/ZOyb2t4B0UYuYNYH/ArcGIS/rest/services/Bicycle_Racks_CDL/FeatureServer/0` (verified GeoJSON Point endpoint; 3,824 in-service racks and 17 invalid-coordinate review rows observed on Dec 1, 2026).
-   - *Verified fields & limits:* `OBJECTID`, `UNITID`, `UNITDESC`, `CURRENT_STATUS` (`INSVC`), `RACK_CAPACITY`. Replaces deprecated Socrata catalog entries (`hgdw-64h3`, `cbyb-69xx`, which return 404). Covers SDOT right-of-way racks only (no guarantee of UW campus or private racks; capacity is static, not real-time occupancy).
-4. **Seattle City GIS — Public Garages, Parking Lots & Street Parking Features**
+   - *Verified fields & limits:* `OBJECTID`, `UNITID`, `UNITDESC`, `CURRENT_STATUS` (`INSVC`), `RACK_CAPACITY`. Replaces deprecated Socrata catalog entries (`hgdw-64h3`, `cbyb-69xx`, returning 404). Covers SDOT right-of-way racks only (no guarantee of UW campus or private racks; capacity is static, not real-time occupancy).
+4. **Seattle City GIS / SDOT — Public Garages, Parking Lots & Street Parking Features**
    - *Portal:* [Seattle GIS Open Data](https://data-seattlecitygis.opendata.arcgis.com/) / City of Seattle ArcGIS Online (`Public_Garages_and_Parking_Lots/FeatureServer/1` and `Parking_Features/FeatureServer/2`).
-   - *Verified access & fields:* Live GeoJSON endpoints verified returning `OBJECTID`, `FAC_NAME` / `DEA_FACILITY_NAME`, `DEA_FACILITY_ADDRESS`, `FAC_TYPE`, `DEA_STALLS`, `HRS_MONFRI`, `HRS_SAT`, `HRS_SUN`, `RTE_1HR`–`RTE_ALLDAY`, `OUTOFSERV` (20 garages and 7 surface lots; 672 unclassified facilities flagged for review), plus street parking segments (`PARKING_CATEGORY`, `PEAK_HOUR`, `RPZ_ZONE`, `UNITDESC`; 36,499 usable curb segments).
-   - *Limitations & attribution:* City of Seattle Open Data Policy attribution required. Contains static facility locations, stall capacities, posted rates, and operating hours where populated; **does not** provide real-time vacant space counts.
-5. **OpenStreetMap Bicycle & Parking Features (Optional Fallback)**
-   - *URL:* <https://www.openstreetmap.org/> (via Overpass JSON snapshots, ODbL 1.0, `© OpenStreetMap contributors`).
-   - *Coverage & limits:* Community-mapped `amenity=bicycle_parking` (`capacity`, `access`). Public Overpass endpoints (`overpass-api.de`, `overpass.kumi.systems`) returned `502`/timeouts during verification, so cached local snapshots are required and should not be double-counted alongside SDOT racks in the same area.
+   - *Verified access & limits:* Live GeoJSON endpoints verified returning 700 off-street rows (`OBJECTID`, `FAC_NAME` / `DEA_FACILITY_NAME`, `DEA_FACILITY_ADDRESS`, `FAC_TYPE`, `DEA_STALLS`, `HRS_MONFRI`, `HRS_SAT`, `HRS_SUN`, `RTE_1HR`–`RTE_ALLDAY`, `OUTOFSERV`: 20 active garages, 7 active surface lots, 1 out-of-service, and 672 City business-licensed rows with `FAC_TYPE=None` comprising 622 deduplicated unknown-type candidates, 42 zero-capacity non-facilities, and 8 duplicates) plus 36,499 usable street parking curb segments (`PARKING_CATEGORY`, `PEAK_HOUR`, `RPZ_ZONE`, `UNITDESC`). Note that SDOT's public map description (*"All known public parking lots and garages within City boundaries where there is a charge for parking"*) overstates classified coverage because 672 rows come from Seattle business-license records lacking `FAC_TYPE` and mix public, customer, employee/private, and non-parking office records.
+5. **OpenStreetMap Offline Parking & Bicycle Extract (BBBike Seattle PBF)**
+   - *URL:* `https://download.bbbike.org/osm/bbbike/Seattle/Seattle.osm.pbf` (~66 MB local snapshot at `data/raw/osm/Seattle.osm.pbf`, ODbL 1.0, `© OpenStreetMap contributors`).
+   - *Coverage & limits:* Verified offline extraction recovered `10,417` geolocated `amenity=parking` features (`9,992` ways, `215` nodes, `210` relations), with `parking` classification on 72.1% (`surface`, `multi-storey`, `underground`, etc.) but `61.3%` missing `access` tags and `76.2%` missing `fee` tags. Public Overpass endpoints (`overpass-api.de`, `overpass.kumi.systems`, `overpass.private.coffee`) returned `502`/timeouts during live checks, making offline PBF extraction essential. Community-mapped bicycle parking (`osm_bike`) remains an optional cached fallback and must not be double-counted alongside `seattle_bike`.
 
-#### Candidate / Unreliable Sources
+#### Candidate / Reference / Unreliable Sources
 
-- **Deprecated SDOT Bike Racks Socrata Views (`hgdw-64h3`, `cbyb-69xx`):** Direct Socrata endpoints returned `404 Not found`; superseded by verified `Bicycle_Racks_CDL/FeatureServer/0` above.
+- **PSRC Regional Parking Inventory (`2022 Parking Summary Dataset`):** Regional aggregate summary workbook covering Seattle CBD, U-District, Chinatown–ID, and adjacent sub-districts; suitable for macro baseline benchmarking rather than facility-level POI matching.
+- **Institutional & Commercial Operator Portals (e.g., UW Transportation Self-Serve Visitor Lots, U Bookstore, Diamond Parking):** Referenced only for manual sample validation of high-value destinations, not bulk unapproved scraping.
+- **Deprecated SDOT Bike Racks (`hgdw-64h3`, `cbyb-69xx`):** Direct Socrata endpoints returned `404 Not found`; superseded by `Bicycle_Racks_CDL/FeatureServer/0`.
 - **SDOT `SDOT_Bike_Facilities` (`FeatureServer`):** Verified as polyline bike-lane and multi-use trail segments rather than point bicycle parking racks; optional candidate only for future P2 cycling-route features.
 - **SDOT `Metered Parking Rates` (`attu-rcw6`) / Blockface Curb Parking:** Listed on `data.seattle.gov`, requires schema verification before inclusion.
-- **Public Overpass API Servers (`overpass-api.de`, `overpass.kumi.systems`):** Observed returning `502 Gateway Timeout` / request timeouts under load; unreliable for live runtime queries and replaced by reproducible local snapshots in the initial implementation.
-- **Real-Time Transit Arrivals & Parking Occupancy (e.g., OneBusAway / GTFS-RT / Smart Parking Sensors):** Not verified or integrated in the current scope; reserved for Future Work.
+- **Public Overpass API Servers (`overpass-api.de`, `overpass.kumi.systems`, `overpass.private.coffee`):** Observed returning `502 Gateway Timeout` / timeouts; replaced by offline BBBike Seattle PBF snapshots.
+- **Real-Time Transit Arrivals & Parking Occupancy (e.g., OneBusAway / GTFS-RT / Smart Parking Sensors):** Reserved for Future Work.
 
 ### 3.4 Practical Local-Snapshot Strategy & Limitations
 
@@ -138,14 +143,20 @@ Feature priorities below are **proposed for team review** rather than confirmed 
 
 #### Automobile Parking
 
-- Identify nearby public parking lots, parking garages, and street parking locations.
-- Display facility locations and distances from selected destinations, along with posted parking rates, operating hours, and restrictions when supported by reliable data.
-- Clearly distinguish static facility information from real-time parking vacancy.
+- Identify nearby public parking lots, parking garages, street parking segments, and verified/unclassified off-street parking facilities (`offstreet_parking_unknown`).
+- Separate physical facility type, access permissions (`public`, `permissive`, `customers`, `permit`, `private`, `prohibited`, `unknown`), and verification status (`source_verified`, `cross_source_matched`, `manually_verified`, `unverified`, `conflict_flagged`).
+- Exclude `private` and `prohibited` facilities from public parking recommendations, label `customers`-only facilities clearly rather than presenting them as unrestricted public parking, and never assume unknown access or unknown pricing means public or free.
+- Display facility locations and distances from selected destinations, along with posted parking rates, operating hours, source attribution, snapshot freshness, and conflict notices when supported by reliable data.
+- Clearly distinguish static facility capacity from real-time parking vacancy.
 
-#### Map and Visualization
+#### Web Application, Interactive Map, and Local Deployment (Architecture V2 Proposal)
 
-- Display destinations and nearby transportation facilities on an interactive map where feasible.
-- Use visually distinguishable markers for restaurants, cafés, grocery stores, cultural destinations, transit stops/stations, bicycle parking, and automobile parking.
+- Deliver a single unified **React + TypeScript + FastAPI** web application running locally against local data snapshots (no mandatory cloud infrastructure, external databases, Redis, authentication, or Kubernetes).
+- Synchronize search controls, sorted result lists, interactive React Leaflet map selection, and place detail panels displaying food inspection history, transportation accessibility (`source_availability` indicators), and three distinct parking visibility groups:
+  1. **Public & Permissive Parking** (visible by default when driving/all modes selected).
+  2. **Restricted & Customer Parking** (distinct styling and explicit access warnings).
+  3. **Unverified Parking** (**hidden by default** behind an explicit user toggle).
+- Use visually distinguishable markers and map layers for restaurants, cafés, grocery stores, cultural destinations, bus stops, Link light rail stations, bicycle parking, and automobile parking groups.
 - Provide external map or directions links when coordinates or street addresses are available.
 
 ### 4.2 Use Cases

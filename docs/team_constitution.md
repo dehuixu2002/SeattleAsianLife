@@ -2,7 +2,9 @@
 
 **Course:** CSE 583 — Software Development for Data Scientists (Autumn 2026)  
 **Repository:** <https://github.com/dehuixu2002/SeattleAsianLife>  
-**Status:** **APPROVED BY ALL FOUR TEAM MEMBERS** — All four members independently confirmed acceptance on December 1, 2026, in [PR #26](https://github.com/dehuixu2002/SeattleAsianLife/pull/26). The PR remains open pending merge.
+**Status:** Original baseline **APPROVED BY ALL FOUR TEAM MEMBERS** in [PR #26](https://github.com/dehuixu2002/SeattleAsianLife/pull/26) (merged `a7543a3`). **Amendment 1 (Section 10 — Architecture V2, Parking Integration & Updated Responsibilities)** is **PROPOSED — PENDING TEAM APPROVAL**.
+
+> **Dependency note:** David Xu's core search, geospatial, GTFS/SDOT acquisition, and accessibility implementation was merged into `main` via [PR #31](https://github.com/dehuixu2002/SeattleAsianLife/pull/31) (`4a986c9`). Section 10 below records Architecture V2 and updated responsibilities separately pending team confirmation in [PR #32](https://github.com/dehuixu2002/SeattleAsianLife/pull/32).
 
 ---
 
@@ -198,3 +200,51 @@ All four members independently confirmed acceptance of this agreement, their ass
 | Evan Fan | `EvanFan1213` | Confirmed by explicit comment | 2026-12-01 | [Confirmation](https://github.com/dehuixu2002/SeattleAsianLife/pull/26#issuecomment-7327566828) |
 | Johnson Zhang | `xinyz62` | Confirmed by explicit comment | 2026-12-01 | [Confirmation](https://github.com/dehuixu2002/SeattleAsianLife/pull/26#issuecomment-7327569127) |
 | Wentao Yan | `Yan15T` | Confirmed by explicit comment | 2026-12-01 | [Confirmation](https://github.com/dehuixu2002/SeattleAsianLife/pull/26#issuecomment-7327568601) |
+
+---
+
+## 10. Amendment 1 — Architecture V2, Parking Integration & Updated Responsibilities (Pending Team Approval)
+
+**Status:** **PENDING TEAM APPROVAL** — Proposed via `docs/architecture-update` on December 2, 2026. Historical baseline Sections 1–9 and PR #26 confirmations remain unchanged as the historical project record. No implementation of Amendment 1 shared contracts, FastAPI backend, or React frontend may bypass team review.
+
+### 10.1 Architectural Upgrade Summary (V1 → V2)
+
+1. **Single Official Web Architecture (React + FastAPI):** Replaces the previously tentative Streamlit candidate (`app.py`, `visualization.py`) with a local-first **React + TypeScript + Vite + React Leaflet** frontend backed by a **FastAPI + Uvicorn + Pydantic** REST API wrapping the existing `SeattleAsianLife` Python package (`Pandas`-based logic).
+2. **Core Python Library Preserved:** All existing `src/SeattleAsianLife/` business modules remain independently importable, testable, and usable without running FastAPI or React.
+3. **Reusable Streamlit Work Check:** Inspection of `feature/ui` (`a7543a3`) confirmed that no Streamlit UI code has been committed yet; therefore, migrating to React preserves all teammate work cleanly without discarding code.
+4. **Multi-Source Parking Data Integration:** Adopts offline BBBike Seattle OSM PBF extraction (`data/raw/osm/Seattle.osm.pbf`) alongside SDOT (`Public_Garages_and_Parking_Lots`, `Parking_Features`) using strict conservative entity resolution and an extended parking contract (`offstreet_parking_unknown`, explicit `access_status`, `verification_status`, and field-level provenance).
+
+### 10.2 Amended Team Responsibilities (Pending Confirmation)
+
+- **David Xu — Technical Lead, Backend, Frontend Core, Transportation & Parking (`dehuixu2002`)**
+  - *Retained:* Search & filtering, geospatial meter math, GTFS/SDOT acquisition, transportation accessibility, repo/branch management, CI, and integration.
+  - *Added:* FastAPI backend architecture and REST API (`GET /api/v1/places`, `/places/{place_id}`, `/places/{place_id}/inspections`, `/places/{place_id}/accessibility`, `/health`, `/data-status`), Pydantic validation & strict JSON serialization, snapshot startup loading/caching, API Pytest+HTTPX tests, React/Vite/TypeScript foundation, shared TS types (`frontend/src/types/`), API client & mock providers (`frontend/src/api/`), hooks (`frontend/src/hooks/`), search controls (`frontend/src/components/search/`), result list (`frontend/src/components/results/`), global selection state, SDOT–OSM off-street parking enrichment & conservative entity resolution, and final end-to-end validation.
+- **Johnson Zhang — React Visualization and User Experience (`xinyz62`)**
+  - *Replaces Streamlit workstream with substantive React ownership:* Interactive React Leaflet map (`frontend/src/components/map/`), distinguishable place and transit/bike/car parking map layers, place detail panels (`frontend/src/components/details/`), food inspection history & violation displays (`frontend/src/components/inspections/`), transportation accessibility panels (`frontend/src/components/accessibility/`), parking access restriction & verification indicators across the 3 display groups (`frontend/src/components/parking/`), source-availability and data-quality warnings, responsive UI/UX & accessibility, and Vitest + React Testing Library component tests for owned components.
+  - *Parallel unblock guarantee:* Uses typed mock API responses and mock fixtures provided by `feature/web-foundation` (`frontend/src/api/`) so React component development and testing can proceed immediately without waiting for the production FastAPI backend.
+- **Wentao Yan — Place Data Engineering (`Yan15T`) — UNCHANGED**
+  - Retains full ownership of real-world place acquisition (`data_loader.py`), cleaning/normalization (`data_processing.py`), Asian destination classification, data quality, unit tests, and documentation. Coordinates optional reuse of `data/raw/osm/Seattle.osm.pbf` where helpful without changing ownership.
+- **Evan Fan — Food Inspection and Entity Matching (`EvanFan1213`) — UNCHANGED**
+  - Retains full ownership of King County `r878-4sxa` acquisition and cleaning (`inspection_processing.py`), entity matching (`matching.py`), multi-violation grouping & inspection history (`inspections.py`), quality/uncertainty handling, unit tests, and documentation.
+
+### 10.3 Proposed New Shared Contracts & Branch Plan
+
+- **REST API v1 Contract:** Strict JSON (`null` for missing values, `meters` internal unit, `source_availability` preserved) documented in [component_specification.md](./component_specification.md) and [design.md](../.kiro/specs/seattle-asian-life/design.md).
+- **Parking Contract V2 Extension:** Preserves the 6 `FACILITY_TYPES` in `models.py` and proposes adding `offstreet_parking_unknown` plus separated `access_status`, `verification_status`, `pricing_status`, and provenance metadata documented in [data_sources_and_contracts.md](./data_sources_and_contracts.md) and [transportation_snapshots.md](./transportation_snapshots.md).
+- **Proposed Active/Future Development Branches (created/synchronized after Amendment 1 approval):**
+  - `feature/web-foundation` (David) — Shared React skeleton, TypeScript types, API client interfaces, and mock fixtures
+  - `feature/api` (David) — FastAPI REST backend wrapping `SeattleAsianLife`
+  - `feature/frontend-core` (David) — Search UI, state coordination, and backend integration
+  - `feature/ui` (Johnson — existing branch retained) — React Leaflet map, detail/inspection/accessibility/parking visualization components
+  - `feature/offstreet-parking` (David) — Offline OSM PBF extraction and conservative SDOT–OSM parking resolution
+  - `feature/data-processing` (Wentao — existing branch retained) — Place data pipeline
+  - `feature/inspections` (Evan — existing branch retained) — Food inspection pipeline
+
+### 10.4 Amendment 1 Team Approval Record (Pending Full Confirmation)
+
+| Team Member | GitHub Username | Amendment 1 Status | Confirmation Date | Evidence |
+| --- | --- | --- | --- | --- |
+| David Xu | `dehuixu2002` | Pending review (author) | — | Awaiting full team confirmation on [PR #32](https://github.com/dehuixu2002/SeattleAsianLife/pull/32) |
+| Evan Fan | `EvanFan1213` | Pending review | — | Awaiting Architecture PR confirmation |
+| Johnson Zhang | `xinyz62` | Pending review | — | Awaiting Architecture PR confirmation |
+| Wentao Yan | `Yan15T` | Approved (`fd2321b` prior to `origin/main` merge) | 2026-12-03 | [PR #32 Review](https://github.com/dehuixu2002/SeattleAsianLife/pull/32) (`PRR_kwDOVcKj0M8AAAABcERmTQ`; re-review may be required after conflict-resolution push) |
