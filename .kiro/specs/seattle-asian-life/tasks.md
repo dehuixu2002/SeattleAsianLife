@@ -27,11 +27,11 @@
 
 ## Phase 2A — Architecture Amendment Gate (Current Phase)
 
-- [ ] **TASK-ARCH-01 — Approve Architecture V2, Parking V2 Contract & Synchronize Issues**
+- [x] **TASK-ARCH-01 — Approve Architecture V2, Parking V2 Contract & Synchronize Issues**
   - **Related Requirements:** REQ-F-14, REQ-F-15, REQ-API-01, REQ-D-03, REQ-D-04, REQ-NF-02
   - **Owner:** All four members (proposed & coordinated by `dehuixu2002`)
   - **Files:** `docs/team_constitution.md`, `docs/functional_specification.md`, `docs/component_specification.md`, `docs/data_sources_and_contracts.md`, `docs/transportation_snapshots.md`, `docs/implementation_issues.md`, `.kiro/specs/seattle-asian-life/*`, `README.md`
-  - **Definition of Done:** Architecture PR ([PR #32](https://github.com/dehuixu2002/SeattleAsianLife/pull/32), `docs/architecture-update`) reviewed and confirmed by Johnson, Evan, Wentao, and David (PR #31 already merged into `main` at `4a986c9`); GitHub issue `#30` updated and new workstream issues/branches opened cleanly.
+  - **Definition of Done:** Architecture PR ([PR #32](https://github.com/dehuixu2002/SeattleAsianLife/pull/32), `docs/architecture-update`) reviewed and merged into `main`.
 
 ---
 
@@ -104,14 +104,14 @@
   - **Files:** `src/SeattleAsianLife/parking_enrichment.py`, `tests/test_parking_enrichment.py`
   - **Acceptance Criteria:** Re-audits all 57 high-confidence PoC matches (and 22 operator-brand+polygon matches), rejects operator-only matching, detects 1:N/N:1 and capacity/access conflicts, excludes `private`/`prohibited` from public parking recommendations, separates raw SDOT vs. OSM ODbL layers, passes offline tests without Overpass.
 
-### Workstream F — Shared React Web Foundation & Mock Contracts (`feature/web-foundation`)
+### Workstream F — Shared React Web Foundation & Mock Contracts (`feature/web-foundation`, [Issue #35](https://github.com/dehuixu2002/SeattleAsianLife/issues/35))
 
-**Proposed Owner:** David Xu (`dehuixu2002`)
+**Owner:** David Xu (`dehuixu2002`)
 
-- [ ] **TASK-WEB-01 — Initialize React + TypeScript + Vite Skeleton, Shared Types, Mock Client & Frontend CI**
+- [x] **TASK-WEB-01 — Initialize React + TypeScript + Vite Skeleton, Shared Types, Mock Client & Frontend CI**
   - **Related Requirements:** REQ-F-14, REQ-NF-02
-  - **Files:** `frontend/package.json`, `frontend/package-lock.json`, `frontend/src/types/`, `frontend/src/api/`, `.github/workflows/`
-  - **Acceptance Criteria:** Minimal runnable React + Vite + React Leaflet shell with typed DTOs matching REST API v1, switchable mock API client unblocking Johnson immediately, lockfile CI check (`npm ci`, `tsc --noEmit`, lint, Vitest, `vite build`).
+  - **Files:** `frontend/package.json`, `frontend/package-lock.json`, `frontend/src/types/`, `frontend/src/api/`, `frontend/src/mocks/data.ts`, `frontend/src/hooks/`, `frontend/src/components/`, `frontend/tests/`, `.github/workflows/frontend.yaml`, `docs/frontend_handoff.md`
+  - **Acceptance Criteria:** Minimal runnable React 19 + Vite + React Leaflet shell with strict TypeScript DTOs matching `models.py` + Architecture V2 extensions, switchable `MockPlacesApiClient` / `HttpPlacesApiClient` unblocking Johnson (`#30`) without FastAPI, offline Vitest + RTL tests, and lockfile-backed Node 22 CI (`npm ci`, `typecheck`, `lint`, `test`, `build`).
 
 ### Workstream G — FastAPI REST Backend (`feature/api`)
 

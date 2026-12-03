@@ -191,21 +191,20 @@ Pandas (`>=2.2`) is the proposed library for the initial implementation. Our Tec
   - `GET /api/v1/data-status` — Per-snapshot load state (`loaded` | `not_loaded` | `error`), counts, timestamps, licenses, and attributions across Places, Inspections, Metro GTFS, Sound Transit GTFS, Seattle Bike Racks, SDOT Off-Street/Street Parking, and OSM Parking.
 - **Design rules:** Zero business logic duplication; strict JSON (`allow_nan=False`, `null` for `None`); structured validation/error responses (`422`/`404`/`503`). Tested via Pytest + HTTPX `TestClient`.
 
-### Component 7 — React Web Frontend & Visualization (Proposed V2)
+### Component 7 — React Web Frontend & Visualization (Foundation Implemented; Map/Detail UI on `feature/ui`)
 
-- **Location & Build:** `frontend/` (`React` + `TypeScript` + `Vite` + `React Leaflet` + lightweight CSS + `Vitest` & React Testing Library). No heavy state-management library; built-in React state and custom hooks coordinate search and map selection.
+- **Location & Build:** `frontend/` (`React 19` + `TypeScript` + `Vite` + `React Leaflet 5` + `Leaflet` + lightweight CSS + `Vitest` & React Testing Library; `.nvmrc` = `22` LTS). Built-in React state and custom hooks coordinate search and map selection.
 - **Directory Ownership & Boundaries:**
-  - `frontend/src/types/` (**David**): TypeScript interfaces matching FastAPI OpenAPI / `models.py` (`SearchResult`, `InspectionHistoryResponse`, `AccessibilitySummary`, `DataStatusResponse`, Parking V2 fields).
-  - `frontend/src/api/` (**David**): Fetch client and switchable mock API provider (`mockData.ts`) unblocking Johnson before FastAPI completion.
-  - `frontend/src/hooks/` (**David**): `usePlaceSearch`, `usePlaceDetails`, `useDataStatus`, URL/local filter coordination.
-  - `frontend/src/components/search/` (**David**): Keyword, category, cuisine, max-price budget, UW campus origin preset selector, and search radius controls.
-  - `frontend/src/components/results/` (**David**): Sorted result cards, distance display (`km`/`mi` conversion from `distance_m` + `DISTANCE_CAVEAT`), empty/loading/error states, and `onSelectPlace` selection callback.
-  - `frontend/src/components/map/` (**Johnson**): Interactive React Leaflet map, destination markers, bus/light-rail/bicycle layers, 3-group parking layers (`public/permissive`, `restricted/customer`, `unverified` hidden by default), and bidirectional place/facility selection.
-  - `frontend/src/components/details/` (**Johnson**): Place overview panel, missing-field badges, external map/directions links, and responsive layout shell.
-  - `frontend/src/components/inspections/` (**Johnson**): Latest summary badge, historical inspection timeline, grouped violation table, `uncertain`/`unavailable`/`error` banners, and `INSPECTION_DISCLAIMER`.
-  - `frontend/src/components/accessibility/` (**Johnson**): Mode tabs (`walking`, `cycling`, `transit`, `driving`), nearby facility lists, per-category `source_availability` indicators, and partial-availability warnings.
-  - `frontend/src/components/parking/` (**Johnson**): 3-group parking toggles (unverified hidden by default), access restriction tags (`customers`, `permit`, `public`, `permissive`), verification badges, static-capacity notices, unknown-rate warnings, and source attribution.
-- **Shared Frontend Contract (mock-first integration):** Root application wires `selectedPlaceId`, `onSelectPlace(placeId)`, `selectedFacilityId`, `onSelectFacility(facilityId)`, `parkingVisibilityFilter`, and typed async states (`{ status: "idle" | "loading" | "success" | "error", data, error }`).
+  - `frontend/src/types/` (**David**): Shared TypeScript contracts (`common.ts`, `places.ts`, `inspections.ts`, `accessibility.ts`, `system.ts`, `components.ts`) matching `models.py` + Architecture V2 extensions (`SearchResult`, `InspectionHistoryResult`, `AccessibilitySummary`, `DataStatusResponse`, Parking V2 fields).
+  - `frontend/src/api/` & `frontend/src/mocks/` (**David**): `MockPlacesApiClient`, `HttpPlacesApiClient`, `createPlacesApiClient()`, and `SYNTHETIC_*` datasets unblocking Johnson (`VITE_USE_MOCK_API=true` by default).
+  - `frontend/src/hooks/` (**David**): `usePlaceSearch`, `usePlaceDetail`, and `useDataStatus` with `AbortController` request cancellation and non-destructive error states.
+  - `frontend/src/components/common/`, `search/`, `results/` (**David**): `DemoModeBanner`, `SearchFilterBar`, and `SearchResultsList` shell (extended in `feature/frontend-core`).
+  - `frontend/src/components/map/` (**Johnson**, currently `MapViewPlaceholder.tsx` on `feature/web-foundation`): Interactive React Leaflet map, destination markers, bus/light-rail/bicycle layers, 3-group parking layers (`Unverified` hidden by default), and bidirectional place/facility selection.
+  - `frontend/src/components/details/` (**Johnson**, currently `PlaceDetailPlaceholder.tsx`): Place overview panel, missing-field badges, external map/directions links, and responsive layout shell.
+  - `frontend/src/components/inspections/` (**Johnson**, currently `InspectionHistoryPlaceholder.tsx`): Latest summary badge, historical inspection timeline, grouped violation table, `uncertain`/`unavailable`/`error` banners, and `INSPECTION_DISCLAIMER`.
+  - `frontend/src/components/accessibility/` (**Johnson**, currently `AccessibilitySummaryPlaceholder.tsx`): Mode tabs (`walking`, `cycling`, `transit`, `driving`), nearby facility lists, per-category `source_availability` indicators, and partial-availability warnings.
+  - `frontend/src/components/parking/` (**Johnson**, currently `ParkingControlsPlaceholder.tsx`): 3-group parking toggles (`Unverified` hidden by default), access restriction tags, verification badges, static-capacity notices, unknown-rate warnings, and source attribution.
+- **Shared Frontend Contract (mock-first integration):** Root application wires `selectedPlaceId`, `onSelectPlace(placeId)`, `selectedFacilityId`, `onSelectFacility(facilityId)`, `parkingVisibility` (`showTransitAndBike`, `showPublicPermissive`, `showRestrictedCustomer`, `showUnverified: false`), and typed async states (`{ status: "idle" | "loading" | "success" | "error", data, error, lastUpdatedAt }`). See [Frontend Handoff Guide](./frontend_handoff.md).
 
 ---
 
@@ -278,7 +277,7 @@ Snapshots (Places, King County r878-4sxa, Metro/ST GTFS, Seattle GIS, BBBike OSM
 ### Testing & CI Requirements (Architecture V2)
 
 - **Python Core & FastAPI (GitHub Actions Python 3.10, 3.12, 3.13):** Ruff lint + Pytest coverage preserving all offline geospatial/accessibility boundary checks, strict JSON (`allow_nan=False`), FastAPI HTTPX endpoint validation (`422`/`404`/`503`/partial `source_availability`), parking access/conflict/snapshot-integrity tests, and zero live external network calls in ordinary CI.
-- **React Frontend (added once `feature/web-foundation` lands):** Lockfile install (`npm ci`), TypeScript typecheck (`tsc --noEmit`), frontend lint, Vitest + React Testing Library component tests (covering search, map layers, parking 3-group toggle & disclaimers, missing-data banners), and `vite build` verification.
+- **React Frontend (`.github/workflows/frontend.yaml`, Node 22 LTS):** Lockfile install (`npm ci`), TypeScript typecheck (`tsc --noEmit`), ESLint (`npm run lint`), Vitest + React Testing Library component/API/hook tests (`npm test`), and `vite build` verification.
 
 ## References
 

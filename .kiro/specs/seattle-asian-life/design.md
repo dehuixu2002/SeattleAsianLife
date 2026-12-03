@@ -302,13 +302,15 @@ All endpoints return strict JSON (`application/json`, `allow_nan=False`) validat
 
 ## 6. Frontend Integration Contracts (`frontend/src/`)
 
-To prevent blocking Johnson (`feature/ui`) on backend readiness:
+To prevent blocking Johnson (`feature/ui`) on FastAPI backend readiness (`feature/web-foundation` / Issue #35):
 
-- **`frontend/src/api/placesClient.ts` (David):** Exports `PlacesApiClient` interface (`searchPlaces`, `getPlaceById`, `getPlaceInspections`, `getPlaceAccessibility`, `getDataStatus`) with a runtime/env switch between `mockPlacesClient` (populated directly from Section 5 mock JSONs + `tests/fixtures/` equivalents) and `httpPlacesClient`.
-- **Root Selection & Shared Props (`App.tsx` + custom hooks, David):**
+- **`frontend/src/types/` (David):** Modular TypeScript contracts (`common.ts`, `places.ts`, `inspections.ts`, `accessibility.ts`, `system.ts`, `components.ts`) strictly mirroring `src/SeattleAsianLife/models.py` (`places`, `distance_m`, `inspections`, `transit_stops`, `bicycle_parking`, `car_parking`, `source_availability`, numeric nullable `price`) alongside clearly annotated Proposed Architecture V2 / Parking V2 extensions (`offstreet_parking_unknown`, `access_status`, `verification_status`, `pricing_status`).
+- **`frontend/src/api/` & `frontend/src/mocks/data.ts` (David):** Exports `PlacesApiClient` interface, `createPlacesApiClient()`, `resolveApiConfig()`, `MockPlacesApiClient` (default when `VITE_USE_MOCK_API=true` using `SYNTHETIC_*` datasets derived from `tests/fixtures/` + V2 multi-valued `cuisine` and 3-group parking fixtures), and `HttpPlacesApiClient` targeting `/api/v1/*`. Live backend semicolon-separated `cuisine` filtering depends on pending PR #34 (`fix/cuisine-search`); `MockPlacesApiClient` already performs token-based matching.
+- **Root Selection & Shared Hooks (`frontend/src/hooks/` & `App.tsx`, David):**
+  - `usePlaceSearch`, `usePlaceDetail`, `useDataStatus` with `AbortController` cancellation
   - `selectedPlaceId: string | null`, `onSelectPlace: (placeId: string | null) => void`
   - `selectedFacilityId: string | null`, `onSelectFacility: (facilityId: string | null) => void`
-  - `accessibilityMode: TransportationMode | "all"`, `radiusM: number`
-  - `parkingLayerVisibility: { showPublicPermissive: boolean; showRestrictedCustomer: boolean; showUnverified: boolean }` (defaulting `showUnverified: false`)
-  - Standardized async wrapper: `AsyncState<T> = { status: "idle" | "loading" | "success" | "error"; data: T | null; error: ApiError | null }`
-- **Johnson's Visual Component Boundaries:** Map (`components/map/`), Place Details (`components/details/`), Inspections (`components/inspections/`), Accessibility (`components/accessibility/`), and Parking (`components/parking/`) receive typed props + callbacks above and never call Python modules or implement distance math internally.
+  - `activeMode: TransportationMode | ""`
+  - `parkingVisibility: { showTransitAndBike: boolean; showPublicPermissive: boolean; showRestrictedCustomer: boolean; showUnverified: boolean }` (defaulting `showUnverified: false`)
+  - Standardized async wrapper: `AsyncState<T> = { status: "idle" | "loading" | "success" | "error"; data: T | null; error: ApiErrorPayload | null; lastUpdatedAt: string | null }`
+- **Johnson's Visual Component Boundaries (`frontend/src/components/{map,details,inspections,accessibility,parking}/`):** Seeded with typed placeholder shells on `feature/web-foundation`; Johnson replaces them on `feature/ui` while receiving typed props/callbacks above without calling Python modules or duplicating distance math internally. See [docs/frontend_handoff.md](../../../docs/frontend_handoff.md).

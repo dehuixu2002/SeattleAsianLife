@@ -4,7 +4,8 @@ A searchable guide to Asian restaurants, cafés, grocery stores, and cultural de
 
 > **Project Status:**
 > - **Implemented on `main`:** Core repository layout, CI workflow, shared data schemas (`src/SeattleAsianLife/models.py`), synthetic fixtures, place search (`search.py`), meter-based Haversine geospatial math (`geospatial.py`), GTFS/SDOT transportation acquisition & normalization (`transportation_data.py`), and destination accessibility summaries (`accessibility.py`, merged via [PR #31](https://github.com/dehuixu2002/SeattleAsianLife/pull/31)).
-> - **Proposed Architecture V2 (`docs/architecture-update`, pending team approval in [PR #32](https://github.com/dehuixu2002/SeattleAsianLife/pull/32)):** Transition from the tentative Streamlit UI concept to a unified local **React + TypeScript + Vite + React Leaflet** web frontend backed by a **FastAPI + Uvicorn** REST API wrapping `SeattleAsianLife`, alongside **offline BBBike OSM + SDOT off-street parking enrichment**. React and FastAPI components are **not yet implemented** until the architecture amendment is confirmed by all four team members.
+> - **Architecture V2 (`main`, merged via [PR #32](https://github.com/dehuixu2002/SeattleAsianLife/pull/32)):** Unified local **React + TypeScript + Vite + React Leaflet** web frontend backed by a planned **FastAPI + Uvicorn** REST API wrapping `SeattleAsianLife`, alongside **offline BBBike OSM + SDOT off-street parking enrichment**.
+> - **Web Foundation (`feature/web-foundation`, [Issue #35](https://github.com/dehuixu2002/SeattleAsianLife/issues/35)):** Runnable React + TypeScript + Vite scaffold (`frontend/`) with shared API/component TypeScript contracts, deterministic mock client (`VITE_USE_MOCK_API=true`), Vitest + RTL tests, typed placeholders for Johnson's `feature/ui` panels, and `.github/workflows/frontend.yaml`. Live FastAPI endpoints (`feature/api`) and multi-valued live cuisine search ([PR #34](https://github.com/dehuixu2002/SeattleAsianLife/pull/34)) remain separate workstreams.
 
 ## Contributors
 
@@ -47,7 +48,28 @@ source .venv/bin/activate
 python -m pip install -e ".[dev]"
 ```
 
-*(Local startup commands for the planned FastAPI backend (`uvicorn`) and React Vite frontend (`frontend/`) will be added once `feature/web-foundation` and `feature/api` are implemented after Architecture V2 approval.)*
+### Web Frontend Development (`frontend/`, Node.js 22 LTS)
+
+The React + TypeScript + Vite web foundation defaults to deterministic offline mock data (`VITE_USE_MOCK_API=true` in `frontend/.env.example`) so UI development runs without a live FastAPI server.
+
+```bash
+cd frontend
+npm ci
+cp .env.example .env  # optional; defaults to VITE_USE_MOCK_API=true
+npm run dev
+```
+
+Frontend verification commands (also enforced by `.github/workflows/frontend.yaml`):
+
+```bash
+cd frontend
+npm run typecheck
+npm run lint
+npm test
+npm run build
+```
+
+See [Frontend Handoff Guide](./docs/frontend_handoff.md) for component ownership boundaries and `feature/ui` onboarding instructions.
 
 ## Running Tests and Linting
 
