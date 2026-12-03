@@ -89,7 +89,7 @@ the remaining human/remote delivery gates above are still open.
 
 ## Verification against updated main (December 3, 2026)
 
-The branch was updated to `main` at `4a986c9` before publishing. The PR adds only
+The branch includes `main` at `78a8e40` before review. The PR adds only
 Workstream A changes; the already-merged search/transportation modules and their
 tests are retained. The full suite now includes those components:
 
