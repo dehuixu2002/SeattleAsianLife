@@ -52,6 +52,35 @@ python -m pytest --cov=SeattleAsianLife --cov-report=term-missing
 ruff check .
 ```
 
+## Search and transportation example
+
+Run the offline example from the repository root after installing the package:
+
+```bash
+python examples/search_accessibility.py --keyword Chinese --category restaurant \
+  --max-price 20 --origin 47.6578 -122.3131 --search-radius 500 --facility-radius 500
+```
+
+The example reads synthetic place and facility fixtures, filters normalized places,
+and reports nearby transit and parking for the first result. Distances are straight-line
+meters. Unknown prices stay unknown and are excluded by a maximum-price filter. Real
+place sources may have sparse price coverage.
+
+Applications can call `search.search_places` and `accessibility.get_destination_accessibility`
+directly with the shared DataFrame schemas and receive `SearchResult` and `AccessibilitySummary`.
+The accessibility summary groups results by transit, bicycle parking and car parking, and
+includes per-category `source_availability` (`available`, `empty`, `not_loaded`, `error`) so UI
+callers can distinguish partial snapshot loads from zero nearby facilities or failed sources
+(category-level granularity; sub-sources within a category such as garages vs. street parking
+share the `car_parking` status). Invalid `destination` or `radius_m` error fields normalize to
+JSON `null`. Transit, cycling and driving modes select the matching group. Walking or no mode
+shows all nearby groups. Pass `None` for an unavailable transportation snapshot. An empty result
+describes the provided snapshot and search radius. Parking capacity and rates are static snapshot
+data.
+
+See [Transportation snapshots](docs/transportation_snapshots.md) for acquisition commands,
+field mappings and verified coverage.
+
 ## Data Sources & Attribution
 
 - **OpenStreetMap** (<https://www.openstreetmap.org/>) — Open Database License (ODbL 1.0), `© OpenStreetMap contributors`.

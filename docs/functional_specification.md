@@ -76,23 +76,26 @@ A single inspection (`inspection_serial_num`) may span multiple rows when multip
 #### Confirmed Accessible Transportation Sources
 
 1. **King County Metro GTFS (Bus Transit)**
-   - *URL:* `https://metro.kingcounty.gov/GTFS/google_transit.zip` (HTTP 200 verified, ~10.8 MB ZIP archive).
-   - *Coverage & fields:* King County bus stops (`stops.txt`: `stop_id`, `stop_name`, `stop_lat`, `stop_lon`), routes (`routes.txt`: `route_id`, `route_short_name`, `route_long_name`), and trip/stop-time schedule associations.
-   - *Update & attribution:* Published regularly by King County Metro; requires attribution to King County Metro. Provides static schedule/location data, not real-time bus arrivals.
+   - *URL:* `https://metro.kingcounty.gov/GTFS/google_transit.zip` (verified accessible, ~10.8 MB ZIP archive; 6,244 bus stops extracted in local validation).
+   - *Coverage & fields:* King County bus stops (`stops.txt`: `stop_id`, `stop_name`, `stop_lat`, `stop_lon`), routes (`routes.txt`: `route_id`, `route_type=3`), and `trips.txt`/`stop_times.txt` associations.
+   - *Attribution & limits:* Required attribution: `"Transit scheduling, geographic, and real-time data provided by permission of King County."` Static stop/route associations only, not real-time bus arrivals.
 2. **Sound Transit Link Rail GTFS & Seattle GIS Light Rail Station Layer**
-   - *URLs:* `https://www.soundtransit.org/GTFS-rail/40_gtfs.zip` (HTTP 200 verified, ~3.2 MB ZIP) and Seattle City GIS `Sound_Transit_Link_Light_Station_Point` (`FeatureServer/0`, GeoJSON Point geometry with `OBJECTID`, `NAME`, `STATION`, `LINK_TYPE`, `STATUS`).
-   - *Coverage & attribution:* Puget Sound / Seattle Link light rail stations; attributed to Sound Transit / City of Seattle Open Data. Static station locations and routes, not real-time arrivals.
-3. **Seattle City GIS — Public Garages, Parking Lots & Parking Features**
-   - *Portal:* [Seattle GIS Open Data](https://data-seattlecitygis.opendata.arcgis.com/) / City of Seattle ArcGIS Online (`Public_Garages_and_Parking_Lots/FeatureServer/1` and `Parking_Features/FeatureServer` layers `0`, `2`, `4`).
-   - *Verified access & fields:* Live GeoJSON Point endpoints verified returning `OBJECTID`, `FAC_NAME` / `DEA_FACILITY_NAME`, `DEA_FACILITY_ADDRESS`, `FAC_TYPE`, `DEA_STALLS`, `HRS_MONFRI`, `HRS_SAT`, `HRS_SUN`, `RTE_1HR`, and coordinates; `Parking_Features` includes `Parking Facilities`, `Street Parking`, and `Parking Signs`.
-   - *Limitations & attribution:* City of Seattle Open Data attribution required. Contains static facility locations, stall capacities, posted rates, and operating hours where populated; **does not** provide real-time vacant space counts.
-4. **OpenStreetMap Bicycle & Parking Features**
-   - *URL:* <https://www.openstreetmap.org/> (via Nominatim/Overpass snapshots, ODbL 1.0).
-   - *Coverage & fields:* Community-mapped bicycle parking (`amenity=bicycle_parking`, optional `capacity` and `bicycle_parking` rack type) and parking areas (`amenity=parking`). Static capacity tags do not reflect real-time bike rack occupancy.
+   - *URLs:* `https://gtfs.sound.obaweb.org/prod/40_gtfs.zip` (redirect target of `www.soundtransit.org/GTFS-rail/40_gtfs.zip`, ~3.2 MB ZIP; 51 Link light rail stations extracted) and Seattle City GIS `Sound_Transit_Link_Light_Station_Point` (`FeatureServer/0`).
+   - *Coverage & attribution:* Puget Sound / Seattle Link light rail stations; follow Sound Transit Open Transit Data Terms of Use before redistributing Sound Transit data or derived records. Static station locations and routes, not real-time arrivals.
+3. **Seattle City GIS / SDOT — Bicycle Racks (`Bicycle_Racks_CDL`)**
+   - *URL:* `https://services.arcgis.com/ZOyb2t4B0UYuYNYH/ArcGIS/rest/services/Bicycle_Racks_CDL/FeatureServer/0` (verified GeoJSON Point endpoint; 3,824 in-service racks and 17 invalid-coordinate review rows observed on Dec 1, 2026).
+   - *Verified fields & limits:* `OBJECTID`, `UNITID`, `UNITDESC`, `CURRENT_STATUS` (`INSVC`), `RACK_CAPACITY`. Replaces deprecated Socrata catalog entries (`hgdw-64h3`, `cbyb-69xx`, which return 404). Covers SDOT right-of-way racks only (no guarantee of UW campus or private racks; capacity is static, not real-time occupancy).
+4. **Seattle City GIS — Public Garages, Parking Lots & Street Parking Features**
+   - *Portal:* [Seattle GIS Open Data](https://data-seattlecitygis.opendata.arcgis.com/) / City of Seattle ArcGIS Online (`Public_Garages_and_Parking_Lots/FeatureServer/1` and `Parking_Features/FeatureServer/2`).
+   - *Verified access & fields:* Live GeoJSON endpoints verified returning `OBJECTID`, `FAC_NAME` / `DEA_FACILITY_NAME`, `DEA_FACILITY_ADDRESS`, `FAC_TYPE`, `DEA_STALLS`, `HRS_MONFRI`, `HRS_SAT`, `HRS_SUN`, `RTE_1HR`–`RTE_ALLDAY`, `OUTOFSERV` (20 garages and 7 surface lots; 672 unclassified facilities flagged for review), plus street parking segments (`PARKING_CATEGORY`, `PEAK_HOUR`, `RPZ_ZONE`, `UNITDESC`; 36,499 usable curb segments).
+   - *Limitations & attribution:* City of Seattle Open Data Policy attribution required. Contains static facility locations, stall capacities, posted rates, and operating hours where populated; **does not** provide real-time vacant space counts.
+5. **OpenStreetMap Bicycle & Parking Features (Optional Fallback)**
+   - *URL:* <https://www.openstreetmap.org/> (via Overpass JSON snapshots, ODbL 1.0, `© OpenStreetMap contributors`).
+   - *Coverage & limits:* Community-mapped `amenity=bicycle_parking` (`capacity`, `access`). Public Overpass endpoints (`overpass-api.de`, `overpass.kumi.systems`) returned `502`/timeouts during verification, so cached local snapshots are required and should not be double-counted alongside SDOT racks in the same area.
 
-#### Candidate / Further-Investigation & Unreliable Sources
+#### Candidate / Unreliable Sources
 
-- **SDOT Bike Racks (`data.seattle.gov` catalog entries `hgdw-64h3`, `cbyb-69xx`):** Catalog entries exist, though direct Socrata JSON/CSV endpoints (`/resource/hgdw-64h3.json` and `rows.csv`) returned `404 Not found` during verification. **Practical acquisition policy:** download and cache **both** OpenStreetMap `amenity=bicycle_parking` snapshots and any verified SDOT/Seattle GIS bike rack export as dual local backup files (`data/raw/`) rather than relying on unverified live API calls.
+- **Deprecated SDOT Bike Racks Socrata Views (`hgdw-64h3`, `cbyb-69xx`):** Direct Socrata endpoints returned `404 Not found`; superseded by verified `Bicycle_Racks_CDL/FeatureServer/0` above.
 - **SDOT `SDOT_Bike_Facilities` (`FeatureServer`):** Verified as polyline bike-lane and multi-use trail segments rather than point bicycle parking racks; optional candidate only for future P2 cycling-route features.
 - **SDOT `Metered Parking Rates` (`attu-rcw6`) / Blockface Curb Parking:** Listed on `data.seattle.gov`, requires schema verification before inclusion.
 - **Public Overpass API Servers (`overpass-api.de`, `overpass.kumi.systems`):** Observed returning `502 Gateway Timeout` / request timeouts under load; unreliable for live runtime queries and replaced by reproducible local snapshots in the initial implementation.

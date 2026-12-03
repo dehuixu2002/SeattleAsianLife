@@ -52,7 +52,7 @@ Implement transportation snapshot acquisition & normalization (`transportation_d
 ### Acceptance Criteria & Testing
 - `load_transportation_facilities` and `clean_transportation_facilities` normalize GTFS/Seattle GIS/OSM snapshots into `FACILITIES_COLUMNS`/`FACILITIES_DTYPES`.
 - `calculate_distance` (meters) and `find_nearby_facilities` return `NearbyFacilitiesResult` handling identical coords (`0.0` m), known distances, exact boundary (`<= radius_m`), invalid/missing coords, and ascending distance sorting.
-- `get_nearby_transit_stops` (P0), `get_nearby_bicycle_parking` (P1), `get_nearby_car_parking` (P1), and `get_destination_accessibility` return `NearbyFacilitiesResult` / `AccessibilitySummary` with explicit `available`/`empty`/`invalid_coordinates`/`unavailable` statuses.
+- `get_nearby_transit_stops` (P0), `get_nearby_bicycle_parking` (P1), `get_nearby_car_parking` (P1), and `get_destination_accessibility` return JSON-safe `NearbyFacilitiesResult` / `AccessibilitySummary` (`None` for invalid coords/radius, explicit `available`/`empty`/`invalid_coordinates`/`unavailable`/`error` statuses, and per-category `source_availability`).
 - `search_places` returns `SearchResult`, excludes unknown prices from `max_price` filtering, and uses `max_distance_m` in meters.
 - Unit tests (`tests/test_transportation_data.py`, `tests/test_geospatial.py`, `tests/test_accessibility.py`, `tests/test_search.py`) cover all 10 required geospatial/accessibility scenarios.
 
@@ -70,5 +70,5 @@ Select a lightweight UI framework with team agreement (Streamlit candidate, not 
 ### Acceptance Criteria & Testing
 - `build_place_summary` returns `PlaceDetailSummary` and stays decoupled from spatial/data-processing modules; initial development uses clearly labeled mock services conforming to `models.py` contracts.
 - Map visualization distinguishes destination categories, transit stops, bicycle parking, and car parking markers, converting internal meters to km/miles for presentation with `DISTANCE_CAVEAT`.
-- Explicitly displays missing prices, unavailable inspections, static-only parking info, and `error` notices distinct from `empty` results.
+- Explicitly displays missing prices, unavailable inspections, static-only parking info, per-category `source_availability` (noting category-level aggregation across garages vs. street parking), and `error` notices distinct from `empty` results.
 - Unit/application tests (`tests/test_app.py`) pass with docstrings and clean `ruff check .`.

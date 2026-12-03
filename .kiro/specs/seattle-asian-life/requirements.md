@@ -111,7 +111,7 @@ Priorities follow the proposed **P0 / P1 / P2 / Future Work** breakdown (subject
 
 ### 3.2 Data, Error-Handling & Non-Functional Requirements
 
-- **REQ-D-01 — Practical Local-Snapshot Multi-Source Integration:** Prioritize reproducible local snapshots of verified accessible sources (OpenStreetMap Nominatim/extracts, King County `r878-4sxa`, King County Metro GTFS, Sound Transit GTFS/GIS stations, Seattle City GIS `Public_Garages_and_Parking_Lots`/`Parking_Features`), retaining dual local backups for bicycle parking (`amenity=bicycle_parking` + any verified SDOT export) and separating confirmed sources from candidate/unreliable sources.
+- **REQ-D-01 — Practical Local-Snapshot Multi-Source Integration:** Prioritize reproducible local snapshots of verified accessible sources (OpenStreetMap Nominatim/extracts, King County `r878-4sxa`, King County Metro GTFS, Sound Transit GTFS/GIS stations, Seattle City GIS `Bicycle_Racks_CDL`, `Public_Garages_and_Parking_Lots`, and `Parking_Features`), with optional OSM bicycle parking fallback (`osm_bike`), separating confirmed sources from candidate/unreliable sources.
 - **REQ-D-02 — Provenance & No Fabricated Defaults:** Every place, inspection, and facility record preserves `source` and `source_id`; missing prices, rates, capacities, and coordinates remain `NA`/`None`.
 - **REQ-E-01 — Error & Boundary Distinction:** Distinguish `DataLoadError` retrieval failures from empty searches; failed imports never overwrite validated datasets.
 - **REQ-NF-01 — Package & CI Quality:** `src`-layout package (`SeattleAsianLife`), Python `>=3.10`, `pandas>=2.2`, docstrings, Ruff linting, and offline `pytest` suite covering all geospatial/accessibility edge cases.
