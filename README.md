@@ -48,14 +48,15 @@ source .venv/bin/activate
 python -m pip install -e ".[dev]"
 ```
 
-### Web Frontend Development (`frontend/`, Node.js 22 LTS)
+### Web Frontend Development (`frontend/`, Node.js 22.12+)
 
 The React + TypeScript + Vite web foundation defaults to deterministic offline mock data (`VITE_USE_MOCK_API=true` in `frontend/.env.example`) so UI development runs without a live FastAPI server.
 
 ```bash
 cd frontend
+nvm use               # selects the same Node 22 version as Frontend CI
 npm ci
-cp .env.example .env  # optional; defaults to VITE_USE_MOCK_API=true
+cp .env.example .env.local  # optional
 npm run dev
 ```
 
@@ -69,7 +70,9 @@ npm test
 npm run build
 ```
 
-See [Frontend Handoff Guide](./docs/frontend_handoff.md) for component ownership boundaries and `feature/ui` onboarding instructions.
+For HTTP development, set `VITE_USE_MOCK_API=false` and leave `VITE_API_BASE_URL` empty to use the Vite proxy. The handoff guide documents supported backend origins, the shared component props, and offline development. [Frontend Handoff Guide](./docs/frontend_handoff.md)
+
+See the project record for how AI was used in the web foundation review and remediation. [AI assistance disclosure](./docs/ai_assistance.md)
 
 ## Running Tests and Linting
 

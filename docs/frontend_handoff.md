@@ -6,12 +6,13 @@ This guide explains how **Johnson Zhang (`xinyz62`)** can build UI components im
 
 ## 1. Local Startup (Node.js 22 LTS)
 
-Recommended Node version is recorded in `frontend/.nvmrc` (`22`).
+Use Node 22.12 or later in the Node 22 series. Vite 8.4.1 and its React plugin require at least 22.12 on this series. Use `nvm use` to select the same version as CI (22.23.5).
 
 ```bash
 cd frontend
+nvm use
 npm ci
-cp .env.example .env   # optional; defaults cleanly to VITE_USE_MOCK_API=true
+cp .env.example .env.local  # optional
 npm run dev
 ```
 
@@ -29,9 +30,20 @@ npm run build
 
 ## 2. Environment Modes & Synthetic Fixtures
 
-- **Default Mock Mode (`VITE_USE_MOCK_API=true`):** `createPlacesApiClient()` instantiates `MockPlacesApiClient` backed by `frontend/src/mocks/data.ts` (`SYNTHETIC_*` datasets derived from `tests/fixtures/` plus V2 fixtures).
-- **Live HTTP Mode (`VITE_USE_MOCK_API=false`, `VITE_API_BASE_URL=http://127.0.0.1:8000`):** Switches to `HttpPlacesApiClient` calling `/api/v1/places`, `/places/{place_id}`, `/places/{place_id}/inspections`, `/places/{place_id}/accessibility`, `/health`, and `/data-status`.
-- **Cross-PR Dependency (`cuisine` tokens):** Real OSM data preserves semicolon-separated tags (e.g., `"chinese;noodles"`). Token-based filtering is already implemented in `MockPlacesApiClient`; live Python filtering depends on open [PR #34](https://github.com/dehuixu2002/SeattleAsianLife/pull/34) (`fix/cuisine-search`).
+Mock mode is the default. It runs from `src/mocks/data.ts` without a backend and displays the synthetic-data banner. The fixtures cover independent snapshot failures, an unavailable accessibility summary, and unknown parking fields.
+
+Set `VITE_USE_MOCK_API=false` to use HTTP. Every request appends its endpoint under `/api/v1`.
+
+| `VITE_API_BASE_URL` | Example request for place search |
+| --- | --- |
+| Unset | `http://127.0.0.1:8000/api/v1/places` |
+| Empty, `/`, `/api`, or `/api/v1/` | `/api/v1/places` through the current origin |
+| `https://backend.example.org` or `https://backend.example.org/api/v1/` | `https://backend.example.org/api/v1/places` |
+| `/gateway` | `/gateway/api/v1/places` when the deployment serves that mount |
+
+Vite proxies `/api` to `http://127.0.0.1:8000` in development. For production same-origin HTTP, configure the site's own reverse proxy. Direct requests to another origin need backend CORS. Use an HTTP(S) origin or a slash-prefixed mount, optionally ending with one `/api` or `/api/v1` and trailing slashes. Use a mount without a reserved API suffix or duplicate API segments. Query strings, fragments, credentials, scheme-relative URLs, and paths without a leading slash are unsupported. Git ignores frontend local environment files and tracks `.env.example`. Values in `VITE_` variables ship to the browser, so keep credentials in server-side configuration.
+
+Mock cuisine filters accept a single normalized token in a semicolon-separated tag. They use NFKC, trimmed/collapsed whitespace and JavaScript lowercase. The Python change in PR #34 uses Unicode casefolding, so uncommon casefold expansions can differ. Mock keyword matching checks fields independently and includes city. Search preserves fixture order without an origin and stable fixture order for equal-distance records. Mock facility distances come from synthetic fixtures. Compare distances before rounding. The Python core can return an `invalid_origin` or `error` result; invalid REST queries instead use HTTP 422. Live multi-valued cuisine filtering depends on the Python change. [PR #34](https://github.com/dehuixu2002/SeattleAsianLife/pull/34)
 
 ---
 
@@ -50,21 +62,33 @@ To avoid merge conflicts between `feature/ui` and `feature/frontend-core` / `fea
 | `frontend/src/components/accessibility/` | **Johnson Zhang (`xinyz62`)** | Replace `AccessibilitySummaryPlaceholder.tsx` |
 | `frontend/src/components/parking/` | **Johnson Zhang (`xinyz62`)** | Replace `ParkingControlsPlaceholder.tsx` |
 
-*(Wait to keep the placeholder exported symbol names or update `App.tsx` cleanly during integration coordination with David.)*
+Keep the placeholder exports when replacing their implementations, or coordinate any import changes in `App.tsx` with David.
 
----
+## 4. Component interfaces and selection
 
-## 4. Shared Props, Disclaimers & Edge Cases to Render
+Consume the props from `frontend/src/types/components.ts`. The shell owns requests, selection, and layer state.
 
-Typed component contracts live in `frontend/src/types/components.ts`:
+| Panel | Inputs and interactions |
+| --- | --- |
+| Map | `searchResult`, `selectedPlaceId`, `selectedFacilityId`, `accessibilityState`, `visibleFacilities`, `activeMode`, `parkingVisibility`, `onSelectPlace`, `onSelectFacility` |
+| Place details | `selectedPlaceId`, `detailState: AsyncState<PlaceDetailSummary>` |
+| Inspection history | `selectedPlaceId`, `inspectionState: AsyncState<InspectionHistoryResult>` |
+| Accessibility | `selectedPlaceId`, `accessibilityState: AsyncState<AccessibilitySummary>`, `visibleFacilities`, `selectedFacilityId`, `parkingVisibility`, `onSelectFacility`, `onReload` |
+| Parking controls | `accessibilityState`, `visibleFacilities`, `selectedFacilityId`, `parkingVisibility`, `onParkingVisibilityChange`, `onSelectFacility` |
 
-- **Shared selection & toggles:**
-  - `selectedPlaceId: string | null` + `onSelectPlace(placeId)`
-  - `selectedFacilityId: string | null` + `onSelectFacility(facilityId)`
-  - `parkingVisibility: { showTransitAndBike, showPublicPermissive, showRestrictedCustomer, showUnverified }` — keep `showUnverified: false` by default.
-- **Mandatory user-facing notices (exported from `frontend/src/types/common.ts`):**
-  - `INSPECTION_DISCLAIMER` on all food inspection views (plus distinct styling for `"uncertain"` and `"unavailable"` match states).
-  - `DISTANCE_CAVEAT` whenever displaying straight-line distances (`distance_m` -> `km` via `METERS_PER_KM` or `mi` via `METERS_PER_MILE`).
-  - Render explicit partial-availability warnings using `accessibility.source_availability` (`available` | `empty` | `not_loaded` | `error`, e.g., fixture `sal_syn_mikes_001`).
-  - Never display static `capacity` as real-time open spots or `parking_rate: null` / `pricing_status: "unknown"` as `"Free"`.
-  - Exercise nullable coordinate handling via fixture `sal_osm_node_900004` (`latitude: null, longitude: null`, `status: "invalid_coordinates"`).
+- `usePlaceDetail` starts the detail and inspection requests independently. `usePlaceAccessibility` starts its own request when the selected place, travel mode, radius, or either parking request flag changes. Changes to `showTransitAndBike` and `showPublicPermissive` are local display changes. `showRestrictedCustomer` and `showUnverified` also control the corresponding `include_*` query flags. Defaults include restricted parking and hide unverified parking.
+- Use `visibleFacilities.transit`, `.bicycleParking`, and `.carParking` for markers, lists, visible counts, and selection. Use `accessibilityState.data?.source_availability` for API category availability. The API counts describe the query results before local layers are hidden. Per-dataset status is separate and comes from `/api/v1/data-status`.
+- Both selection callbacks accept an ID or `null`. A new place clears the facility. A successful search that excludes the selected place, including an empty search, clears both. Refreshing search shows the previous results with a loading label. Failed search clears the results and reports the error, while an already selected place remains open for reference or retry. Reset clears both selections and restores default filters. Reselecting a place retries its requests.
+- New accessibility requests clear the previous accessibility data and any facility selection. Hiding a facility clears its selection, and callbacks ignore facility IDs outside the current visible collection. Cleanup aborts old requests, and a late response for a previous place or query cannot replace the current data. Use the independent `idle`, `loading`, `success`, and `error` states so a slow inspection cannot block the map or details.
+- Show successful accessibility outcomes such as `empty`, `invalid_coordinates`, and `unavailable` separately. For category metadata, `empty` can mean a loaded source was skipped for the mode. Keep `not_loaded` and `error` distinct. For example, `sal_syn_mikes_001` has nearby garage data and missing bicycle data, and `sal_osm_node_900006` has an unavailable transportation snapshot.
+- Show the inspection disclaimer on food-safety views. An unavailable or uncertain match conveys uncertainty about the records. Show the distance caveat wherever the UI displays straight-line distance. Unknown parking rates and access stay unknown, restricted or opted-in unverified records need a visible label, and capacity describes static snapshot stalls. Never use it as a count of vacant spaces.
+
+## 5. REST boundary and planned metadata
+
+The search request has no travel mode. Detail may include a nullable legacy `accessibility_summary`; drive dynamic UI from `/accessibility`. The REST inspection history may include a nullable `latest_inspection`; the existing Python history model can omit it. `/health` carries `package_version` and `api_version`. Data status lists individual datasets, including distinct Seattle street and off-street sources, with optional retrieval time, license, and attribution. Accessibility categories are `transit`, `bicycle_parking`, and `car_parking`; `bicycle_rack` is a facility type. Parking V2 types carry optional SDOT/OSM provenance, source timestamps, and field conflicts. The parking conflict payload is kept opaque until the backend and parking workstreams agree on its field-level encoding. Python's current facilities may omit Parking V2 access and verification fields; the frontend treats those candidates as unknown until opted in.
+
+The HTTP client checks runtime JSON shapes at all six endpoints. The controlled HTTP test server exercises these contracts while the FastAPI endpoints are under development.
+
+## 6. Leaflet integration
+
+The entry point imports `leaflet/dist/leaflet.css`. Give `MapContainer` an explicit responsive height and call `invalidateSize()` after changing the size or revealing a hidden map. Preserve visible linked OpenStreetMap attribution when using its data or tiles. For the OSM community tile server use its HTTPS tile URL, allow the browser to send a referrer, respect cache headers, and avoid prefetch and bulk/offline downloads. Choose a tile provider whose usage terms suit the deployment. [Leaflet map reference](https://leafletjs.com/reference-1.9.4.html#map-invalidatesize) · [OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/) · [OpenStreetMap attribution](https://www.openstreetmap.org/copyright)

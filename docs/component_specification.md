@@ -184,8 +184,8 @@ Pandas (`>=2.2`) is the proposed library for the initial implementation. Our Tec
 - **Purpose:** Expose `SeattleAsianLife` Python modules over a local FastAPI + Uvicorn HTTP/JSON API with strict Pydantic validation, startup snapshot loading/in-memory caching, OpenAPI documentation (`/openapi.json`, `/docs`), and explicit error/empty/partial-availability semantics.
 - **Endpoints:**
   - `GET /api/v1/places` — Query filtering (`keyword`, `category`, `cuisine`, `max_price`, `origin_lat`, `origin_lon`, `max_distance_m`, `limit`, `offset`) delegating directly to `search.search_places`.
-  - `GET /api/v1/places/{place_id}` — Single destination detail record and missing-field summary (`404` when `place_id` is absent).
-  - `GET /api/v1/places/{place_id}/inspections` — Delegates to `inspections.get_inspection_history` and `get_latest_inspection`, preserving `confirmed`/`uncertain`/`unmatched`, `INSPECTION_DISCLAIMER`, and nullable `establishment_id`.
+  - `GET /api/v1/places/{place_id}` — Single destination detail record and missing-field summary (`404` when `place_id` is absent). An embedded `accessibility_summary` is optional and nullable.
+  - `GET /api/v1/places/{place_id}/inspections` — Delegates to `inspections.get_inspection_history` and `get_latest_inspection`, preserving `confirmed`/`uncertain`/`unmatched`, `INSPECTION_DISCLAIMER`, nullable `establishment_id`, and optional nullable `latest_inspection`.
   - `GET /api/v1/places/{place_id}/accessibility` — Delegates to `accessibility.get_destination_accessibility` (`mode`, `radius_m`, plus parking visibility filters `include_unverified_parking`, `include_restricted_parking`), preserving `distance_unit="meters"`, `DISTANCE_CAVEAT`, and `source_availability`.
   - `GET /api/v1/health` — Process liveness and loaded package/API version.
   - `GET /api/v1/data-status` — Per-snapshot load state (`loaded` | `not_loaded` | `error`), counts, timestamps, licenses, and attributions across Places, Inspections, Metro GTFS, Sound Transit GTFS, Seattle Bike Racks, SDOT Off-Street/Street Parking, and OSM Parking.
@@ -193,18 +193,18 @@ Pandas (`>=2.2`) is the proposed library for the initial implementation. Our Tec
 
 ### Component 7 — React Web Frontend & Visualization (Foundation Implemented; Map/Detail UI on `feature/ui`)
 
-- **Location & Build:** `frontend/` (`React 19` + `TypeScript` + `Vite` + `React Leaflet 5` + `Leaflet` + lightweight CSS + `Vitest` & React Testing Library; `.nvmrc` = `22` LTS). Built-in React state and custom hooks coordinate search and map selection.
+- **Location & Build:** `frontend/` (`React 19` + `TypeScript` + `Vite` + `React Leaflet 5` + `Leaflet` + lightweight CSS + `Vitest` & React Testing Library; Node 22.12+ in the Node 22 series, pinned in `frontend/.nvmrc`). Built-in React state and custom hooks coordinate search and map selection.
 - **Directory Ownership & Boundaries:**
   - `frontend/src/types/` (**David**): Shared TypeScript contracts (`common.ts`, `places.ts`, `inspections.ts`, `accessibility.ts`, `system.ts`, `components.ts`) matching `models.py` + Architecture V2 extensions (`SearchResult`, `InspectionHistoryResult`, `AccessibilitySummary`, `DataStatusResponse`, Parking V2 fields).
   - `frontend/src/api/` & `frontend/src/mocks/` (**David**): `MockPlacesApiClient`, `HttpPlacesApiClient`, `createPlacesApiClient()`, and `SYNTHETIC_*` datasets unblocking Johnson (`VITE_USE_MOCK_API=true` by default).
-  - `frontend/src/hooks/` (**David**): `usePlaceSearch`, `usePlaceDetail`, and `useDataStatus` with `AbortController` request cancellation and non-destructive error states.
+  - `frontend/src/hooks/` (**David**): `usePlaceSearch`, `usePlaceDetail`, `usePlaceAccessibility`, and `useDataStatus` with `AbortController` request cancellation and non-destructive error states.
   - `frontend/src/components/common/`, `search/`, `results/` (**David**): `DemoModeBanner`, `SearchFilterBar`, and `SearchResultsList` shell (extended in `feature/frontend-core`).
   - `frontend/src/components/map/` (**Johnson**, currently `MapViewPlaceholder.tsx` on `feature/web-foundation`): Interactive React Leaflet map, destination markers, bus/light-rail/bicycle layers, 3-group parking layers (`Unverified` hidden by default), and bidirectional place/facility selection.
   - `frontend/src/components/details/` (**Johnson**, currently `PlaceDetailPlaceholder.tsx`): Place overview panel, missing-field badges, external map/directions links, and responsive layout shell.
   - `frontend/src/components/inspections/` (**Johnson**, currently `InspectionHistoryPlaceholder.tsx`): Latest summary badge, historical inspection timeline, grouped violation table, `uncertain`/`unavailable`/`error` banners, and `INSPECTION_DISCLAIMER`.
   - `frontend/src/components/accessibility/` (**Johnson**, currently `AccessibilitySummaryPlaceholder.tsx`): Mode tabs (`walking`, `cycling`, `transit`, `driving`), nearby facility lists, per-category `source_availability` indicators, and partial-availability warnings.
   - `frontend/src/components/parking/` (**Johnson**, currently `ParkingControlsPlaceholder.tsx`): 3-group parking toggles (`Unverified` hidden by default), access restriction tags, verification badges, static-capacity notices, unknown-rate warnings, and source attribution.
-- **Shared Frontend Contract (mock-first integration):** Root application wires `selectedPlaceId`, `onSelectPlace(placeId)`, `selectedFacilityId`, `onSelectFacility(facilityId)`, `parkingVisibility` (`showTransitAndBike`, `showPublicPermissive`, `showRestrictedCustomer`, `showUnverified: false`), and typed async states (`{ status: "idle" | "loading" | "success" | "error", data, error, lastUpdatedAt }`). See [Frontend Handoff Guide](./frontend_handoff.md).
+- **Shared Frontend Contract (mock-first integration):** Root application wires `selectedPlaceId`, `onSelectPlace(placeId)`, `selectedFacilityId`, `onSelectFacility(facilityId)`, `parkingVisibility` (`showTransitAndBike`, `showPublicPermissive`, `showRestrictedCustomer`, `showUnverified: false`), independent `accessibilityState` plus shared `visibleFacilities`, and typed async states (`{ status: "idle" | "loading" | "success" | "error", data, error, lastUpdatedAt }`). See [Frontend Handoff Guide](./frontend_handoff.md).
 
 ---
 

@@ -27,11 +27,11 @@
 
 ## Phase 2A — Architecture Amendment Gate (Current Phase)
 
-- [x] **TASK-ARCH-01 — Approve Architecture V2, Parking V2 Contract & Synchronize Issues**
+- [ ] **TASK-ARCH-01 — Approve Architecture V2, Parking V2 Contract & Synchronize Issues**
   - **Related Requirements:** REQ-F-14, REQ-F-15, REQ-API-01, REQ-D-03, REQ-D-04, REQ-NF-02
   - **Owner:** All four members (proposed & coordinated by `dehuixu2002`)
   - **Files:** `docs/team_constitution.md`, `docs/functional_specification.md`, `docs/component_specification.md`, `docs/data_sources_and_contracts.md`, `docs/transportation_snapshots.md`, `docs/implementation_issues.md`, `.kiro/specs/seattle-asian-life/*`, `README.md`
-  - **Definition of Done:** Architecture PR ([PR #32](https://github.com/dehuixu2002/SeattleAsianLife/pull/32), `docs/architecture-update`) reviewed and merged into `main`.
+  - **Definition of Done:** Architecture PR reviewed and explicitly confirmed by Johnson, Evan, Wentao, and David. Update issue #30 and open the workstream issues and branches. The architecture document is merged. The PR has yet to record a complete set of four confirmations. [PR #32](https://github.com/dehuixu2002/SeattleAsianLife/pull/32)
 
 ---
 
@@ -112,6 +112,7 @@
   - **Related Requirements:** REQ-F-14, REQ-NF-02
   - **Files:** `frontend/package.json`, `frontend/package-lock.json`, `frontend/src/types/`, `frontend/src/api/`, `frontend/src/mocks/data.ts`, `frontend/src/hooks/`, `frontend/src/components/`, `frontend/tests/`, `.github/workflows/frontend.yaml`, `docs/frontend_handoff.md`
   - **Acceptance Criteria:** Minimal runnable React 19 + Vite + React Leaflet shell with strict TypeScript DTOs matching `models.py` + Architecture V2 extensions, switchable `MockPlacesApiClient` / `HttpPlacesApiClient` unblocking Johnson (`#30`) without FastAPI, offline Vitest + RTL tests, and lockfile-backed Node 22 CI (`npm ci`, `typecheck`, `lint`, `test`, `build`).
+  - **Verification:** Vitest covers the HTTP boundary, request races, and selection. Chrome exercised Mock and controlled HTTP modes in development and production builds. [PR #37](https://github.com/dehuixu2002/SeattleAsianLife/pull/37)
 
 ### Workstream G — FastAPI REST Backend (`feature/api`)
 
