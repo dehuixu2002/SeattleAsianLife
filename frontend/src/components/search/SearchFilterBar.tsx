@@ -1,0 +1,184 @@
+import {
+  PLACE_CATEGORIES,
+  TRANSPORTATION_MODES,
+  type SearchFilterBarProps,
+} from "../../types";
+
+/** Foundation search & layer-toggle bar owned by David Xu (`dehuixu2002`). */
+export function SearchFilterBar({
+  params,
+  isLoading,
+  parkingVisibility,
+  onParamsChange,
+  onParkingVisibilityChange,
+  onSubmit,
+  onReset,
+}: SearchFilterBarProps) {
+  return (
+    <form
+      className="sal-search-bar"
+      aria-label="Place search filters"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit();
+      }}
+    >
+      <div className="sal-search-grid">
+        <label className="sal-field">
+          <span>Search keyword</span>
+          <input
+            type="search"
+            name="keyword"
+            placeholder="Name, address, city..."
+            value={params.keyword ?? ""}
+            onChange={(event) =>
+              onParamsChange({ ...params, keyword: event.target.value })
+            }
+          />
+        </label>
+
+        <label className="sal-field">
+          <span>Category</span>
+          <select
+            name="category"
+            value={params.category ?? ""}
+            onChange={(event) =>
+              onParamsChange({
+                ...params,
+                category: event.target.value as typeof params.category,
+              })
+            }
+          >
+            <option value="">All categories</option>
+            {PLACE_CATEGORIES.map((category) => (
+              <option key={category} value={category}>
+                {category}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="sal-field">
+          <span>Cuisine token</span>
+          <input
+            type="text"
+            name="cuisine"
+            placeholder="e.g. chinese, noodles"
+            value={params.cuisine ?? ""}
+            onChange={(event) =>
+              onParamsChange({ ...params, cuisine: event.target.value })
+            }
+          />
+        </label>
+
+        <label className="sal-field">
+          <span>Max price ($)</span>
+          <input
+            type="number"
+            name="max_price"
+            min={0}
+            step="1"
+            placeholder="Any"
+            value={params.max_price ?? ""}
+            onChange={(event) => {
+              const raw = event.target.value;
+              onParamsChange({
+                ...params,
+                max_price: raw === "" ? null : Number(raw),
+              });
+            }}
+          />
+        </label>
+
+        <label className="sal-field">
+          <span>Travel mode</span>
+          <select
+            name="mode"
+            value={params.mode ?? ""}
+            onChange={(event) =>
+              onParamsChange({
+                ...params,
+                mode: event.target.value as typeof params.mode,
+              })
+            }
+          >
+            <option value="">All modes</option>
+            {TRANSPORTATION_MODES.map((mode) => (
+              <option key={mode} value={mode}>
+                {mode}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <div className="sal-actions">
+          <button
+            type="submit"
+            className="sal-btn sal-btn--primary"
+            disabled={isLoading}
+          >
+            {isLoading ? "Searching..." : "Search"}
+          </button>
+          <button type="button" className="sal-btn" onClick={onReset}>
+            Reset
+          </button>
+        </div>
+      </div>
+
+      <div className="sal-toggles" aria-label="Shared mobility layer visibility">
+        <label>
+          <input
+            type="checkbox"
+            checked={parkingVisibility.showTransitAndBike}
+            onChange={(event) =>
+              onParkingVisibilityChange({
+                ...parkingVisibility,
+                showTransitAndBike: event.target.checked,
+              })
+            }
+          />{" "}
+          Transit &amp; Bike
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={parkingVisibility.showPublicPermissive}
+            onChange={(event) =>
+              onParkingVisibilityChange({
+                ...parkingVisibility,
+                showPublicPermissive: event.target.checked,
+              })
+            }
+          />{" "}
+          Public &amp; Permissive Parking
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={parkingVisibility.showRestrictedCustomer}
+            onChange={(event) =>
+              onParkingVisibilityChange({
+                ...parkingVisibility,
+                showRestrictedCustomer: event.target.checked,
+              })
+            }
+          />{" "}
+          Customer / Permit Parking
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={parkingVisibility.showUnverified}
+            onChange={(event) =>
+              onParkingVisibilityChange({
+                ...parkingVisibility,
+                showUnverified: event.target.checked,
+              })
+            }
+          />{" "}
+          Unverified SDOT/OSM (Verify signage)
+        </label>
+      </div>
+    </form>
+  );
+}
