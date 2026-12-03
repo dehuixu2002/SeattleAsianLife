@@ -52,7 +52,7 @@ Priorities follow the proposed **P0 / P1 / P2 / Future Work** breakdown (subject
 - **REQ-F-05 — Keyword, Category, Cuisine, and Budget Search**
   - *Related Issues:* #7, #9, #10, #11, #13, #15, #16, #17, #18
   - *Acceptance Criteria (EARS):*
-    - `WHEN` a user supplies a keyword, category, cuisine, or `max_price`, `THE SYSTEM SHALL` filter case-insensitively and exclude places with unknown prices from confirmed budget matches.
+    - `WHEN` a user supplies a keyword, category, cuisine, or `max_price`, `THE SYSTEM SHALL` filter case-insensitively (matching complete semicolon-delimited cuisine tokens when stored place `cuisine` holds multiple values) and exclude places with unknown prices from confirmed budget matches.
     - `WHEN` price information is absent in real-world datasets, `THE SYSTEM SHALL NOT` invent prices and `THE SYSTEM SHALL` communicate limited real-world price coverage as a known data limitation.
     - `WHEN` no places match, `THE SYSTEM SHALL` return an empty `SearchResult` (`status="empty"`) cleanly without errors.
 
