@@ -7,9 +7,14 @@ import {
   SYNTHETIC_PLACES,
 } from "../mocks/data";
 import {
+  AVAILABILITY_CATEGORIES,
   DISTANCE_CAVEAT,
   DISTANCE_UNIT,
   INSPECTION_DISCLAIMER,
+  TRANSPORTATION_MODES,
+  eligibleParking,
+  type AvailabilityCategory,
+  type CategoryAvailability,
   type AccessibilityQueryParams,
   type AccessibilitySummary,
   type DataStatusResponse,
@@ -50,45 +55,51 @@ function haversineMeters(
       Math.cos(toRad(lat2)) *
       Math.sin(dLon / 2) *
       Math.sin(dLon / 2);
-  return Math.round(
-    2 * earthRadiusMeters * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 100,
-  ) / 100;
+  return 2 * earthRadiusMeters * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
 }
 
-function splitTokens(raw: string | null | undefined): string[] {
-  if (!raw) {
-    return [];
+function normalizeText(value: string): string {
+  return value.normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
+}
+
+function validateNumber(
+  field: string,
+  value: number | null | undefined,
+  min: number,
+  max = Infinity,
+  integer = false,
+): void {
+  if (value != null && (
+    !Number.isFinite(value) || value < min || value > max ||
+    (integer && !Number.isSafeInteger(value))
+  )) {
+    throw invalidQuery(field, "out_of_range", `${field} must be a valid ${integer ? "integer" : "number"} in range.`);
   }
-  return raw
-    .split(/[;,]+/)
-    .map((token) => token.trim().toLowerCase())
-    .filter(Boolean);
+}
+
+function invalidQuery(field: string, reason: string, message: string): ApiClientError {
+  return new ApiClientError({
+    code: "INVALID_QUERY_PARAMETERS",
+    message,
+    httpStatus: 422,
+    details: [{ field, reason }],
+  });
 }
 
 function matchesPlace(place: PlaceRecord, params: SearchPlacesParams): boolean {
-  const keyword = params.keyword?.trim().toLowerCase() ?? "";
-  if (keyword) {
-    const haystack = [
-      place.name,
-      place.cuisine ?? "",
-      place.address ?? "",
-      place.city ?? "",
-      place.category,
-    ]
-      .join(" ")
-      .toLowerCase();
-    if (!haystack.includes(keyword)) {
-      return false;
-    }
+  const keyword = normalizeText(params.keyword ?? "");
+  if (keyword && ![place.name, place.cuisine, place.address, place.city, place.category]
+    .some((field) => field && normalizeText(field).includes(keyword))) {
+    return false;
   }
 
   if (params.category && place.category !== params.category) {
     return false;
   }
 
-  const requestedCuisine = params.cuisine?.trim().toLowerCase() ?? "";
+  const requestedCuisine = normalizeText(params.cuisine ?? "");
   if (requestedCuisine) {
-    const tokens = splitTokens(place.cuisine);
+    const tokens = (place.cuisine ?? "").split(";").map(normalizeText);
     if (!tokens.includes(requestedCuisine)) {
       return false;
     }
@@ -200,94 +211,40 @@ export class MockPlacesApiClient implements PlacesApiClient {
       });
     }
 
-    const hasLat = params.origin_lat !== undefined && params.origin_lat !== null;
-    const hasLon = params.origin_lon !== undefined && params.origin_lon !== null;
-    if (hasLat !== hasLon) {
-      return {
-        status: "invalid_origin",
-        places: [],
-        total_count: 0,
-        returned_count: 0,
-        limit: params.limit ?? 50,
-        offset: params.offset ?? 0,
-        distance_unit: DISTANCE_UNIT,
-        distance_caveat: DISTANCE_CAVEAT,
-        message: "origin_lat and origin_lon must both be provided together.",
-      };
+    const { origin_lat: lat, origin_lon: lon, max_distance_m: maxDistance } = params;
+    validateNumber("origin_lat", lat, -90, 90);
+    validateNumber("origin_lon", lon, -180, 180);
+    validateNumber("max_price", params.max_price, 0);
+    validateNumber("max_distance_m", maxDistance, 0, 50_000);
+    validateNumber("limit", params.limit, 1, 200, true);
+    validateNumber("offset", params.offset, 0, Infinity, true);
+    if ((lat == null) !== (lon == null)) {
+      throw invalidQuery(
+        lat == null ? "origin_lat" : "origin_lon",
+        "missing_origin_coordinate",
+        "origin_lat and origin_lon must both be provided together.",
+      );
     }
-
-    if (
-      hasLat &&
-      hasLon &&
-      (params.origin_lat! < -90 ||
-        params.origin_lat! > 90 ||
-        params.origin_lon! < -180 ||
-        params.origin_lon! > 180)
-    ) {
-      return {
-        status: "invalid_origin",
-        places: [],
-        total_count: 0,
-        returned_count: 0,
-        limit: params.limit ?? 50,
-        offset: params.offset ?? 0,
-        distance_unit: DISTANCE_UNIT,
-        distance_caveat: DISTANCE_CAVEAT,
-        message: "Origin coordinates are out of valid latitude/longitude bounds.",
-      };
+    if (maxDistance != null && lat == null) {
+      throw invalidQuery("max_distance_m", "missing_origin", "max_distance_m requires an origin.");
     }
+    const origin: [number, number] | undefined = lat != null && lon != null ? [lat, lon] : undefined;
 
     const filtered: PlaceSearchRecord[] = SYNTHETIC_PLACES.filter((place) =>
       matchesPlace(place, params),
     )
-      .map((place) => {
-        if (
-          hasLat &&
-          hasLon &&
-          place.latitude !== null &&
-          place.latitude !== undefined &&
-          place.longitude !== null &&
-          place.longitude !== undefined
-        ) {
-          return {
-            ...place,
-            distance_m: haversineMeters(
-              params.origin_lat!,
-              params.origin_lon!,
-              place.latitude,
-              place.longitude,
-            ),
-          };
-        }
-        return { ...place, distance_m: null };
-      })
-      .filter((record) => {
-        if (
-          params.max_distance_m !== undefined &&
-          params.max_distance_m !== null
-        ) {
-          return (
-            record.distance_m !== null &&
-            record.distance_m !== undefined &&
-            record.distance_m <= params.max_distance_m
-          );
-        }
-        return true;
-      });
-
-    filtered.sort((a, b) => {
-      if (
-        a.distance_m !== null &&
-        a.distance_m !== undefined &&
-        b.distance_m !== null &&
-        b.distance_m !== undefined
-      ) {
-        return a.distance_m - b.distance_m;
-      }
-      if (a.distance_m !== null && a.distance_m !== undefined) return -1;
-      if (b.distance_m !== null && b.distance_m !== undefined) return 1;
-      return a.name.localeCompare(b.name);
-    });
+      .map((place) => ({
+        ...place,
+        distance_m: origin && place.latitude != null && place.longitude != null
+          ? haversineMeters(...origin, place.latitude, place.longitude)
+          : null,
+      }))
+      .filter(({ distance_m }) =>
+        maxDistance == null || (distance_m != null && distance_m <= maxDistance),
+      );
+    if (origin) {
+      filtered.sort((a, b) => (a.distance_m ?? Infinity) - (b.distance_m ?? Infinity));
+    }
 
     const offset = params.offset ?? 0;
     const limit = params.limit ?? 50;
@@ -301,7 +258,7 @@ export class MockPlacesApiClient implements PlacesApiClient {
       limit,
       offset,
       distance_unit: DISTANCE_UNIT,
-      origin: hasLat && hasLon ? [params.origin_lat!, params.origin_lon!] : undefined,
+      origin,
       distance_caveat: DISTANCE_CAVEAT,
       message:
         paged.length > 0
@@ -337,8 +294,7 @@ export class MockPlacesApiClient implements PlacesApiClient {
       SYNTHETIC_INSPECTION_SUMMARIES[placeId] ??
       buildFallbackInspectionSummary(placeId);
     const accessibility_summary =
-      SYNTHETIC_ACCESSIBILITY_SUMMARIES[placeId] ??
-      buildFallbackAccessibilitySummary(place);
+      await this.getPlaceAccessibility(placeId, {}, options);
 
     return {
       place: { ...place, distance_m: null },
@@ -372,7 +328,10 @@ export class MockPlacesApiClient implements PlacesApiClient {
 
     const existing = SYNTHETIC_INSPECTION_HISTORIES[placeId];
     if (existing) {
-      return existing;
+      return {
+        ...existing,
+        latest_inspection: SYNTHETIC_INSPECTION_SUMMARIES[placeId]?.latest_inspection ?? null,
+      };
     }
 
     const place = SYNTHETIC_PLACES.find((item) => item.place_id === placeId);
@@ -392,6 +351,7 @@ export class MockPlacesApiClient implements PlacesApiClient {
       source: "Public Health - Seattle & King County",
       disclaimer: INSPECTION_DISCLAIMER,
       inspections: [],
+      latest_inspection: null,
       message: "No matched King County inspection record is linked to this place.",
     };
   }
@@ -403,6 +363,18 @@ export class MockPlacesApiClient implements PlacesApiClient {
   ): Promise<AccessibilitySummary> {
     assertNotAborted(options.signal);
 
+    const { radius_m: radius = 500, mode: requestedMode } = params;
+    validateNumber("radius_m", radius, 0, 5000);
+    if (requestedMode && !TRANSPORTATION_MODES.includes(requestedMode)) {
+      throw invalidQuery("mode", "unsupported_mode", "Travel mode is not supported.");
+    }
+    if (placeId === SIMULATED_ERROR_PLACE_ID) {
+      throw new ApiClientError({
+        code: "ACCESSIBILITY_SERVICE_ERROR",
+        message: "Simulated failure fetching accessibility.",
+        httpStatus: 503,
+      });
+    }
     const place = SYNTHETIC_PLACES.find((item) => item.place_id === placeId);
     if (!place) {
       throw new ApiClientError({
@@ -412,50 +384,64 @@ export class MockPlacesApiClient implements PlacesApiClient {
       });
     }
 
-    const base =
-      SYNTHETIC_ACCESSIBILITY_SUMMARIES[placeId] ??
-      buildFallbackAccessibilitySummary(place);
+    const base = SYNTHETIC_ACCESSIBILITY_SUMMARIES[placeId] ?? buildFallbackAccessibilitySummary(place);
+    const mode = requestedMode || null;
+    if (base.status === "invalid_coordinates") return { ...base, radius_m: radius, mode };
 
-    const radius = params.radius_m ?? base.radius_m ?? 500.0;
-    const includeUnverified = params.include_unverified_parking ?? false;
-    const includeRestricted = params.include_restricted_parking ?? true;
+    const modeCategory = {
+      transit: "transit",
+      cycling: "bicycle_parking",
+      driving: "car_parking",
+    } as const;
+    const requestedCategory = mode && mode !== "walking" ? modeCategory[mode] : null;
+    const sourceAvailability: Partial<Record<AvailabilityCategory, CategoryAvailability>> = {};
+    const filter = <T extends { distance_m: number }>(category: AvailabilityCategory, items: T[]) => {
+      const original = base.source_availability?.[category];
+      if (original && (original.status === "error" || original.status === "not_loaded")) {
+        sourceAvailability[category] = { ...original, nearby_count: 0 };
+        return [];
+      }
+      const skipped = requestedCategory !== null && requestedCategory !== category;
+      const nearby = skipped ? [] : items.filter((item) => item.distance_m <= radius);
+      sourceAvailability[category] = {
+        status: nearby.length > 0 ? "available" : "empty",
+        record_count: original?.record_count ?? items.length,
+        nearby_count: nearby.length,
+        message: skipped ? `Source loaded but skipped for mode='${mode}'.` : undefined,
+      };
+      return nearby;
+    };
 
-    const withinRadius = <T extends { distance_m: number }>(items: T[]) =>
-      items.filter((item) => item.distance_m <= radius);
-
-    const mode = params.mode || null;
-    const transit_stops =
-      mode === "cycling" || mode === "driving"
-        ? []
-        : withinRadius(base.transit_stops);
-    const bicycle_parking =
-      mode === "transit" || mode === "driving"
-        ? []
-        : withinRadius(base.bicycle_parking);
-    const car_parking =
-      mode === "transit" || mode === "cycling"
-        ? []
-        : withinRadius(base.car_parking).filter((item) => {
-            if (!includeUnverified && item.verification_status === "unverified") {
-              return false;
-            }
-            if (
-              !includeRestricted &&
-              (item.access_status === "customers" ||
-                item.access_status === "permit")
-            ) {
-              return false;
-            }
-            return true;
-          });
+    const transit_stops = filter("transit", base.transit_stops);
+    const bicycle_parking = filter("bicycle_parking", base.bicycle_parking);
+    const car_parking = filter("car_parking", base.car_parking.filter((facility) =>
+      eligibleParking(facility, {
+        restricted: params.include_restricted_parking ?? true,
+        unverified: params.include_unverified_parking ?? false,
+      }),
+    ));
+    const categoryStatuses = AVAILABILITY_CATEGORIES.map((category) => sourceAvailability[category]?.status);
+    const activeStatus = requestedCategory ? sourceAvailability[requestedCategory]?.status : null;
+    const status = base.status === "error" || base.status === "unavailable" ? base.status
+      : categoryStatuses.includes("available") ? "available"
+      : activeStatus === "error" ? "error"
+      : activeStatus === "not_loaded" || categoryStatuses.every((item) => item === "not_loaded") ? "unavailable"
+      : categoryStatuses.every((item) => item === "error") ? "error"
+      : "empty";
 
     return {
       ...base,
+      status,
       radius_m: radius,
       mode,
       transit_stops,
       bicycle_parking,
       car_parking,
+      source_availability: sourceAvailability,
+      message: status === "empty" ? "No eligible facilities matched the selected mode and radius."
+        : status === "available" ? "Parking capacity and rates describe static snapshot information."
+        : base.status === status ? base.message
+        : "The requested transportation source could not be loaded in this fixture.",
     };
   }
 

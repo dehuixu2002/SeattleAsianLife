@@ -8,7 +8,7 @@ export function MapViewPlaceholder({
   searchResult,
   selectedPlaceId,
   selectedFacilityId,
-  accessibility,
+  visibleFacilities,
   parkingVisibility,
   activeMode,
   onSelectPlace,
@@ -23,9 +23,9 @@ export function MapViewPlaceholder({
         place.longitude !== undefined,
     ) ?? [];
   const firstNearby =
-    accessibility?.car_parking[0] ??
-    accessibility?.transit_stops[0] ??
-    accessibility?.bicycle_parking[0] ??
+    visibleFacilities.carParking[0] ??
+    visibleFacilities.transit[0] ??
+    visibleFacilities.bicycleParking[0] ??
     null;
 
   return (

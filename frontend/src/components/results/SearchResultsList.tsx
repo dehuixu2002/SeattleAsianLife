@@ -1,4 +1,4 @@
-import type { SearchResultsListProps } from "../../types";
+import { DISTANCE_CAVEAT, type SearchResultsListProps } from "../../types";
 
 /** Foundation search results list owned by David Xu (`dehuixu2002`). */
 export function SearchResultsList({
@@ -37,12 +37,12 @@ export function SearchResultsList({
     );
   }
 
-  if (result.status === "invalid_origin") {
+  if (result.status === "invalid_origin" || result.status === "error") {
     return (
       <section className="sal-panel" aria-label="Search results">
         <h2>Places</h2>
         <div className="sal-alert" role="alert">
-          {result.message ?? "Origin coordinates are invalid."}
+          {result.message ?? (result.status === "invalid_origin" ? "Origin coordinates are invalid." : "Search failed.")}
         </div>
       </section>
     );
@@ -51,6 +51,10 @@ export function SearchResultsList({
   return (
     <section className="sal-panel" aria-label="Search results">
       <h2>Places ({result.total_count})</h2>
+      {searchState.status === "loading" ? <p role="status">Refreshing search. Showing previous results.</p> : null}
+      {result.places.some((place) => place.distance_m != null) ? (
+        <p className="sal-muted">{result.distance_caveat || DISTANCE_CAVEAT}</p>
+      ) : null}
       {result.places.length === 0 ? (
         <p className="sal-muted">
           {result.message ?? "No places matched your filters."}
@@ -91,7 +95,7 @@ export function SearchResultsList({
                   <div className="sal-muted">
                     {place.address ?? place.city ?? "Seattle"}
                     {place.distance_m !== null && place.distance_m !== undefined
-                      ? ` · ${place.distance_m} ${result.distance_unit}`
+                      ? ` · ${Number(place.distance_m.toFixed(2))} ${result.distance_unit}`
                       : ""}
                     {place.latitude === null ||
                     place.latitude === undefined ||

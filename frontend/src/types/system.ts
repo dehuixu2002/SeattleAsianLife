@@ -4,19 +4,33 @@
  */
 
 export interface HealthStatusResponse {
-  status: "ok" | "degraded" | "error";
-  service: string;
-  mode: "mock" | "live";
-  timestamp: string;
+  status: "ok" | "degraded";
+  package_version: string;
+  api_version: "v1";
 }
 
+export const DATA_SOURCE_KEYS = [
+  "places",
+  "inspections",
+  "metro_gtfs",
+  "sound_transit_gtfs",
+  "seattle_bike",
+  "seattle_offstreet",
+  "seattle_street",
+  "osm_parking",
+] as const;
+export type DataSourceKey = (typeof DATA_SOURCE_KEYS)[number];
+
 export interface DataSourceStatusItem {
-  source_key: string;
+  source_key: DataSourceKey;
   label: string;
-  available: boolean;
-  status: "loaded" | "partial" | "not_loaded" | "unavailable" | "error";
+  status: "loaded" | "not_loaded" | "error";
   record_count: number | null;
+  /** Timestamp of the source data, when supplied by the snapshot. */
   last_updated: string | null;
+  retrieved_at?: string | null;
+  license?: string | null;
+  attribution?: string | null;
   note: string | null;
 }
 

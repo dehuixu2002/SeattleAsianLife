@@ -103,3 +103,21 @@ describe("App shell integration", () => {
     });
   });
 });
+
+it("reconciles hidden facilities and clears selection on a successful empty search", async () => {
+  const user = userEvent.setup();
+  render(<App apiClient={new MockPlacesApiClient()} />);
+  await user.click(await screen.findByText("SYNTHETIC: King Noodle House"));
+  const unverified = screen.getByLabelText(/Unverified SDOT\/OSM \(Verify signage\)/i);
+  expect(screen.queryByRole("button", { name: /S Weller Unclassified Parcel/ })).toBeNull();
+  await user.click(unverified);
+  const candidate = await screen.findByRole("button", { name: /S Weller Unclassified Parcel.*Unverified/ });
+  await user.click(candidate);
+  expect(candidate).toHaveAttribute("aria-pressed", "true");
+  await user.click(unverified);
+  expect(screen.queryByRole("button", { name: /S Weller Unclassified Parcel|Clear Selected Facility/ })).toBeNull();
+  await user.type(screen.getByLabelText("Search keyword"), "nonexistent destination");
+  await user.click(screen.getByRole("button", { name: "Search" }));
+  await screen.findByText("Places (0)");
+  expect(screen.getByText("Select a place to inspect details.")).toBeInTheDocument();
+});

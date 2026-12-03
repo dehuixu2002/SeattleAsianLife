@@ -7,7 +7,6 @@ export const DEFAULT_SEARCH_PARAMS: SearchPlacesParams = {
   category: "",
   cuisine: "",
   max_price: null,
-  mode: "",
   limit: 50,
   offset: 0,
 };

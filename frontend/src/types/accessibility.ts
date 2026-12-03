@@ -11,7 +11,8 @@ export interface ParkingSourceProvenance {
   sdot_object_id?: string | null;
   sdot_buslic_id?: string | null;
   osm_id?: string | null;
-  conflict_fields?: string[];
+  sdot_updated_at?: string | null;
+  osm_updated_at?: string | null;
   notes?: string | null;
 }
 
@@ -43,6 +44,8 @@ export interface FacilityRecord {
   verification_status?: ParkingVerificationStatus | null;
   pricing_status?: ParkingPricingStatus | null;
   source_provenance?: ParkingSourceProvenance | null;
+  /** Proposed Parking V2 metadata. The backend will define the per-field encoding. */
+  conflict_details?: Record<string, unknown> | null;
 }
 
 /** Implemented in Python (`NearbyFacilityRecord` in `models.py`). */
@@ -56,6 +59,10 @@ export type CategoryAvailabilityStatus =
   | "empty"
   | "not_loaded"
   | "error";
+
+/** Category-level availability keys. These are not facility types or dataset IDs. */
+export const AVAILABILITY_CATEGORIES = ["transit", "bicycle_parking", "car_parking"] as const;
+export type AvailabilityCategory = (typeof AVAILABILITY_CATEGORIES)[number];
 
 /** Implemented in Python (`CategoryAvailability` in `models.py`). */
 export interface CategoryAvailability {
@@ -86,7 +93,7 @@ export interface AccessibilitySummary {
   destination?: [number, number] | null;
   mode?: TransportationMode | null;
   message?: string;
-  source_availability?: Record<string, CategoryAvailability>;
+  source_availability?: Partial<Record<AvailabilityCategory, CategoryAvailability>>;
 }
 
 /** Query parameters matching Python `get_destination_accessibility` & V2 `/accessibility`. */

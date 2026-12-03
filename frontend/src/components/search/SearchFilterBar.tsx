@@ -7,9 +7,11 @@ import {
 /** Foundation search & layer-toggle bar owned by David Xu (`dehuixu2002`). */
 export function SearchFilterBar({
   params,
+  accessibilityParams,
   isLoading,
   parkingVisibility,
   onParamsChange,
+  onAccessibilityParamsChange,
   onParkingVisibilityChange,
   onSubmit,
   onReset,
@@ -94,11 +96,11 @@ export function SearchFilterBar({
           <span>Travel mode</span>
           <select
             name="mode"
-            value={params.mode ?? ""}
+            value={accessibilityParams.mode ?? ""}
             onChange={(event) =>
-              onParamsChange({
-                ...params,
-                mode: event.target.value as typeof params.mode,
+              onAccessibilityParamsChange({
+                ...accessibilityParams,
+                mode: event.target.value as typeof accessibilityParams.mode,
               })
             }
           >
@@ -109,6 +111,23 @@ export function SearchFilterBar({
               </option>
             ))}
           </select>
+        </label>
+
+        <label className="sal-field">
+          <span>Accessibility radius (m)</span>
+          <input
+            type="number"
+            name="radius_m"
+            min={0}
+            max={5000}
+            step="any"
+            placeholder="500"
+            value={accessibilityParams.radius_m ?? ""}
+            onChange={(event) => onAccessibilityParamsChange({
+              ...accessibilityParams,
+              radius_m: event.target.value === "" ? undefined : event.target.valueAsNumber,
+            })}
+          />
         </label>
 
         <div className="sal-actions">

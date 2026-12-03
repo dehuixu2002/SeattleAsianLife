@@ -27,12 +27,17 @@ export function isApiErrorEnvelope(value: unknown): value is ApiErrorEnvelope {
     return false;
   }
   const err = (value as { error?: unknown }).error;
-  return (
-    typeof err === "object" &&
-    err !== null &&
-    typeof (err as { code?: unknown }).code === "string" &&
-    typeof (err as { message?: unknown }).message === "string"
-  );
+  if (typeof err !== "object" || err === null || Array.isArray(err)) return false;
+  const { code, message, details } = err as Record<string, unknown>;
+  return typeof code === "string" && typeof message === "string" &&
+    (details === undefined || (
+      Array.isArray(details) && details.every((entry: unknown) => {
+        if (typeof entry !== "object" || entry === null || Array.isArray(entry)) return false;
+        const { field, reason } = entry as Record<string, unknown>;
+        return typeof reason === "string" &&
+          (field === undefined || field === null || typeof field === "string");
+      })
+    ));
 }
 
 export function normalizeApiError(error: unknown): ApiErrorPayload {

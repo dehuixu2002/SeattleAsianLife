@@ -9,7 +9,16 @@ import type {
   SearchResult,
 } from "../types";
 import type { ApiRequestOptions, PlacesApiClient } from "./client";
-import { ApiClientError, isApiErrorEnvelope } from "./errors";
+import { normalizeApiBaseUrl } from "./config";
+import { ApiClientError, isAbortError, isApiErrorEnvelope } from "./errors";
+import {
+  isAccessibilitySummary,
+  isDataStatusResponse,
+  isHealthResponse,
+  isInspectionHistory,
+  isPlaceDetailSummary,
+  isSearchResult,
+} from "./responseValidation";
 
 export type FetchLike = typeof fetch;
 
@@ -32,36 +41,53 @@ export class HttpPlacesApiClient implements PlacesApiClient {
   private readonly apiBaseUrl: string;
   private readonly fetchImpl: FetchLike;
 
-  constructor(apiBaseUrl: string, fetchImpl: FetchLike = globalThis.fetch) {
-    this.apiBaseUrl = apiBaseUrl.replace(/\/+$/, "");
+  constructor(
+    apiBaseUrl: string,
+    fetchImpl: FetchLike = (input, init) => globalThis.fetch(input, init),
+  ) {
+    this.apiBaseUrl = normalizeApiBaseUrl(apiBaseUrl);
     this.fetchImpl = fetchImpl;
   }
 
   private async requestJson<T>(
     path: string,
+    validate: (value: unknown) => value is T,
     options: ApiRequestOptions = {},
   ): Promise<T> {
     const url = `${this.apiBaseUrl}${path}`;
-    const response = await this.fetchImpl(url, {
-      method: "GET",
-      headers: {
-        Accept: "application/json",
-      },
-      signal: options.signal,
-    });
+    const fetchImpl = this.fetchImpl;
+    let response: Response;
+    try {
+      response = await fetchImpl(url, {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        signal: options.signal,
+      });
+    } catch (error) {
+      if (isAbortError(error) || options.signal?.aborted) throw error;
+      throw new ApiClientError({
+        code: "NETWORK_ERROR",
+        message: "Could not reach the backend. Check the API URL and try again.",
+      });
+    }
 
-    if (!response.ok) {
-      let body: unknown = null;
-      try {
-        body = await response.json();
-      } catch {
-        body = null;
-      }
-      if (isApiErrorEnvelope(body)) {
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch (error) {
+      if (isAbortError(error) || options.signal?.aborted) throw error;
+      if (response.ok) {
         throw new ApiClientError({
-          ...body.error,
+          code: "INVALID_RESPONSE",
+          message: "Backend response is not valid JSON.",
           httpStatus: response.status,
         });
+      }
+    }
+
+    if (!response.ok) {
+      if (isApiErrorEnvelope(body)) {
+        throw new ApiClientError({ ...body.error, httpStatus: response.status });
       }
       throw new ApiClientError({
         code: `HTTP_${response.status}`,
@@ -70,7 +96,14 @@ export class HttpPlacesApiClient implements PlacesApiClient {
       });
     }
 
-    return (await response.json()) as T;
+    if (!validate(body)) {
+      throw new ApiClientError({
+        code: "INVALID_RESPONSE",
+        message: "Backend response does not match the expected API fields.",
+        httpStatus: response.status,
+      });
+    }
+    return body;
   }
 
   async searchPlaces(
@@ -88,15 +121,16 @@ export class HttpPlacesApiClient implements PlacesApiClient {
       limit: params.limit,
       offset: params.offset,
     });
-    return this.requestJson<SearchResult>(`/api/v1/places${query}`, options);
+    return this.requestJson(`/api/v1/places${query}`, isSearchResult, options);
   }
 
   async getPlaceDetail(
     placeId: string,
     options: ApiRequestOptions = {},
   ): Promise<PlaceDetailSummary> {
-    return this.requestJson<PlaceDetailSummary>(
+    return this.requestJson(
       `/api/v1/places/${encodeURIComponent(placeId)}`,
+      isPlaceDetailSummary,
       options,
     );
   }
@@ -105,8 +139,9 @@ export class HttpPlacesApiClient implements PlacesApiClient {
     placeId: string,
     options: ApiRequestOptions = {},
   ): Promise<InspectionHistoryResult> {
-    return this.requestJson<InspectionHistoryResult>(
+    return this.requestJson(
       `/api/v1/places/${encodeURIComponent(placeId)}/inspections`,
+      isInspectionHistory,
       options,
     );
   }
@@ -122,8 +157,9 @@ export class HttpPlacesApiClient implements PlacesApiClient {
       include_restricted_parking: params.include_restricted_parking,
       include_unverified_parking: params.include_unverified_parking,
     });
-    return this.requestJson<AccessibilitySummary>(
+    return this.requestJson(
       `/api/v1/places/${encodeURIComponent(placeId)}/accessibility${query}`,
+      isAccessibilitySummary,
       options,
     );
   }
@@ -131,14 +167,15 @@ export class HttpPlacesApiClient implements PlacesApiClient {
   async getHealth(
     options: ApiRequestOptions = {},
   ): Promise<HealthStatusResponse> {
-    return this.requestJson<HealthStatusResponse>("/api/v1/health", options);
+    return this.requestJson("/api/v1/health", isHealthResponse, options);
   }
 
   async getDataStatus(
     options: ApiRequestOptions = {},
   ): Promise<DataStatusResponse> {
-    return this.requestJson<DataStatusResponse>(
+    return this.requestJson(
       "/api/v1/data-status",
+      isDataStatusResponse,
       options,
     );
   }

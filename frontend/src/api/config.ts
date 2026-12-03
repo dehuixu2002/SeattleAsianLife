@@ -7,6 +7,14 @@ export interface ApiClientConfig {
 
 const DEFAULT_API_BASE_URL = "http://127.0.0.1:8000";
 
+/** Accept an origin or proxy prefix, optionally ending with /api or /api/v1. */
+export function normalizeApiBaseUrl(value: string): string {
+  const base = value.trim().replace(/\/+$/, "");
+  const origin = /^https?:\/\/[^/]+/iu.exec(base)?.[0] ?? "";
+  const mount = base.slice(origin.length).replace(/\/api(?:\/v1)?$/u, "");
+  return origin + mount;
+}
+
 function parseBooleanFlag(raw: unknown, fallback: boolean): boolean {
   if (typeof raw === "boolean") {
     return raw;
@@ -38,12 +46,12 @@ export function resolveApiConfig(
 ): ApiClientConfig {
   const useMock = parseBooleanFlag(env.VITE_USE_MOCK_API, true);
   const rawBaseUrl =
-    typeof env.VITE_API_BASE_URL === "string" && env.VITE_API_BASE_URL.trim()
-      ? env.VITE_API_BASE_URL.trim().replace(/\/+$/, "")
+    typeof env.VITE_API_BASE_URL === "string"
+      ? env.VITE_API_BASE_URL
       : DEFAULT_API_BASE_URL;
 
   return {
     mode: overrides?.mode ?? (useMock ? "mock" : "live"),
-    apiBaseUrl: (overrides?.apiBaseUrl ?? rawBaseUrl).replace(/\/+$/, ""),
+    apiBaseUrl: normalizeApiBaseUrl(overrides?.apiBaseUrl ?? rawBaseUrl),
   };
 }

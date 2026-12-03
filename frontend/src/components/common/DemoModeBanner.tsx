@@ -30,7 +30,7 @@ export function DemoModeBanner({
         <strong>
           {isMock
             ? "Synthetic Mock Mode (VITE_USE_MOCK_API=true)"
-            : "Live FastAPI Mode"}
+            : "Live HTTP Mode"}
         </strong>{" "}
         <span>— {statusText}</span>
       </div>

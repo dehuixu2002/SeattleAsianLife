@@ -1,22 +1,17 @@
-import type { ParkingControlsPlaceholderProps } from "../../types";
+import { parkingGroup, type ParkingControlsPlaceholderProps } from "../../types";
 
 /**
  * Typed placeholder owned by Johnson Zhang (`xinyz62`) for `feature/ui`.
  */
 export function ParkingControlsPlaceholder({
-  accessibility,
+  visibleFacilities,
   selectedFacilityId,
   parkingVisibility,
   onParkingVisibilityChange,
   onSelectFacility,
 }: ParkingControlsPlaceholderProps) {
-  const carParking = accessibility?.car_parking ?? [];
-  const verifiedCount = carParking.filter(
-    (item) => item.verification_status !== "unverified",
-  ).length;
-  const unverifiedCount = carParking.filter(
-    (item) => item.verification_status === "unverified",
-  ).length;
+  const unverifiedCount = visibleFacilities.carParking.filter((item) => parkingGroup(item) === "unverified").length;
+  const verifiedCount = visibleFacilities.carParking.length - unverifiedCount;
 
   return (
     <section

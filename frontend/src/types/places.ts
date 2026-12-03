@@ -1,4 +1,4 @@
-import type { PlaceCategory, TransportationMode } from "./common";
+import type { PlaceCategory } from "./common";
 import type { AccessibilitySummary } from "./accessibility";
 import type { InspectionSummary } from "./inspections";
 
@@ -56,7 +56,8 @@ export interface SearchResult {
 export interface PlaceDetailSummary {
   place: PlaceSearchRecord;
   inspection_summary: InspectionSummary;
-  accessibility_summary: AccessibilitySummary;
+  /** Optional legacy snapshot. Dynamic accessibility comes from its own endpoint. */
+  accessibility_summary?: AccessibilitySummary | null;
   missing_fields: string[];
   map_url?: string | null;
   directions_url?: string | null;
@@ -73,5 +74,4 @@ export interface SearchPlacesParams {
   max_distance_m?: number | null;
   limit?: number;
   offset?: number;
-  mode?: TransportationMode | "";
 }

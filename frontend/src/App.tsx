@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPlacesApiClient, type PlacesApiClient } from "./api";
 import { AccessibilitySummaryPlaceholder } from "./components/accessibility/AccessibilitySummaryPlaceholder";
 import { DemoModeBanner } from "./components/common/DemoModeBanner";
@@ -8,9 +8,11 @@ import { MapViewPlaceholder } from "./components/map/MapViewPlaceholder";
 import { ParkingControlsPlaceholder } from "./components/parking/ParkingControlsPlaceholder";
 import { SearchResultsList } from "./components/results/SearchResultsList";
 import { SearchFilterBar } from "./components/search/SearchFilterBar";
-import { useDataStatus, usePlaceDetail, usePlaceSearch } from "./hooks";
+import { useDataStatus, usePlaceAccessibility, usePlaceDetail, usePlaceSearch } from "./hooks";
 import {
   DEFAULT_PARKING_LAYER_VISIBILITY,
+  getVisibleFacilities,
+  type AccessibilityQueryParams,
   type ParkingLayerVisibility,
 } from "./types";
 
@@ -33,25 +35,64 @@ export function App({ apiClient }: AppProps) {
 
   const { params, setParams, searchState, runSearch, resetSearch } =
     usePlaceSearch(client);
-  const { detailState, inspectionState } = usePlaceDetail(
-    client,
-    selectedPlaceId,
+  const [accessibilityParams, setAccessibilityParams] =
+    useState<AccessibilityQueryParams>({});
+
+  const completedSearch = searchState.status === "success" &&
+    (searchState.data?.status === "results" || searchState.data?.status === "empty");
+  const placeExcluded = completedSearch && selectedPlaceId !== null &&
+    !searchState.data?.places.some((place) => place.place_id === selectedPlaceId);
+  const activePlaceId = placeExcluded ? null : selectedPlaceId;
+
+  const { detailState, inspectionState, reload: reloadDetail } = usePlaceDetail(client, activePlaceId);
+  const { accessibilityState, reload: reloadAccessibility } = usePlaceAccessibility(
+    client, activePlaceId, {
+      ...accessibilityParams,
+      include_restricted_parking: parkingVisibility.showRestrictedCustomer,
+      include_unverified_parking: parkingVisibility.showUnverified,
+    },
   );
   const { dataStatusState, refresh: refreshDataStatus } = useDataStatus(client);
 
-  const handleSelectPlace = useCallback((placeId: string | null) => {
+  const visibleFacilities = useMemo(
+    () => getVisibleFacilities(accessibilityState.data, parkingVisibility),
+    [accessibilityState.data, parkingVisibility],
+  );
+  const isVisibleFacility = useCallback(
+    (id: string) => [
+      visibleFacilities.transit, visibleFacilities.bicycleParking, visibleFacilities.carParking,
+    ].some((group) => group.some((facility) => facility.facility_id === id)),
+    [visibleFacilities],
+  );
+  const activeFacilityId =
+    selectedFacilityId !== null && isVisibleFacility(selectedFacilityId) ? selectedFacilityId : null;
+
+  useEffect(() => {
+    if (placeExcluded) setSelectedPlaceId(null);
+    if (selectedFacilityId !== activeFacilityId) setSelectedFacilityId(null);
+  }, [placeExcluded, selectedFacilityId, activeFacilityId]);
+
+  const handleSelectPlace = (placeId: string | null) => {
+    if (placeId !== null && placeId === activePlaceId) {
+      reloadDetail();
+      void reloadAccessibility();
+      return;
+    }
     setSelectedPlaceId(placeId);
     setSelectedFacilityId(null);
-  }, []);
+  };
 
-  const handleReset = useCallback(() => {
+  const handleSelectFacility = (facilityId: string | null) => {
+    if (facilityId === null || isVisibleFacility(facilityId)) setSelectedFacilityId(facilityId);
+  };
+
+  const handleReset = () => {
     setSelectedPlaceId(null);
     setSelectedFacilityId(null);
+    setAccessibilityParams({});
     setParkingVisibility(DEFAULT_PARKING_LAYER_VISIBILITY);
     resetSearch();
-  }, [resetSearch]);
-
-  const activeAccessibility = detailState.data?.accessibility_summary ?? null;
+  };
 
   return (
     <div className="sal-shell">
@@ -72,9 +113,11 @@ export function App({ apiClient }: AppProps) {
 
       <SearchFilterBar
         params={params}
+        accessibilityParams={accessibilityParams}
         isLoading={searchState.status === "loading"}
         parkingVisibility={parkingVisibility}
         onParamsChange={setParams}
+        onAccessibilityParamsChange={setAccessibilityParams}
         onParkingVisibilityChange={setParkingVisibility}
         onSubmit={() => void runSearch()}
         onReset={handleReset}
@@ -83,46 +126,50 @@ export function App({ apiClient }: AppProps) {
       <main className="sal-layout">
         <SearchResultsList
           searchState={searchState}
-          selectedPlaceId={selectedPlaceId}
+          selectedPlaceId={activePlaceId}
           onSelectPlace={handleSelectPlace}
         />
 
         <div className="sal-stack">
           <MapViewPlaceholder
             searchResult={searchState.data}
-            selectedPlaceId={selectedPlaceId}
-            selectedFacilityId={selectedFacilityId}
-            accessibility={activeAccessibility}
+            selectedPlaceId={activePlaceId}
+            selectedFacilityId={activeFacilityId}
+            accessibilityState={accessibilityState}
+            visibleFacilities={visibleFacilities}
             parkingVisibility={parkingVisibility}
-            activeMode={params.mode ?? ""}
+            activeMode={accessibilityParams.mode ?? ""}
             onSelectPlace={handleSelectPlace}
-            onSelectFacility={setSelectedFacilityId}
+            onSelectFacility={handleSelectFacility}
           />
 
           <PlaceDetailPlaceholder
-            selectedPlaceId={selectedPlaceId}
+            selectedPlaceId={activePlaceId}
             detailState={detailState}
           />
 
           <InspectionHistoryPlaceholder
-            selectedPlaceId={selectedPlaceId}
+            selectedPlaceId={activePlaceId}
             inspectionState={inspectionState}
           />
 
           <AccessibilitySummaryPlaceholder
-            selectedPlaceId={selectedPlaceId}
-            accessibility={activeAccessibility}
-            selectedFacilityId={selectedFacilityId}
+            onReload={() => void reloadAccessibility()}
+            selectedPlaceId={activePlaceId}
+            accessibilityState={accessibilityState}
+            visibleFacilities={visibleFacilities}
+            selectedFacilityId={activeFacilityId}
             parkingVisibility={parkingVisibility}
-            onSelectFacility={setSelectedFacilityId}
+            onSelectFacility={handleSelectFacility}
           />
 
           <ParkingControlsPlaceholder
-            accessibility={activeAccessibility}
-            selectedFacilityId={selectedFacilityId}
+            accessibilityState={accessibilityState}
+            visibleFacilities={visibleFacilities}
+            selectedFacilityId={activeFacilityId}
             parkingVisibility={parkingVisibility}
             onParkingVisibilityChange={setParkingVisibility}
-            onSelectFacility={setSelectedFacilityId}
+            onSelectFacility={handleSelectFacility}
           />
         </div>
       </main>

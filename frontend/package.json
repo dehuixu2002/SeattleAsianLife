@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Shared React + TypeScript + Vite web foundation for SeattleAsianLife.",
   "engines": {
-    "node": "^20.19.0 || >=22.12.0"
+    "node": "^22.12.0"
   },
   "scripts": {
     "dev": "vite",
@@ -38,6 +38,7 @@
     "jsdom": "^26.1.0",
     "typescript": "~5.8.3",
     "typescript-eslint": "^8.34.0",
+    "vite": "8.4.1",
     "vitest": "^4.1.12"
   }
 }

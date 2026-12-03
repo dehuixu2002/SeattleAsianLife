@@ -46,6 +46,8 @@ export interface InspectionHistoryResult {
   source: string;
   disclaimer: string;
   inspections: InspectionEvent[];
+  /** Optional REST v1 extension. The Python history record does not require it. */
+  latest_inspection?: InspectionEvent | null;
   establishment_id?: string | null;
   message?: string;
   error_detail?: string;

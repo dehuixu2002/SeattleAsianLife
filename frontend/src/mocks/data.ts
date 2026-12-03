@@ -603,6 +603,23 @@ export const SYNTHETIC_ACCESSIBILITY_SUMMARIES: Record<
     message:
       "Partial availability: transit empty and bicycle_parking not_loaded while car_parking garages are loaded.",
   },
+  sal_osm_node_900006: {
+    place_id: "sal_osm_node_900006",
+    status: "unavailable",
+    radius_m: 500,
+    distance_unit: DISTANCE_UNIT,
+    distance_caveat: DISTANCE_CAVEAT,
+    destination: [47.5975, -122.3258],
+    transit_stops: [],
+    bicycle_parking: [],
+    car_parking: [],
+    source_availability: {
+      transit: { status: "not_loaded", record_count: 0, nearby_count: 0 },
+      bicycle_parking: { status: "not_loaded", record_count: 0, nearby_count: 0 },
+      car_parking: { status: "not_loaded", record_count: 0, nearby_count: 0 },
+    },
+    message: "Transportation snapshot was not loaded in this synthetic scenario.",
+  },
   sal_osm_node_900007: {
     place_id: "sal_osm_node_900007",
     status: "empty",
@@ -638,49 +655,47 @@ export const SYNTHETIC_ACCESSIBILITY_SUMMARIES: Record<
 
 export const SYNTHETIC_HEALTH_STATUS: HealthStatusResponse = {
   status: "ok",
-  service: "seattle-asian-life-mock-api",
-  mode: "mock",
-  timestamp: "2026-12-03T12:00:00Z",
+  package_version: "0.0.0-demo",
+  api_version: "v1",
 };
 
 export const SYNTHETIC_DATA_STATUS: DataStatusResponse = {
   status: "partial",
   sources: [
     {
-      source_key: "places_osm",
-      label: "Places (Synthetic Fixture)",
-      available: true,
-      status: "loaded",
-      record_count: SYNTHETIC_PLACES.length,
-      last_updated: "2026-12-03",
-      note: "SYNTHETIC fixture; live OSM pipeline awaits PR #33 & PR #34.",
+      source_key: "places", label: "Places (Synthetic Fixture)", status: "loaded",
+      record_count: SYNTHETIC_PLACES.length, last_updated: "2026-12-03",
+      retrieved_at: "2026-12-03T12:00:00Z", note: "Synthetic place records.",
     },
     {
-      source_key: "inspections_king_county",
-      label: "Inspections (Synthetic Fixture)",
-      available: true,
-      status: "partial",
+      source_key: "inspections", label: "Inspections (Synthetic Fixture)", status: "loaded",
       record_count: Object.keys(SYNTHETIC_INSPECTION_SUMMARIES).length,
-      last_updated: "2026-12-03",
-      note: "Covers confirmed, uncertain, and unmatched cases.",
+      last_updated: "2026-12-03", note: "Covers confirmed, uncertain, and unmatched cases.",
     },
     {
-      source_key: "transportation_transit",
-      label: "Transit & Bike Nodes",
-      available: true,
-      status: "partial",
-      record_count: 3,
-      last_updated: "2026-12-03",
-      note: "Synthetic partial-availability scenario enabled for sal_syn_mikes_001.",
+      source_key: "metro_gtfs", label: "Metro GTFS", status: "loaded",
+      record_count: 2, last_updated: "2026-12-03", note: null,
     },
     {
-      source_key: "parking_verified_and_unverified",
-      label: "Parking Facilities (3-Group V2 Contract)",
-      available: true,
-      status: "loaded",
-      record_count: 5,
-      last_updated: "2026-12-03",
-      note: "Includes verified lots/garages/street plus hidden-by-default unverified SDOT candidates.",
+      source_key: "sound_transit_gtfs", label: "Sound Transit GTFS", status: "not_loaded",
+      record_count: null, last_updated: null, note: "No fixture snapshot loaded.",
+    },
+    {
+      source_key: "seattle_bike", label: "Seattle Bike Racks", status: "loaded",
+      record_count: 1, last_updated: "2026-12-03", note: null,
+    },
+    {
+      source_key: "seattle_offstreet", label: "Seattle Off-Street Parking", status: "loaded",
+      record_count: 4, last_updated: "2026-12-03", note: "Synthetic garage, lot, and candidate records.",
+    },
+    {
+      source_key: "seattle_street", label: "Seattle Street Parking", status: "error",
+      record_count: null, last_updated: null, note: "Simulated street parking snapshot failure.",
+    },
+    {
+      source_key: "osm_parking", label: "OSM Parking", status: "not_loaded",
+      record_count: null, last_updated: null, license: "ODbL 1.0",
+      attribution: "© OpenStreetMap contributors", note: "No OSM parking snapshot loaded.",
     },
   ],
   caveat: "Synthetic Demo Mode active: all data below is non-production fixture data.",

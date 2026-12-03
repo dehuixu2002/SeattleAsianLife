@@ -5,10 +5,13 @@ import {
   MockPlacesApiClient,
   SIMULATED_ERROR_PLACE_ID,
   SIMULATED_ERROR_QUERY,
+  type PlacesApiClient,
   createPlacesApiClient,
   resolveApiConfig,
 } from "../src/api";
+import { SYNTHETIC_ACCESSIBILITY_SUMMARIES, SYNTHETIC_PLACES } from "../src/mocks/data";
 import {
+  DATA_SOURCE_KEYS,
   DISTANCE_CAVEAT,
   DISTANCE_UNIT,
   INSPECTION_DISCLAIMER,
@@ -59,38 +62,54 @@ describe("MockPlacesApiClient", () => {
     expect(ids).not.toContain("sal_osm_node_900006"); // price 24 > 20
   });
 
-  it("returns invalid_origin for mismatched or out-of-range coordinates", async () => {
-    const mismatched = await client.searchPlaces({ origin_lat: 47.6 });
-    expect(mismatched.status).toBe("invalid_origin");
-    expect(mismatched.places).toEqual([]);
-
-    const outOfRange = await client.searchPlaces({
-      origin_lat: 95,
-      origin_lon: -122.3,
+  it.each([
+    { origin_lat: 47.6 },
+    { origin_lat: 95, origin_lon: -122.3 },
+    { origin_lat: NaN, origin_lon: 0 },
+    { origin_lat: 0, origin_lon: Infinity },
+    { max_price: -1 },
+    { max_distance_m: 0 },
+    { origin_lat: 0, origin_lon: 0, max_distance_m: -1 },
+    { origin_lat: 0, origin_lon: 0, max_distance_m: 50001 },
+    { limit: 0 }, { limit: 1.5 }, { limit: 201 }, { offset: -1 }, { offset: Infinity },
+  ])("rejects invalid REST search parameters %j with a 422", async (params) => {
+    await expect(client.searchPlaces(params)).rejects.toMatchObject({
+      payload: { code: "INVALID_QUERY_PARAMETERS", httpStatus: 422, details: expect.any(Array) },
     });
-    expect(outOfRange.status).toBe("invalid_origin");
+  });
+
+  it("uses full precision near the Python distance boundary and normalizes cuisine tokens", async () => {
+    const place = SYNTHETIC_PLACES[0]!;
+    const origin = {
+      origin_lat: place.latitude! + 0.0001, origin_lon: place.longitude!,
+      cuisine: "  ＮＯＯＤＬＥＳ  ",
+    };
+    const result = await client.searchPlaces({ ...origin, max_distance_m: 11.1197 });
+    expect(result.places.map(({ place_id }) => place_id)).toEqual([place.place_id]);
+    expect(result.places[0]?.distance_m).toBeCloseTo(11.119492664, 8);
+    expect((await client.searchPlaces({ ...origin, max_distance_m: 11.1194 })).status).toBe("empty");
   });
 
   it("surfaces 3-group parking, partial source availability, empty, and invalid_coordinates cases", async () => {
     const fullDetail = await client.getPlaceDetail("sal_osm_node_900001");
     expect(fullDetail.inspection_summary.disclaimer).toBe(INSPECTION_DISCLAIMER);
-    expect(fullDetail.accessibility_summary.distance_unit).toBe(DISTANCE_UNIT);
-    expect(fullDetail.accessibility_summary.distance_caveat).toBe(
+    expect(fullDetail.accessibility_summary?.distance_unit).toBe(DISTANCE_UNIT);
+    expect(fullDetail.accessibility_summary?.distance_caveat).toBe(
       DISTANCE_CAVEAT,
     );
     expect(
-      fullDetail.accessibility_summary.car_parking.some(
+      fullDetail.accessibility_summary?.car_parking.some(
         (f) => f.facility_type === "offstreet_parking_unknown",
       ),
-    ).toBe(true);
+    ).toBe(false);
 
     const partial = await client.getPlaceDetail("sal_syn_mikes_001");
-    expect(partial.accessibility_summary.status).toBe("available");
+    expect(partial.accessibility_summary?.status).toBe("available");
     expect(
-      partial.accessibility_summary.source_availability?.car_parking?.status,
+      partial.accessibility_summary?.source_availability?.car_parking?.status,
     ).toBe("available");
     expect(
-      partial.accessibility_summary.source_availability?.bicycle_parking?.status,
+      partial.accessibility_summary?.source_availability?.bicycle_parking?.status,
     ).toBe("not_loaded");
 
     // Unverified facilities hidden by default on accessibility endpoint query.
@@ -122,6 +141,54 @@ describe("MockPlacesApiClient", () => {
       "sal_osm_node_900004",
     );
     expect(missingCoords.status).toBe("invalid_coordinates");
+  });
+
+  it("recounts the driving and zero-radius responses and preserves source failures", async () => {
+    const placeId = "sal_osm_node_900001";
+    const driving = await client.getPlaceAccessibility(placeId, { mode: "driving" });
+    expect(driving.transit_stops).toHaveLength(0);
+    expect(driving.source_availability).toMatchObject({
+      transit: { status: "empty", nearby_count: 0, message: expect.stringContaining("skipped") },
+      bicycle_parking: { status: "empty", nearby_count: 0 },
+      car_parking: { status: "available", nearby_count: driving.car_parking.length },
+    });
+    const empty = await client.getPlaceAccessibility(placeId, { radius_m: 0 });
+    expect(empty.status).toBe("empty");
+    expect(Object.values(empty.source_availability ?? {}).map((item) => item.nearby_count)).toEqual([0, 0, 0]);
+    const unavailable = await client.getPlaceAccessibility("sal_osm_node_900006", { mode: "driving" });
+    expect(unavailable.status).toBe("unavailable");
+    expect(unavailable.source_availability?.car_parking).toMatchObject({ status: "not_loaded" });
+    const dataStatus = await client.getDataStatus();
+    expect(dataStatus.sources.map(({ source_key }) => source_key)).toEqual(DATA_SOURCE_KEYS);
+    expect(dataStatus.sources.find(({ source_key }) => source_key === "seattle_street")?.status).toBe("error");
+    expect((await client.getHealth()).api_version).toBe("v1");
+  });
+
+  it.each([-1, Infinity, NaN, 5001])("rejects accessibility radius %s", async (radius_m) => {
+    await expect(client.getPlaceAccessibility("sal_osm_node_900001", { radius_m })).rejects.toMatchObject({
+      payload: { httpStatus: 422 },
+    });
+  });
+
+  it("excludes private and prohibited facilities even after both parking opt-ins", async () => {
+    const base = SYNTHETIC_ACCESSIBILITY_SUMMARIES.sal_syn_mikes_001!;
+    const garage = base.car_parking.find(({ access_status }) => access_status === "customers")!;
+    const injected = [
+      { ...garage, facility_id: "private", access_status: "private" as const },
+      { ...garage, facility_id: "prohibited", access_status: "prohibited" as const },
+    ];
+    base.car_parking.push(...injected);
+    try {
+      const getParking = async (restricted: boolean, unverified: boolean) =>
+        (await client.getPlaceAccessibility(base.place_id, {
+          include_restricted_parking: restricted, include_unverified_parking: unverified,
+        })).car_parking.map(({ facility_id }) => facility_id);
+      expect(await getParking(true, true)).toEqual(["fac_syn_cid_unknown_109", "fac_sea_gar_105"]);
+      expect(await getParking(false, true)).toEqual(["fac_syn_cid_unknown_109"]);
+      expect(await getParking(false, false)).toEqual([]);
+    } finally {
+      base.car_parking.splice(-injected.length);
+    }
   });
 
   it("supports simulated error states and AbortSignal cancellation", async () => {
@@ -213,5 +280,100 @@ describe("HttpPlacesApiClient (offline mocked fetch)", () => {
         httpStatus: 404,
       });
     }
+  });
+});
+
+describe("HTTP boundary regression contract", () => {
+  const mock = new MockPlacesApiClient();
+
+  it.each([
+    [undefined, "http://127.0.0.1:8000"],
+    ["", ""],
+    ["/", ""],
+    ["/api/", ""],
+    ["/api/v1///", ""],
+    ["https://api.example.org/", "https://api.example.org"],
+    ["http://api", "http://api"],
+    ["http://api/api/v1", "http://api"],
+    ["https://api.example.org/api/v1/", "https://api.example.org"],
+    ["/gateway/api/", "/gateway"],
+  ])("adds exactly one API prefix for %s", async (configured, expectedBase) => {
+    const config = resolveApiConfig({ VITE_USE_MOCK_API: "false", VITE_API_BASE_URL: configured });
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(Response.json(await mock.getHealth()));
+    await new HttpPlacesApiClient(config.apiBaseUrl, fetchImpl).getHealth();
+    expect(fetchImpl).toHaveBeenCalledWith(`${expectedBase}/api/v1/health`, expect.any(Object));
+  });
+
+  it("leaves the default fetch receiver intact", async () => {
+    const response = Response.json(await mock.getHealth());
+    vi.stubGlobal("fetch", function (this: unknown) {
+      expect(this).toBe(globalThis);
+      return Promise.resolve(response);
+    });
+    try {
+      expect(await new HttpPlacesApiClient("/api").getHealth()).toMatchObject({ api_version: "v1" });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("encodes Unicode, omits unset fields, and passes zero, false, and the signal", async () => {
+    const fetchImpl = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json(await mock.searchPlaces()))
+      .mockResolvedValueOnce(Response.json(await mock.getPlaceAccessibility("sal_osm_node_900001")));
+    const client = new HttpPlacesApiClient("/api/v1/", fetchImpl);
+    const { signal } = new AbortController();
+    await client.searchPlaces({ keyword: " 茶 & 咖啡 ", max_price: 0, offset: 0 }, { signal });
+    await client.getPlaceAccessibility("街/A #1", {
+      radius_m: 0, include_restricted_parking: false, include_unverified_parking: false,
+    }, { signal });
+    expect(fetchImpl).toHaveBeenNthCalledWith(1,
+      "/api/v1/places?keyword=%E8%8C%B6+%26+%E5%92%96%E5%95%A1&max_price=0&offset=0",
+      expect.objectContaining({ signal }));
+    expect(fetchImpl).toHaveBeenNthCalledWith(2,
+      "/api/v1/places/%E8%A1%97%2FA%20%231/accessibility?radius_m=0&include_restricted_parking=false&include_unverified_parking=false",
+      expect.objectContaining({ signal }));
+  });
+
+  it("checks successful response structures at each endpoint through its client method", async () => {
+    const placeId = "sal_osm_node_900001";
+    const search = await mock.searchPlaces();
+    const detail = await mock.getPlaceDetail(placeId);
+    const inspections = await mock.getPlaceInspections(placeId);
+    const access = await mock.getPlaceAccessibility(placeId);
+    const dataStatus = await mock.getDataStatus();
+    const endpoints: Array<[(client: PlacesApiClient) => Promise<unknown>, unknown, unknown]> = [
+      [(client) => client.searchPlaces(), search, { status: "results", total_count: 1 }],
+      [(client) => client.getPlaceDetail(placeId), { ...detail, accessibility_summary: null },
+        { ...detail, place: { ...detail.place, longitude: "west" } }],
+      [(client) => client.getPlaceInspections(placeId), inspections, { ...inspections, latest_inspection: false }],
+      [(client) => client.getPlaceAccessibility(placeId), access, { ...access, car_parking: null }],
+      [(client) => client.getHealth(), await mock.getHealth(), { status: "ok" }],
+      [(client) => client.getDataStatus(), dataStatus, { ...dataStatus, sources: [{ source_key: "transportation" }] }],
+    ];
+    for (const [request, valid, invalid] of endpoints) {
+      const fetchImpl = vi.fn<typeof fetch>()
+        .mockResolvedValueOnce(Response.json(valid))
+        .mockResolvedValueOnce(Response.json(invalid));
+      const client = new HttpPlacesApiClient("", fetchImpl);
+      await expect(request(client)).resolves.toEqual(JSON.parse(JSON.stringify(valid)));
+      await expect(request(client)).rejects.toMatchObject({ payload: { code: "INVALID_RESPONSE", httpStatus: 200 } });
+    }
+  });
+
+  it("normalizes invalid JSON, malformed errors, transport failures and aborts", async () => {
+    const abort = new DOMException("Cancelled", "AbortError");
+    const fetchImpl = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response("{"))
+      .mockResolvedValueOnce(new Response("<html>unavailable</html>", { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ error: { code: "BAD", message: "Error", details: "invalid" } }, { status: 422 }))
+      .mockResolvedValueOnce(Response.json({ error: { code: "BAD", message: false } }, { status: 422 }))
+      .mockRejectedValueOnce(new TypeError("Network offline"))
+      .mockRejectedValueOnce(abort);
+    const client = new HttpPlacesApiClient("", fetchImpl);
+    for (const code of ["INVALID_RESPONSE", "HTTP_503", "HTTP_422", "HTTP_422", "NETWORK_ERROR"]) {
+      await expect(client.getHealth()).rejects.toMatchObject({ payload: { code } });
+    }
+    await expect(client.getHealth()).rejects.toBe(abort);
   });
 });
