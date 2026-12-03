@@ -35,7 +35,7 @@
 
 **Proposed Owner (Provisional):** Wentao Yan (`Yan15T`)
 
-- [ ] **TASK-A1 — Implement Shared Loaders & Place Data Acquisition (`data_loader.py`)**
+- [x] **TASK-A1 — Implement Shared Loaders & Place Data Acquisition (`data_loader.py`)**
   - **Related Requirements:** REQ-F-01, REQ-D-01, REQ-D-02, REQ-E-01
   - **Related Issues:** #12, #9
   - **Dependencies:** TASK-003 (`sample_places_raw.csv`)
@@ -44,7 +44,7 @@
   - **Required Unit Tests:** `tests/test_data_loader.py`.
   - **Priority:** P0
 
-- [ ] **TASK-A2 — Implement Place Cleaning, Classification & Deduplication (`data_processing.py`)**
+- [x] **TASK-A2 — Implement Place Cleaning, Classification & Deduplication (`data_processing.py`)**
   - **Related Requirements:** REQ-F-02, REQ-F-12, REQ-D-02, REQ-E-01
   - **Related Issues:** #12, #7, #9
   - **Dependencies:** TASK-003 (`sample_places_raw.csv`, `sample_places_clean.csv`)

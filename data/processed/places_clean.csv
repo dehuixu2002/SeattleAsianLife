@@ -1,0 +1,4 @@
+place_id,name,category,cuisine,address,city,zip_code,latitude,longitude,price,website,opening_hours,source,source_id,updated_at
+sal_osm_node_1730800437,uwajimaya,grocery,,600 5th avenue south,seattle,98104,47.596843,-122.327043,,https://www.uwajimaya.com/stores/seattle,Mo-Su 08:00-21:00,OpenStreetMap,osm:node/1730800437,
+sal_osm_node_2965374552,wing luke museum,cultural,,719 south king street,seattle,98104,47.5982461,-122.3228705,,https://www.wingluke.org/,We-Su 10:00-17:00,OpenStreetMap,osm:node/2965374552,
+sal_osm_node_2434527219,jade garden restaurant,restaurant,chinese,424 7th avenue south,seattle,98104,47.5984709,-122.323587,,https://jadegardenseattle.com,Mo-Su 09:00-21:00,OpenStreetMap,osm:node/2434527219,

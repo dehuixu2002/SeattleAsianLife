@@ -74,9 +74,15 @@ secrets.toml
 # Jupyter Notebook checkpoints
 .ipynb_checkpoints/
 
-# Large downloaded raw datasets (keep small synthetic fixtures under tests/fixtures/)
-data/raw/
-data/processed/
+# Large downloads stay local; retain the small, attributed place snapshot for #28.
+data/raw/*
+!data/raw/README.md
+!data/raw/places_seattle.json
+!data/raw/places_seattle.metadata.json
+data/processed/*
+!data/processed/places_clean.csv
+!data/processed/places_review.csv
+!data/processed/places_metadata.json
 *.parquet
 *.sqlite
 *.db

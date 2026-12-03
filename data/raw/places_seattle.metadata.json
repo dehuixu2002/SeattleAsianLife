@@ -1,0 +1,48 @@
+{
+  "source": "OpenStreetMap",
+  "format": "Nominatim jsonv2",
+  "license": "ODbL-1.0",
+  "attribution": "© OpenStreetMap contributors",
+  "source_url": "https://www.openstreetmap.org/copyright",
+  "usage_policy": "https://operations.osmfoundation.org/policies/nominatim/",
+  "bbox_west_south_east_north": [
+    -122.46,
+    47.49,
+    -122.22,
+    47.74
+  ],
+  "record_count": 4,
+  "sha256": "9a179f90a7c34f093d45482f90a84e66888b13c036a17703a55746226723bff3",
+  "synthetic": false,
+  "curated_scope": "Four finite named-place searches selected for Asian grocery, Chinese cuisine, Asian Pacific American culture and Japanese tea. This is a demonstration subset, not an exhaustive Seattle inventory. The empty cafe result and non-destination retail landuse result are retained without fabrication.",
+  "requests": [
+    {
+      "query": "Uwajimaya Seattle",
+      "url": "https://nominatim.openstreetmap.org/search?q=Uwajimaya+Seattle&format=jsonv2&addressdetails=1&extratags=1&limit=3&viewbox=-122.46%2C47.74%2C-122.22%2C47.49&bounded=1",
+      "retrieved_at": "2026-12-02T05:32:08.643004+00:00",
+      "record_count": 2,
+      "offset_in_combined_snapshot": 0
+    },
+    {
+      "query": "Wing Luke Museum Seattle",
+      "url": "https://nominatim.openstreetmap.org/search?q=Wing+Luke+Museum+Seattle&format=jsonv2&addressdetails=1&extratags=1&limit=3&viewbox=-122.46%2C47.74%2C-122.22%2C47.49&bounded=1",
+      "retrieved_at": "2026-12-02T05:36:27.559859+00:00",
+      "record_count": 1,
+      "offset_in_combined_snapshot": 2
+    },
+    {
+      "query": "Jade Garden Seattle",
+      "url": "https://nominatim.openstreetmap.org/search?q=Jade+Garden+Seattle&format=jsonv2&addressdetails=1&extratags=1&limit=3&viewbox=-122.46%2C47.74%2C-122.22%2C47.49&bounded=1",
+      "retrieved_at": "2026-12-02T05:36:44.900780+00:00",
+      "record_count": 1,
+      "offset_in_combined_snapshot": 3
+    },
+    {
+      "query": "Matcha Cafe Maiko Seattle",
+      "url": "https://nominatim.openstreetmap.org/search?q=Matcha+Cafe+Maiko+Seattle&format=jsonv2&addressdetails=1&extratags=1&limit=3&viewbox=-122.46%2C47.74%2C-122.22%2C47.49&bounded=1",
+      "retrieved_at": "2026-12-02T05:36:58.698274+00:00",
+      "record_count": 0,
+      "offset_in_combined_snapshot": 4
+    }
+  ]
+}

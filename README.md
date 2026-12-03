@@ -19,6 +19,8 @@ A searchable Python guide to Asian restaurants, cafés, grocery stores, and cult
 - [Component Specification](./docs/component_specification.md)
 - [Team Constitution (Proposed Draft)](./docs/team_constitution.md)
 - [Data Sources & Contracts](./docs/data_sources_and_contracts.md)
+- [Place Processing & Shared Helper Handoff](./docs/place_data_processing.md)
+- [Real Seattle Place Snapshot & Reproduction](./data/raw/README.md)
 - [Technology Review Summary](./docs/technology_review.md)
 - [Implementation Issue Drafts](./docs/implementation_issues.md)
 - Kiro Specs:

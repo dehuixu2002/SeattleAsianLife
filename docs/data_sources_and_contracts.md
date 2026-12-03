@@ -68,6 +68,13 @@ python examples/acquire_transportation.py --source osm_bike  # optional OSM fall
 
 ## 3. Canonical DataFrame Dtypes, Units & Shared Interface Updates
 
+Workstream A includes a small real bounded OSM snapshot with acquisition metadata,
+attribution and [offline reproduction instructions](../data/raw/README.md).
+Normalized outputs and review rows are in `data/processed/`; the
+[shared helper handoff](./place_data_processing.md) documents behavior/findings.
+This curated sample is not full Seattle coverage; all retained real records have
+unknown numeric prices. Synthetic fixtures remain separate and unchanged.
+
 All schemas, Pandas nullable dtype dictionaries (`PLACES_DTYPES`, `KING_COUNTY_RAW_DTYPES`, `INSPECTIONS_DTYPES`, `MATCHES_DTYPES`, `FACILITIES_DTYPES`), `TypedDict` contracts, and lightweight validators live in `src/SeattleAsianLife/models.py`:
 
 - **Identifiers & codes preserve leading zeros:** `place_id`, `source_id`, `inspection_id`, `establishment_id`, `inspection_serial_num`, `zip_code`, `parcel_number`, and `route_ids` use Pandas nullable `"string"` dtype.

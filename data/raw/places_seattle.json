@@ -1,0 +1,174 @@
+[
+  {
+    "place_id": 325153315,
+    "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+    "osm_type": "node",
+    "osm_id": 1730800437,
+    "lat": "47.5968430",
+    "lon": "-122.3270430",
+    "category": "shop",
+    "type": "supermarket",
+    "place_rank": 30,
+    "importance": 7.72983901731444e-05,
+    "addresstype": "shop",
+    "name": "Uwajimaya",
+    "display_name": "Uwajimaya, 600, 5th Avenue South, Chinatown, Chinatown International District, Seattle, King County, Washington, 98104, United States",
+    "address": {
+      "shop": "Uwajimaya",
+      "house_number": "600",
+      "road": "5th Avenue South",
+      "neighbourhood": "Chinatown",
+      "suburb": "Chinatown International District",
+      "city": "Seattle",
+      "county": "King County",
+      "state": "Washington",
+      "ISO3166-2-lvl4": "US-WA",
+      "postcode": "98104",
+      "country": "United States",
+      "country_code": "us"
+    },
+    "extratags": {
+      "phone": "+1-206-624-6248",
+      "organic": "yes",
+      "website": "https://www.uwajimaya.com/stores/seattle",
+      "check_date": "2026-08-17",
+      "payment:cash": "yes",
+      "payment:visa": "yes",
+      "opening_hours": "Mo-Su 08:00-21:00",
+      "payment:apple_pay": "yes",
+      "payment:google_pay": "yes",
+      "payment:mastercard": "yes",
+      "checked_exists:date": "2015-05-18",
+      "payment:credit_cards": "yes",
+      "check_date:opening_hours": "2026-08-17"
+    },
+    "boundingbox": [
+      "47.5967930",
+      "47.5968930",
+      "-122.3270930",
+      "-122.3269930"
+    ]
+  },
+  {
+    "place_id": 325057665,
+    "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+    "osm_type": "way",
+    "osm_id": 355563589,
+    "lat": "47.5966890",
+    "lon": "-122.3270372",
+    "category": "landuse",
+    "type": "retail",
+    "place_rank": 24,
+    "importance": 0.08007729839017316,
+    "addresstype": "retail",
+    "name": "Uwajimaya Village",
+    "display_name": "Uwajimaya Village, Chinatown International District, Seattle, King County, Washington, United States",
+    "address": {
+      "retail": "Uwajimaya Village",
+      "suburb": "Chinatown International District",
+      "city": "Seattle",
+      "county": "King County",
+      "state": "Washington",
+      "ISO3166-2-lvl4": "US-WA",
+      "country": "United States",
+      "country_code": "us"
+    },
+    "extratags": {
+      "check_date": "2025-11-22",
+      "opening_hours": "08:00-21:00"
+    },
+    "boundingbox": [
+      "47.5959241",
+      "47.5974820",
+      "-122.3276071",
+      "-122.3264707"
+    ]
+  },
+  {
+    "place_id": 324479402,
+    "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+    "osm_type": "node",
+    "osm_id": 2965374552,
+    "lat": "47.5982461",
+    "lon": "-122.3228705",
+    "category": "tourism",
+    "type": "museum",
+    "place_rank": 30,
+    "importance": 0.35049604782988514,
+    "addresstype": "tourism",
+    "name": "Wing Luke Museum",
+    "display_name": "Wing Luke Museum, 719, South King Street, Chinatown, Chinatown International District, Seattle, King County, Washington, 98104, United States",
+    "address": {
+      "tourism": "Wing Luke Museum",
+      "house_number": "719",
+      "road": "South King Street",
+      "neighbourhood": "Chinatown",
+      "suburb": "Chinatown International District",
+      "city": "Seattle",
+      "county": "King County",
+      "state": "Washington",
+      "ISO3166-2-lvl4": "US-WA",
+      "postcode": "98104",
+      "country": "United States",
+      "country_code": "us"
+    },
+    "extratags": {
+      "fee": "yes",
+      "email": "visit@wingluke.org",
+      "phone": "+1-206-623-5124",
+      "website": "https://www.wingluke.org/",
+      "wikidata": "Q8025096",
+      "wikipedia": "en:Wing Luke Museum",
+      "opening_hours": "We-Su 10:00-17:00"
+    },
+    "boundingbox": [
+      "47.5981961",
+      "47.5982961",
+      "-122.3229205",
+      "-122.3228205"
+    ]
+  },
+  {
+    "place_id": 323290158,
+    "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+    "osm_type": "node",
+    "osm_id": 2434527219,
+    "lat": "47.5984709",
+    "lon": "-122.3235870",
+    "category": "amenity",
+    "type": "restaurant",
+    "place_rank": 30,
+    "importance": 0.39022041580958405,
+    "addresstype": "amenity",
+    "name": "Jade Garden Restaurant",
+    "display_name": "Jade Garden Restaurant, 424, 7th Avenue South, Chinatown, Chinatown International District, Seattle, King County, Washington, 98104, United States",
+    "address": {
+      "amenity": "Jade Garden Restaurant",
+      "house_number": "424",
+      "road": "7th Avenue South",
+      "neighbourhood": "Chinatown",
+      "suburb": "Chinatown International District",
+      "city": "Seattle",
+      "county": "King County",
+      "state": "Washington",
+      "ISO3166-2-lvl4": "US-WA",
+      "postcode": "98104",
+      "country": "United States",
+      "country_code": "us"
+    },
+    "extratags": {
+      "phone": "+1-206-622-8181",
+      "cuisine": "chinese",
+      "website": "https://jadegardenseattle.com",
+      "wikidata": "Q114000885",
+      "check_date": "2026-07-11",
+      "opening_hours": "Mo-Su 09:00-21:00"
+    },
+    "boundingbox": [
+      "47.5984209",
+      "47.5985209",
+      "-122.3236370",
+      "-122.3235370"
+    ]
+  }
+]
