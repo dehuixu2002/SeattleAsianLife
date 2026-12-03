@@ -331,3 +331,49 @@ def test_shared_reader_supports_inspection_owner_dtypes():
     assert frame.loc[0, "parcel_number"] == "0000000001"
     assert str(frame["business_id"].dtype) == "string"
     assert str(frame["inspection_score"].dtype) == "Float64"
+
+
+@pytest.mark.parametrize("city_key", ["city", "town", "village", "municipality"])
+def test_nominatim_address_variations_units_and_original_components(tmp_path, city_key):
+    address = {
+        "house_number": "0007",
+        "pedestrian": "Main Walk",
+        "unit": "005",
+        city_key: "Synthetic City",
+        "postcode": "00123",
+    }
+    path = tmp_path / "synthetic.json"
+    path.write_text(
+        json.dumps(
+            [
+                {
+                    "osm_type": "node",
+                    "osm_id": "7",
+                    "type": "cafe",
+                    "name": "SYNTHETIC Cafe",
+                    "address": address,
+                }
+            ]
+        )
+    )
+    raw, _ = load_places(path)
+    assert raw.loc[0, "address"] == "0007 Main Walk unit 005"
+    assert raw.loc[0, "city"] == "Synthetic City"
+    assert raw.loc[0, "source_address"] == address
+    assert raw.loc[0, "zip_code"] == "00123"
+
+
+def test_snapshot_timestamp_io_failure_is_a_data_load_error(tmp_path, monkeypatch):
+    path = tmp_path / "synthetic.csv"
+    path.write_text("name,category,source,source_id\nSynthetic,cafe,test,7\n")
+    original = Path.stat
+
+    def failed_stat(target, *args, **kwargs):
+        if target == path:
+            raise PermissionError("synthetic timestamp failure")
+        return original(target, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "stat", failed_stat)
+    with pytest.raises(DataLoadError, match="timestamp") as caught:
+        load_places(path)
+    assert isinstance(caught.value.__cause__, PermissionError)

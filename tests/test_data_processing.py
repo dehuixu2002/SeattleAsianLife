@@ -22,6 +22,7 @@ from SeattleAsianLife.models import (
     PLACES_REQUIRED_RAW_COLUMNS,
     DataLoadError,
 )
+from SeattleAsianLife.place_snapshots import load_place_snapshot, publish_places
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
@@ -262,9 +263,9 @@ def test_stable_ids_leading_zeros_and_input_preservation(place_row):
     before = raw.copy(deep=True)
     clean, _ = clean_places(raw)
     reordered, _ = clean_places(raw.iloc[::-1])
-    assert clean.loc[0, "place_id"] == "sal_osm_node_0007"
-    assert clean.loc[0, "source_id"] == "osm:node/0007"
-    assert clean.loc[0, "zip_code"] == "00123"
+    osm_row = clean.set_index("source_id").loc["osm:node/0007"]
+    assert osm_row["place_id"] == "sal_osm_node_0007"
+    assert osm_row["zip_code"] == "00123"
     pd.testing.assert_frame_equal(
         clean.sort_values("source_id").reset_index(drop=True),
         reordered.sort_values("source_id").reset_index(drop=True),
@@ -343,9 +344,9 @@ def test_invalid_text_values_are_flagged(place_row, column, value):
 def test_offline_cli_publishes_clean_review_and_validation_metadata(tmp_path):
     output = tmp_path / "processed"
     assert main([str(FIXTURES_DIR / "sample_places_raw.csv"), "--output-dir", str(output)]) == 0
-    clean = pd.read_csv(output / "places_clean.csv", dtype=PLACES_DTYPES)
-    review = pd.read_csv(output / "places_review.csv")
-    report = json.loads((output / "places_metadata.json").read_text())
+    clean, manifest = load_place_snapshot(output / "places.manifest.json")
+    review = pd.read_csv(output / manifest["artifacts"]["review"]["file"])
+    report = json.loads((output / manifest["artifacts"]["metadata"]["file"]).read_text())
     assert len(clean) == report["clean_record_count"] == 7
     assert len(review) == report["flagged_record_count"] == 2
     assert report["source_metadata"]["record_count"] == 8
@@ -375,30 +376,23 @@ def test_failed_import_preserves_all_validated_outputs(tmp_path, failure, capsys
     assert fixture.read_bytes() == fixture_before
 
 
-def test_real_snapshot_provenance_bounds_and_reproducible_outputs():
-    root = FIXTURES_DIR.parents[1]
-    snapshot = root / "data/raw/places_seattle.json"
-    manifest = json.loads((root / "data/raw/places_seattle.metadata.json").read_text())
-    assert manifest["synthetic"] is False
-    assert manifest["license"] == "ODbL-1.0"
-    assert manifest["attribution"] == "© OpenStreetMap contributors"
-    assert hashlib.sha256(snapshot.read_bytes()).hexdigest() == manifest["sha256"]
+def test_synthetic_snapshot_provenance_and_reproducible_outputs(tmp_path, place_row):
+    snapshot = tmp_path / "synthetic.json"
+    snapshot.write_text(json.dumps([place_row]))
+    provenance = {
+        "sha256": hashlib.sha256(snapshot.read_bytes()).hexdigest(),
+        "retrieved_at": "2025-01-01T00:00:00+00:00",
+    }
+    snapshot.with_suffix(".metadata.json").write_text(json.dumps(provenance))
     raw, metadata = load_places(snapshot)
-    assert len(raw) == metadata["record_count"] == manifest["record_count"] == 4
-    assert sum(request["record_count"] for request in manifest["requests"]) == len(raw)
-    assert len(manifest["requests"]) == 4
-    assert manifest["requests"][-1]["record_count"] == 0
-    west, south, east, north = manifest["bbox_west_south_east_north"]
-    assert raw["latitude"].astype(float).between(south, north).all()
-    assert raw["longitude"].astype(float).between(west, east).all()
+    assert metadata["retrieved_at"] == provenance["retrieved_at"]
+    assert metadata["attribution"] == "© OpenStreetMap contributors"
     clean, review = clean_places(raw)
-    expected_clean = pd.read_csv(root / "data/processed/places_clean.csv", dtype=PLACES_DTYPES)
-    expected_review = pd.read_csv(root / "data/processed/places_review.csv", dtype="string")
-    pd.testing.assert_frame_equal(clean, expected_clean)
-    pd.testing.assert_frame_equal(review.astype("string"), expected_review)
-    assert len(clean) == 3 and clean["price"].isna().all()
-    assert len(review) == 1 and review.iloc[0]["review_reason"] == "invalid_category"
-    assert not clean["name"].str.contains("synthetic", case=False).any()
+    publish_places(tmp_path / "output", clean, review, metadata)
+    loaded, manifest = load_place_snapshot(tmp_path / "output/places.manifest.json")
+    pd.testing.assert_frame_equal(clean, loaded)
+    assert manifest["retrieved_at"] == provenance["retrieved_at"]
+    assert manifest["loaded_at"] != provenance["retrieved_at"]
 
 
 def test_duplicate_columns_are_explicit_schema_errors(place_row):

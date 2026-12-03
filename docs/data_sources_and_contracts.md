@@ -70,12 +70,12 @@ python examples/acquire_transportation.py --source osm_bike  # optional OSM fall
 
 ## 3. Canonical DataFrame Dtypes, Units, JSON Safety & Parking Contract V2
 
-Workstream A includes a small real bounded OSM snapshot with acquisition metadata,
-attribution and [offline reproduction instructions](../data/raw/README.md).
-Normalized outputs and review rows are in `data/processed/`; the
-[shared helper handoff](./place_data_processing.md) documents behavior/findings.
-This curated sample is not full Seattle coverage; all retained real records have
-unknown numeric prices. Synthetic fixtures remain separate and unchanged.
+Workstream A now extracts evidence-reviewed Seattle places offline from the shared
+BBBike PBF. Production snapshots, source manifests and generated datasets remain
+local and gitignored; see [acquisition and reading](./place_data_processing.md) and
+[actual validation findings](./place_data_validation.md). Complete datasets publish
+through an atomic versioned manifest with checksum-verified artifacts. The nullable
+place schema is unchanged, and unknown numeric prices remain unavailable.
 
 All current schemas, Pandas nullable dtype dictionaries (`PLACES_DTYPES`, `KING_COUNTY_RAW_DTYPES`, `INSPECTIONS_DTYPES`, `MATCHES_DTYPES`, `FACILITIES_DTYPES`), `TypedDict` contracts, and validators live in `src/SeattleAsianLife/models.py`:
 

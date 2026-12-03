@@ -7,7 +7,6 @@ import re
 import sys
 import unicodedata
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from uuid import NAMESPACE_URL, uuid5
 
 import pandas as pd
@@ -32,6 +31,12 @@ _CATEGORY_ALIASES = {
     "museum": "cultural",
     "arts_centre": "cultural",
     "community_centre": "cultural",
+    "bakery": "cafe",
+    "confectionery": "cafe",
+    "ice_cream": "cafe",
+    "tea": "cafe",
+    "coffee": "cafe",
+    "deli": "restaurant",
 }
 _ASIAN_CUISINES = {
     "asian",
@@ -81,6 +86,30 @@ _ASIAN_CUISINES = {
     "pho",
     "bubble_tea",
     "hotpot",
+    "boba",
+    "matcha",
+    "cantonese",
+    "sichuan",
+    "szechuan",
+    "hunan",
+    "fujian",
+    "shanghainese",
+    "taiwan",
+    "teriyaki",
+    "banh_mi",
+    "korean_barbecue",
+    "hunanese",
+    "chinese_bakery",
+    "dim sum",
+    "hong_kong",
+    "okinawan",
+    "japanese_curry",
+    "korean_bbq",
+    "asian_fusion",
+    "indo-chinese",
+    "thai_fusion",
+    "chinese_noodles",
+    "vietnamese_sandwich",
 }
 # Neutral tags do not establish geographic affiliation. Curators must establish
 # Asian scope for records carrying only these tags or no cuisine.
@@ -125,6 +154,22 @@ def classify_place(category: str | None, cuisine: str | None = None) -> str | No
     if cuisines and not cuisines & _ASIAN_CUISINES and not cuisines <= _NEUTRAL_CUISINES:
         return None
     return category
+
+
+def normalize_cuisine(value: str | None) -> str:
+    """Normalize every comma/semicolon-delimited token; preserve secondary tags.
+
+    Semicolons are the canonical stored separator agreed with PR #34. Token
+    spellings (including spaces, underscores and hyphens) are not transliterated.
+    Empty/repeated tokens are removed in source order.
+    """
+    return ";".join(
+        dict.fromkeys(
+            token
+            for part in re.split("[;,]", normalize_text(value))
+            if (token := normalize_text(part))
+        )
+    )
 
 
 def _optional_text(value: object, normalizer=None):
@@ -172,8 +217,7 @@ def clean_places(raw_places: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     if not raw_places.columns.is_unique or "review_reason" in raw_places.columns:
         raise DataLoadError("Place columns must be unique and must not include review_reason")
 
-    clean_rows, review_rows = [], []
-    seen_sources, seen_places, seen_addresses = set(), set(), set()
+    clean_rows, review_rows, originals = [], [], []
     for raw in raw_places.to_dict("records"):
         reasons = []
         for column in PLACES_REQUIRED_RAW_COLUMNS:
@@ -182,6 +226,13 @@ def clean_places(raw_places: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
                 reasons.append(f"missing_required:{column}")
             elif isinstance(value, (bool, dict, list, tuple, set)):
                 reasons.append(f"invalid_required:{column}")
+        for column, dtype in PLACES_DTYPES.items():
+            if (
+                dtype == "string"
+                and column not in PLACES_REQUIRED_RAW_COLUMNS
+                and pd.api.types.is_bool(raw.get(column))
+            ):
+                reasons.append(f"invalid_{column}")
         if reasons:
             review_rows.append({**raw, "review_reason": "; ".join(reasons)})
             continue
@@ -215,7 +266,7 @@ def clean_places(raw_places: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
         for column in PLACES_COLUMNS:
             if column not in numbers:
                 value = raw.get(column)
-                if isinstance(value, (dict, list, tuple, set)):
+                if pd.api.types.is_bool(value) or isinstance(value, (dict, list, tuple, set)):
                     reasons.append(f"invalid_{column}")
                 else:
                     row[column] = _optional_text(value)
@@ -224,7 +275,7 @@ def clean_places(raw_places: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
             continue
         row.update(numbers, name=name, category=category)
         for field, normalizer in (
-            ("cuisine", normalize_text),
+            ("cuisine", normalize_cuisine),
             ("city", normalize_text),
             ("address", normalize_address),
         ):
@@ -233,29 +284,10 @@ def clean_places(raw_places: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
         row["source_id"] = str(raw["source_id"]).strip()
         if _is_missing(row["place_id"]):
             row["place_id"] = _place_id(row["source"], row["source_id"])
-        identity = (normalize_text(row["source"]), row["source_id"])
-        address_key = tuple(
-            "" if _is_missing(row[field]) else row[field]
-            for field in ("name", "category", "address", "city", "zip_code")
-        )
-        if identity in seen_sources:
-            reasons.append("duplicate_source_id")
-        if row["place_id"] in seen_places:
-            reasons.append("duplicate_place_id")
-        if not _is_missing(row["address"]) and address_key in seen_addresses:
-            reasons.append("duplicate_name_address")
-        duplicate = bool(reasons)
-        if _is_missing(row["latitude"]) or _is_missing(row["longitude"]):
-            reasons.append("missing_coordinates")
-        if reasons:
-            review_rows.append({**raw, "review_reason": "; ".join(reasons)})
-        if duplicate:
-            continue
-        seen_sources.add(identity)
-        seen_places.add(row["place_id"])
-        if not _is_missing(row["address"]):
-            seen_addresses.add(address_key)
         clean_rows.append(row)
+        originals.append(raw)
+
+    clean_rows = _deduplicate(clean_rows, originals, review_rows)
 
     clean = pd.DataFrame(clean_rows, columns=PLACES_COLUMNS).astype(PLACES_DTYPES)
     review = pd.DataFrame(review_rows, columns=[*raw_places.columns, "review_reason"])
@@ -263,9 +295,123 @@ def clean_places(raw_places: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     return clean, review
 
 
+def _deduplicate(rows: list[dict], originals: list[dict], review: list[dict]) -> list[dict]:
+    """Prefer complete agreeing records deterministically; quarantine identity conflicts."""
+    from collections import defaultdict
+
+    from .geospatial import calculate_distance
+
+    groups = defaultdict(list)
+    for row, original in zip(rows, originals):
+        groups[(normalize_text(row["source"]), row["source_id"])].append((row, original))
+
+    def rank(item):
+        row = item[0]
+        located = not any(_is_missing(row[field]) for field in ("latitude", "longitude"))
+        completeness = sum(not _is_missing(value) for value in row.values())
+        stable = json.dumps(
+            {key: None if _is_missing(value) else value for key, value in row.items()},
+            sort_keys=True,
+            ensure_ascii=False,
+        )
+        return -int(located), -completeness, stable
+
+    candidates = []
+    for identity in sorted(groups):
+        group = sorted(groups[identity], key=rank)
+        conflicts = []
+        for field in (
+            "place_id",
+            "name",
+            "category",
+            "address",
+            "city",
+            "zip_code",
+            "price",
+            "website",
+            "opening_hours",
+        ):
+            values = {row[field] for row, _ in group if not _is_missing(row[field])}
+            if len(values) > 1:
+                conflicts.append(field)
+        cuisines = [
+            set(str(row["cuisine"]).split(";"))
+            for row, _ in group
+            if not _is_missing(row["cuisine"])
+        ]
+        if any(not (left <= right or right <= left) for left in cuisines for right in cuisines):
+            conflicts.append("cuisine")
+        located = [
+            row
+            for row, _ in group
+            if not any(_is_missing(row[field]) for field in ("latitude", "longitude"))
+        ]
+        if located and any(
+            calculate_distance(
+                (located[0]["latitude"], located[0]["longitude"]),
+                (row["latitude"], row["longitude"]),
+            )
+            > 50
+            for row in located[1:]
+        ):
+            conflicts.append("coordinates")
+        if conflicts:
+            for _, original in group:
+                review.append(
+                    {
+                        **original,
+                        "review_reason": "conflicting_source_records:" + ",".join(conflicts),
+                    }
+                )
+            continue
+        chosen, original = group[0]
+        chosen = chosen.copy()
+        for row, _ in group[1:]:
+            for field in PLACES_COLUMNS:
+                if (
+                    field not in {"latitude", "longitude"}
+                    and _is_missing(chosen[field])
+                    and not _is_missing(row[field])
+                ):
+                    chosen[field] = row[field]
+            if not _is_missing(row["cuisine"]):
+                combined = ";".join(
+                    str(item)
+                    for item in (chosen["cuisine"], row["cuisine"])
+                    if not _is_missing(item)
+                )
+                chosen["cuisine"] = normalize_cuisine(combined)
+        for _, discarded in group[1:]:
+            review.append({**discarded, "review_reason": "duplicate_source_id"})
+        candidates.append((chosen, original))
+
+    accepted, ids, addresses = [], set(), set()
+    for row, original in sorted(candidates, key=rank):
+        key = tuple(
+            "" if _is_missing(row[field]) else row[field]
+            for field in ("name", "category", "address", "city", "zip_code")
+        )
+        reason = None
+        if row["place_id"] in ids:
+            reason = "duplicate_place_id"
+        elif not _is_missing(row["address"]) and key in addresses:
+            reason = "duplicate_name_address"
+        if reason:
+            review.append({**original, "review_reason": reason})
+            continue
+        ids.add(row["place_id"])
+        if not _is_missing(row["address"]):
+            addresses.add(key)
+        if _is_missing(row["latitude"]) or _is_missing(row["longitude"]):
+            review.append({**original, "review_reason": "missing_coordinates"})
+        accepted.append(row)
+    return sorted(accepted, key=lambda row: row["place_id"])
+
+
 def main(argv: list[str] | None = None) -> int:
-    """Validate a local snapshot fully before replacing any processed output."""
+    """Validate a local snapshot before atomically publishing a complete dataset."""
     from SeattleAsianLife.data_loader import load_places
+    from SeattleAsianLife.place_snapshots import publish_places
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
@@ -274,26 +420,17 @@ def main(argv: list[str] | None = None) -> int:
     try:
         raw, metadata = load_places(args.source)
         clean, review = clean_places(raw)
-        if clean.empty:
-            raise DataLoadError("No valid places; existing processed outputs were preserved")
         report = {
             "source_metadata": metadata,
+            "retrieved_at": metadata["retrieved_at"],
+            "loaded_at": raw.attrs["loaded_at"],
             "input_path": str(args.source),
             "clean_record_count": len(clean),
             "flagged_record_count": len(review),
             "missing_prices": int(clean["price"].isna().sum()),
             "missing_coordinates": int(clean[["latitude", "longitude"]].isna().any(axis=1).sum()),
         }
-        args.output_dir.mkdir(parents=True, exist_ok=True)
-        with TemporaryDirectory(dir=args.output_dir) as staging:
-            staged = Path(staging)
-            clean.to_csv(staged / "places_clean.csv", index=False)
-            review.to_csv(staged / "places_review.csv", index=False)
-            (staged / "places_metadata.json").write_text(
-                json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-            )
-            for path in sorted(staged.iterdir()):
-                path.replace(args.output_dir / path.name)
+        publish_places(args.output_dir, clean, review, report)
     except (DataLoadError, OSError) as exc:
         print(f"Place processing failed: {exc}", file=sys.stderr)
         return 1

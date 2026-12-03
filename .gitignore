@@ -74,15 +74,11 @@ secrets.toml
 # Jupyter Notebook checkpoints
 .ipynb_checkpoints/
 
-# Large downloads stay local; retain the small, attributed place snapshot for #28.
+# Production data stays local; only documentation and synthetic fixtures are tracked.
 data/raw/*
 !data/raw/README.md
-!data/raw/places_seattle.json
-!data/raw/places_seattle.metadata.json
-data/processed/*
-!data/processed/places_clean.csv
-!data/processed/places_review.csv
-!data/processed/places_metadata.json
+data/processed/
+data/curation/
 *.parquet
 *.sqlite
 *.db

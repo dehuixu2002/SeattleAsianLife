@@ -44,7 +44,7 @@ def read_csv_records(
                 records.append(row)
         frame = pd.DataFrame(records, columns=columns, dtype="string").replace("", pd.NA)
         return frame.astype({key: value for key, value in (dtypes or {}).items() if key in frame})
-    except (OSError, csv.Error, UnicodeError, TypeError, ValueError) as exc:
+    except (OSError, csv.Error, UnicodeError, TypeError, ValueError, OverflowError) as exc:
         raise DataLoadError(f"Could not read CSV {source!s}: {exc}") from exc
 
 
@@ -54,7 +54,9 @@ def load_places(source: str | Path) -> tuple[pd.DataFrame, SourceMetadata]:
     Raw scalar fields remain nullable strings so cleaning can report invalid
     numeric rows individually. No network requests or file writes occur here.
     """
-    source_path = Path(source)
+    from SeattleAsianLife.place_snapshots import resolve_place_source
+
+    source_path, provenance = resolve_place_source(Path(source))
     suffix = source_path.suffix.lower()
 
     if suffix == ".csv":
@@ -68,7 +70,12 @@ def load_places(source: str | Path) -> tuple[pd.DataFrame, SourceMetadata]:
             if column in raw_df.columns:
                 if raw_df[column].map(lambda value: isinstance(value, (dict, list))).any():
                     raise DataLoadError(f"Expected scalar values in place column {column!r}")
-                raw_df[column] = raw_df[column].astype("string").replace("", pd.NA)
+                # Preserve invalid booleans until row validation; never turn an
+                # identifier True or a website False into apparently valid text.
+                if raw_df[column].map(pd.api.types.is_bool).any():
+                    raw_df[column] = raw_df[column].astype(object)
+                else:
+                    raw_df[column] = raw_df[column].astype("string").replace("", pd.NA)
     else:
         raise DataLoadError(f"Unsupported place file format {suffix!r}; expected .csv or .json")
 
@@ -78,15 +85,33 @@ def load_places(source: str | Path) -> tuple[pd.DataFrame, SourceMetadata]:
         dataset_name="places",
     )
 
-    source_names = sorted(set(raw_df["source"].dropna().str.strip()) - {""})
+    source_names = sorted(
+        {
+            value.strip()
+            for value in raw_df["source"].dropna()
+            if isinstance(value, str) and value.strip()
+        }
+    )
     source_name = ", ".join(source_names) if source_names else "unknown"
+    retrieved = provenance.get("retrieved_at") or provenance.get("source_snapshot", {}).get(
+        "snapshot_timestamp"
+    )
+    if not retrieved:
+        try:
+            retrieved = datetime.fromtimestamp(
+                source_path.stat().st_mtime, timezone.utc
+            ).isoformat()
+        except OSError as exc:
+            raise DataLoadError(f"Cannot read snapshot timestamp for {source_path}: {exc}") from exc
 
     metadata: SourceMetadata = {
         "source": source_name,
         "format": source_path.suffix.lstrip(".").lower(),
-        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "retrieved_at": retrieved,
         "record_count": len(raw_df),
     }
+    raw_df.attrs["loaded_at"] = datetime.now(timezone.utc).isoformat()
+    raw_df.attrs["snapshot_provenance"] = provenance
     if source_names == ["OpenStreetMap"]:
         metadata.update(
             url="https://www.openstreetmap.org/",
@@ -140,14 +165,30 @@ def _nominatim_places(records: pd.DataFrame) -> pd.DataFrame:
             raise DataLoadError("Invalid Nominatim OSM object type")
         if not str(osm_id).isascii() or not str(osm_id).isdigit():
             raise DataLoadError("Invalid Nominatim OSM object identifier")
-        street = " ".join(str(address[key]) for key in ("house_number", "road") if address.get(key))
+        for field in ("house_number", "road", "pedestrian", "residential", "footway", "unit"):
+            if address.get(field) is not None and not isinstance(address[field], str):
+                raise DataLoadError(f"Nominatim address component {field} must be text")
+        road = (
+            address.get("road")
+            or address.get("pedestrian")
+            or address.get("residential")
+            or address.get("footway")
+        )
+        street = " ".join(value for value in (address.get("house_number"), road) if value)
+        if address.get("unit"):
+            street = (street + " unit " + address["unit"]).strip()
         rows.append(
             {
                 "name": record["name"],
                 "category": record["type"],
                 "cuisine": tags.get("cuisine"),
                 "address": street or None,
-                "city": address.get("city") or address.get("town"),
+                "city": (
+                    address.get("city")
+                    or address.get("town")
+                    or address.get("village")
+                    or address.get("municipality")
+                ),
                 "zip_code": address.get("postcode"),
                 "latitude": record.get("lat"),
                 "longitude": record.get("lon"),
@@ -157,6 +198,8 @@ def _nominatim_places(records: pd.DataFrame) -> pd.DataFrame:
                 "source": "OpenStreetMap",
                 "source_id": f"osm:{osm_type}/{osm_id}",
                 "updated_at": None,
+                "source_address": address,
+                "osm_tags": tags,
             }
         )
     return pd.DataFrame(rows)

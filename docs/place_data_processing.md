@@ -1,103 +1,160 @@
-# Place data processing: Issue #28 handoff
+# Production place data processing (Issue #28 / PR #33)
 
-Workstream A implements shared file/text utilities, place acquisition,
-classification, cleaning, deduplication and quality reporting. Inspection,
-transportation, search and UI remain with their owners. Authoritative
-`models.py` schemas and synthetic fixtures are unchanged.
+Workstream A owns place acquisition, shared file/text helpers, cleaning,
+classification, quality reporting and reproducibility. Shared models, search,
+inspection matching and transportation implementations are unchanged by this work.
+This is Final Project functionality; HW3 tests and peer-review material are outside scope.
 
-## Shared helper contract for Evan and David
+## Offline workflow and source ownership
 
-| Helper | Stable behavior |
-| --- | --- |
-| `read_csv_records(source, dtypes=None)` | Local UTF-8/BOM CSV; unspecified columns use nullable `string`. Empty cells → `pd.NA`; literal `NA` and leading zeros survive. Explicit mappings such as `KING_COUNTY_RAW_DTYPES` convert present columns. Malformed rows/headers, unreadable files, decoding/conversion errors raise `DataLoadError`. No dataset-specific schema is imposed. |
-| `read_json_records(source)` | Local array of objects → DataFrame. JSON numeric tokens remain strings to protect IDs; nested objects remain available to adapters. Invalid syntax/root/rows raise `DataLoadError`; `[]` returns a columnless empty table. Does not interpret GeoJSON or inspection schemas. |
-| `load_places(source)` | Canonical CSV/JSON or cached Nominatim `jsonv2` array → `(raw_df, SourceMetadata)`. Requires `PLACES_REQUIRED_RAW_COLUMNS`. Raw fields remain nullable strings so bad numeric values reach review. Empty schema-less JSON fails; a required-header CSV with zero rows succeeds. Unsupported formats raise `DataLoadError`. |
-| `normalize_text(value)` | NFKC Unicode normalization, casefolding, collapsed whitespace; `None`, `pd.NA`, NaN and NaT → `""`. |
-| `normalize_address(value)` | Same normalization plus periods/commas replaced by spaces; street/unit numbers retained. No inferred abbreviations/fuzzy matches. |
-| `classify_place(category, cuisine=None)` | Canonical categories plus OSM aliases: `fast_food`, `food_court`, `café`, `coffee_shop`, `tea_shop`, `supermarket`, `convenience`, `museum`, `arts_centre`, `community_centre`. Explicit non-Asian cuisine without an Asian tag is excluded. Missing/neutral cuisine requires curator-established scope; names never establish affiliation. |
-| `clean_places(raw_places)` | Returns `(clean_df, flagged_review_df)` without mutating input. Exact `PLACES_COLUMNS` order and `PLACES_DTYPES`, including empty results. Review rows retain original values plus semicolon-delimited nullable-string `review_reason`. |
+```bash
+python -m pip install -e '.[dev,osm]'
+python examples/acquire_places.py --download
+# Reuse David's local copy, with no download:
+python examples/acquire_places.py --pbf data/raw/osm/Seattle.osm.pbf
+# Optional manually reviewed evidence, kept outside Git:
+python examples/acquire_places.py --pbf data/raw/osm/Seattle.osm.pbf \
+  --curation data/curation/places.json --output-dir data/processed/places
+```
 
-Keep source-specific acquisition, matching and facility rules in their owning
-component. This document publishes the shared helper contract for Evan and
-David to review. Coordinate future behavior/schema changes with the affected
-owners before integration.
+The PBF path and URL follow Architecture V2: BBBike's Seattle extract at
+`https://download.bbbike.org/osm/bbbike/Seattle/Seattle.osm.pbf`.
+`ensure_pbf` reuses the existing file and verifies an adjacent
+`Seattle.osm.pbf.manifest.json`; `--expected-sha256` can pin an external copy.
+Only a missing file with explicit `--download` causes a network request.
+A download is staged, checked and recorded with its URL, checksum, source header
+and retrieval time. Offline extraction parses the complete file before publishing.
+There is no runtime Overpass/Nominatim dependency. `osmium` and `shapely` are
+optional production extras; CI installs them to run synthetic extraction tests.
+David can reuse `ensure_pbf`/`sha256_file` and the same local PBF for parking;
+this implementation does not acquire or resolve parking entities.
 
-## IDs, validation and deduplication
+## Geometry and geographic scope
 
-- Preserve existing nonblank `place_id`. Otherwise OSM `osm:node/0007` becomes
-  `sal_osm_node_0007`, matching shared fixtures; generic sources use deterministic
-  UUID5 from source and exact source ID. IDs do not depend on row order. Opaque
-  source IDs preserve casing and leading zeros.
-- Normalize name/address/cuisine/city/category; preserve provenance and case of
-  URLs/hours. Optional missing values stay `pd.NA`; prices, coordinates and update
-  timestamps are never inferred. Undocumented OSM price tags are not treated as
-  reliable numeric prices.
-- Exclude/report missing required fields, invalid categories, explicit non-Asian
-  cuisines, malformed/boolean/infinite numbers, negative prices and coordinates
-  beyond WGS84 bounds. Bounds are inclusive; zero is valid. An invalid coordinate
-  is rejected even when its partner is missing.
-- Keep/report valid records missing either coordinate as `missing_coordinates`.
-  Missing prices alone are allowed. Downstream budget search must enforce
-  `price.notna()`; search is outside this workstream.
-- Keep the first valid source identity; reject/report duplicate `(normalized
-  source, exact source_id)`, conflicting `place_id`, or exact normalized
-  `(name, category, nonempty address, city, zip_code)`. No fuzzy merges. Missing
-  addresses/different units are not collapsed by name. Excluded duplicates
-  retain original provenance in review rows.
+- Nodes retain their original coordinates. Closed ways and assembled
+  multipolygon relations use an interior representative point, respecting holes.
+  Open ways use a line midpoint. These are representative locations, not entrances
+  or route endpoints. Unsupported relation types/incomplete geometry retain
+  missing coordinates and are excluded from production recommendations.
+- The city polygon is extracted from the **same PBF**, using Seattle's
+  `boundary=administrative`, `admin_level=8` area. Missing/ambiguous/invalid city
+  geometry fails explicitly. This avoids treating the BBBike bounding box or the
+  earlier rectangular demonstration window as the city boundary.
+- Production scope includes the polygon edge and excludes surrounding cities,
+  `(0, 0)`, missing longitude signs and invalid coordinates. No surrounding-area
+  exception is enabled. Generic CSV/JSON readers and `clean_places` remain
+  geographically unrestricted.
+- OSM boundaries are community-maintained administrative geometry, not a legal
+  survey. Geometry is processed in longitude/latitude for representative points;
+  distance checks still use the existing meter-based Haversine interface.
 
-Core reasons: `missing_required:<column>`, `invalid_required:<column>`,
-`invalid_category`, `non_asian_cuisine`, `invalid_latitude`, `invalid_longitude`,
-`invalid_coordinates`, `invalid_price`, `duplicate_source_id`, `duplicate_place_id`,
-`duplicate_name_address`, `missing_coordinates`. Uncertain inspection matches
-belong to Workstream B and are not fabricated here.
+## Classification and shared cuisine contract
 
-## Evidence and remaining delivery gates
+`classify_destination` triages **uncurated** candidates into `confirmed`,
+`rejected` and `uncertain`, retaining reasons and original source tags in the
+review/audit artifacts. Only supported, located, in-city candidates enter the
+canonical recommendation table. `confirmed` means evidence-supported by source
+or cited curation, not independently verified ownership, authenticity or operation.
 
-- Synthetic fixture: 8 raw → 7 clean; 2 review rows (duplicate/missing
-  coordinates); 3 missing prices. Full values/dtypes and selected
-  `expected_outputs.json` IDs are checked offline. Shared fixture display text
-  is normalized for comparison; the fixture remains unchanged.
-- Real snapshot: 4 raw → 3 clean; 1 retail landuse review row; all 3 prices
-  missing. Raw SHA-256, provenance/policy, refresh steps and limitations are in
-  [data/raw/README.md](../data/raw/README.md).
-- Tests cover malformed/missing/unreadable inputs, required columns, metadata,
-  leading zeros, Unicode, classification, invalid/missing numbers, duplicates,
-  stable IDs, immutability and failed imports retaining all outputs byte-for-byte.
-- Verify acceptance first, then place tests, full suite and existing
-  Ruff/package/coverage CI checks. No type checker is configured.
-- Another member's PR approval, GitHub-hosted CI and reviewed integration remain
-  delivery gates. The shared helper contract above is included for downstream
-  owner review; creating a PR does not imply approval or merge this work.
+Explicit regional cuisines and specialty tags include cantonese, sichuan,
+szechuan, boba, matcha, teriyaki and Vietnamese bakery evidence. Bakery/dessert/tea
+venues map to the existing `cafe` category, not a new shared-model enum. Asian
+religious traditions can support cultural relevance, based on explicit site tags.
+The geographic scope is pan-Asian, including South/West Asian cuisines already
+represented by the project taxonomy. This is a declared discovery scope, not a
+claim about the proprietor's ethnicity.
 
-## Local verification (December 1, 2026, America/Los_Angeles)
+Missing cuisine, generic tea/coffee/bakery/dessert and names alone **do not**
+establish Asian relevance. Explicit unrelated cuisine/chain evidence is rejected;
+ambiguous combinations go to review. Poke alone is reviewed rather than assumed
+Asian. Explicit Asian fusion and Japanese-American teriyaki are in scope. Private
+access is reviewed; explicit disused/abandoned tags are excluded. Missing or
+outdated OSM operation tags do not prove a venue is currently open.
 
-Checks ran in this order; no tests were skipped, disabled or marked xfail:
+The nullable `string` cuisine field is preserved. `normalize_cuisine` applies
+NFKC/casefold/whitespace normalization to **each** token, converts commas to
+semicolons, removes empty/repeated tokens and retains secondary tags in source
+order. Spaces, underscores and hyphens inside meaningful tokens are retained.
+Regional classification aliases do not silently rewrite or discard source tokens.
+This agrees with David's complete-token matching in PR #34. `classify_place`
+remains the compatibility helper for already-curated inputs; it is not proof of
+Asian relevance and must not replace production triage.
 
-| Stage | Actual check | Result |
-| --- | --- | --- |
-| Issue acceptance | `pytest tests/test_data_loader.py tests/test_data_processing.py -q -k 'matches_shared_fixture or raw_ids_postal or shared_reader_supports or real_snapshot_provenance or destination_classification or numeric_validation or missing_required_values or stable_ids or duplicate_name_address or missing_coordinates or failed_import'` | 55 passed; the other 78 cases ran at the next stage |
-| Related tests | `python -m pytest tests/test_data_loader.py tests/test_data_processing.py -q` | 133 passed on each Python version |
-| Full suite | `python -m pytest -q` | 138 passed on each Python version |
-| Configured CI checks | `ruff check .`; package installation with `--no-deps --no-build-isolation`; `python -m pytest --cov=SeattleAsianLife --cov-report=term-missing` | All passed on each Python version; 138 passed with 99% package coverage |
+Curation is an optional JSON map from exact OSM `source_id` to `decision`
+(`include`/`exclude`), `expected_name`, `reference_url` and `reason`. A name change
+returns the candidate to review. Store local curation under `data/curation/`;
+the published configuration retains the supplied evidence and its checksum.
+Curation cannot bypass the geographic or schema checks. Manual decisions need
+periodic owner review; production data and curation are not synthetic fixtures.
 
-The local CI matrix used Python **3.10.12 / 3.12.16 / 3.13.18**, with the built
-package installed into separate virtual environments. Python 3.10 used Pandas
-2.3.3; Python 3.12/3.13 used Pandas 3.1.2. The raw real snapshot was also processed
-through `python -m SeattleAsianLife.data_processing ...`, producing the checked-in
-3 clean / 1 review rows. Acceptance evidence covers every local A1/A2 deliverable;
-the remaining human/remote delivery gates above are still open.
+## Shared helper and inspection handoff
 
-## Verification against updated main (December 3, 2026)
+- `read_csv_records(source, dtypes=None)` preserves leading-zero IDs/postal codes
+  and literal `NA` strings; blank cells become `pd.NA`. Invalid structure, decode,
+  IO, dtype and integer-overflow failures raise `DataLoadError` with their cause.
+- `read_json_records` reads an object array. `load_places` validates place schema
+  and preserves JSON booleans for row validation, instead of converting them into
+  valid-looking names, IDs or optional text. Nominatim city/town/village/
+  municipality variations are supported; unknown city remains missing.
+- `load_places` automatically verifies an adjacent metadata checksum or an
+  explicit manifest. Source acquisition/snapshot timestamps are kept separately
+  from `DataFrame.attrs['loaded_at']`. Without an acquisition manifest, local
+  file modification time is a documented fallback, not proof of original retrieval.
+- `clean_places(raw_places)` retains its two-DataFrame return contract, exact
+  `PLACES_COLUMNS`/`PLACES_DTYPES`, nullable values and stable OSM IDs. More complete
+  agreeing duplicates are selected deterministically; complementary fields can
+  be retained. Significant name/address/city/postal/price/website/hours/cuisine or
+  location conflicts are quarantined. Source-ID and exact normalized address/name
+  duplicates remain in review; no fuzzy, operator-brand or unit-number merging.
+- Raw candidates retain all OSM tags, including individual address components,
+  unit numbers, city variants, websites and object update times. Canonical addresses
+  retain units/directions and identifiers retain casing/leading zeros. Street
+  abbreviation expansion, chains, shared addresses and uncertain inspection
+  matching remain Evan's responsibility; they are not resolved by this pipeline.
 
-The branch includes `main` at `78a8e40` before review. The PR adds only
-Workstream A changes; the already-merged search/transportation modules and their
-tests are retained. The full suite now includes those components:
+## Complete dataset publication and reading
 
-- Python 3.10.12, 3.12.16 and 3.13.18: package installation with
-  `--no-deps --no-build-isolation` passed, followed by all **196 tests passing**
-  with **96% overall package coverage**. Place modules remain at **99%** each.
-- `ruff check .` and `git diff --check` passed.
-- The 133 place tests remain passing; no tests were skipped or weakened.
+```python
+from SeattleAsianLife.place_snapshots import load_place_snapshot
+places, manifest = load_place_snapshot('data/processed/places/places.manifest.json')
+```
 
-The earlier 138-test/99%-overall result above records the original baseline;
-the latest 196-test result includes the additional upstream components.
+A refresh writes immutable, versioned clean CSV, review CSV, metadata JSON and
+candidate audit JSON files. It then atomically replaces **one**
+`places.manifest.json`. Readers resolve it once and verify every artifact checksum
+using the existing flat-file manifest convention/public resolver. A failure in an
+artifact move or the final manifest replacement leaves the complete prior dataset
+readable. Old versions are retained for readers already holding an older manifest.
+Full power-loss durability and automatic version garbage collection are not claimed.
+The old independent replacement of `places_clean.csv`/metadata is retired.
+
+```bash
+python -m SeattleAsianLife.data_processing tests/fixtures/sample_places_raw.csv \
+  --output-dir /tmp/synthetic-places
+```
+
+The generic CLI also uses atomic manifests. Its curator input contract is unchanged;
+use `acquire_places.py` for uncurated, city-scoped production acquisition.
+
+## Data policy, prices and limitations
+
+Downloaded PBFs, source manifests, manual production curation and generated
+production datasets stay outside Git. Only small **synthetic** Final Project
+fixtures are used in tests. The earlier four-record real snapshot and its generated
+outputs were removed from tracking by a normal commit; history was not rewritten.
+The project's MIT license covers software, not OSM data. Required data attribution
+is **© OpenStreetMap contributors**, under [ODbL 1.0](https://www.openstreetmap.org/copyright).
+Keep OSM and municipal raw layers separate, following the shared data policy.
+
+No reliable, reusable numeric place price was established from the inspected OSM
+extract. Menu links, payment/fee tags and dishes do not define a canonical numeric
+place price. Google Places content has caching/reuse and display restrictions
+([provider policy](https://developers.google.com/maps/documentation/places/web-service/policies));
+price tiers/ranges are not an openly licensed replacement for this project's
+numeric budget field. An API key/service agreement or explicitly licensed,
+timestamped menu source would need a separate ingestion contract, currency/price
+semantics and owner approval. Unknown prices remain `pd.NA`, never zero; budget
+search therefore excludes them. This investigation does not block the core pipeline.
+
+See [real validation evidence](place_data_validation.md) for actual results,
+source checksums, exclusions, coverage, reproducibility and remaining coordination.
