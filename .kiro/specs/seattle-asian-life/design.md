@@ -174,7 +174,7 @@ All endpoints return strict JSON (`application/json`, `allow_nan=False`) validat
 - **`GET /api/v1/places`:**
   - `keyword?: string` (trimmed; empty treated as unset)
   - `category?: "restaurant" | "cafe" | "grocery" | "cultural" | "other"`
-  - `cuisine?: string`
+  - `cuisine?: string` (single normalized cuisine filter token matching complete tokens inside stored semicolon-separated `cuisine` strings such as `"chinese;noodles"`; stored `PlaceRecord.cuisine` remains `string | null`)
   - `max_price?: number` (`>= 0`, excludes places with `price: null`)
   - `origin_lat?: number` (`[-90, 90]`) & `origin_lon?: number` (`[-180, 180]`) — **paired rule:** supplying only one returns HTTP `422`
   - `max_distance_m?: number` (`>= 0`, `<= 50000`) — requires `origin_lat` and `origin_lon` (otherwise HTTP `422`)

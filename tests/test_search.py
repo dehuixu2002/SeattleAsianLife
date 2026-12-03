@@ -76,3 +76,133 @@ def test_empty_and_invalid_origin(places):
     assert search_places(places, keyword="asdjka")["status"] == "empty"
     assert search_places(places, origin=(47, -181))["status"] == "invalid_origin"
     assert search_places(places.drop(columns="source"))["status"] == "error"
+
+
+def test_multivalued_semicolon_cuisine_token_matching(places):
+    extra_rows = pd.DataFrame(
+        [
+            {
+                "place_id": "sal_osm_node_910001",
+                "name": "mike's noodle house",
+                "category": "restaurant",
+                "cuisine": "chinese;noodles",
+                "address": "418 8th ave s",
+                "city": "seattle",
+                "zip_code": "98104",
+                "latitude": 47.6580,
+                "longitude": -122.3130,
+                "price": 14.0,
+                "website": None,
+                "opening_hours": None,
+                "source": "OpenStreetMap",
+                "source_id": "osm:node/910001",
+                "updated_at": None,
+            },
+            {
+                "place_id": "sal_osm_node_910002",
+                "name": "kyoto sushi bar",
+                "category": "restaurant",
+                "cuisine": " Japanese ; ; Sushi ",
+                "address": "4200 university way ne",
+                "city": "seattle",
+                "zip_code": "98105",
+                "latitude": 47.6582,
+                "longitude": -122.3132,
+                "price": 19.0,
+                "website": None,
+                "opening_hours": None,
+                "source": "OpenStreetMap",
+                "source_id": "osm:node/910002",
+                "updated_at": None,
+            },
+            {
+                "place_id": "sal_osm_node_910003",
+                "name": "saigon bake shop",
+                "category": "cafe",
+                "cuisine": "vietnamese;bakery; dim  sum ",
+                "address": "4300 university way ne",
+                "city": "seattle",
+                "zip_code": "98105",
+                "latitude": 47.6590,
+                "longitude": -122.3135,
+                "price": 12.0,
+                "website": None,
+                "opening_hours": None,
+                "source": "OpenStreetMap",
+                "source_id": "osm:node/910003",
+                "updated_at": None,
+            },
+            {
+                "place_id": "sal_osm_node_910004",
+                "name": "fusion and blank tokens",
+                "category": "restaurant",
+                "cuisine": "chinese_bakery;indo-chinese;thai_fusion",
+                "address": "4400 university way ne",
+                "city": "seattle",
+                "zip_code": "98105",
+                "latitude": 47.6595,
+                "longitude": -122.3136,
+                "price": 16.0,
+                "website": None,
+                "opening_hours": None,
+                "source": "OpenStreetMap",
+                "source_id": "osm:node/910004",
+                "updated_at": None,
+            },
+            {
+                "place_id": "sal_osm_node_910005",
+                "name": "empty token shop",
+                "category": "cafe",
+                "cuisine": " ; ; ",
+                "address": "4500 university way ne",
+                "city": "seattle",
+                "zip_code": "98105",
+                "latitude": 47.6598,
+                "longitude": -122.3138,
+                "price": 8.0,
+                "website": None,
+                "opening_hours": None,
+                "source": "OpenStreetMap",
+                "source_id": "osm:node/910005",
+                "updated_at": None,
+            },
+        ],
+        dtype=object,
+    ).astype(PLACES_DTYPES)
+    extended = pd.concat([places, extra_rows], ignore_index=True)
+
+    # Single-valued fixture + semicolon-valued Mike's Noodle House both match "chinese"
+    chinese_res = search_places(extended, cuisine="chinese")
+    chinese_ids = {row["place_id"] for row in chinese_res["places"]}
+    assert "sal_osm_node_900001" in chinese_ids
+    assert "sal_osm_node_910001" in chinese_ids
+    assert "sal_osm_node_910004" not in chinese_ids
+    mikes = next(row for row in chinese_res["places"] if row["place_id"] == "sal_osm_node_910001")
+    assert mikes["cuisine"] == "chinese;noodles"
+
+    # Secondary token, whitespace, and case normalization
+    assert [r["place_id"] for r in search_places(extended, cuisine="sushi")["places"]] == [
+        "sal_osm_node_910002",
+    ]
+    assert [r["place_id"] for r in search_places(extended, cuisine="  Dim   Sum ")["places"]] == [
+        "sal_osm_node_910003",
+    ]
+
+    # Exact complete tokens only: substrings and non-token delimiters do not match
+    for non_matching_query in ("chi", "noodle", "thai", "", "   ", "chinese;noodles"):
+        assert search_places(extra_rows, cuisine=non_matching_query)["status"] == "empty"
+
+    # Null / empty-token rows stay safely excluded, and combined filters work cleanly
+    combined = search_places(
+        extended,
+        category="restaurant",
+        cuisine="chinese",
+        max_price=15.0,
+        origin=ORIGIN,
+        max_distance_m=100.0,
+    )
+    assert [r["place_id"] for r in combined["places"]] == [
+        "sal_osm_node_900001",
+        "sal_osm_node_910001",
+    ]
+    json.dumps(combined, allow_nan=False)
