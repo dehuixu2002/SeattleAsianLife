@@ -163,7 +163,7 @@ All endpoints return strict JSON (`application/json`, `allow_nan=False`) validat
 | Endpoint | Backing Python Module | Success (`200`) | Error / Missing Statuses |
 | --- | --- | --- | --- |
 | `GET /api/v1/places` | `search.search_places` | `PlacesSearchResponse` (`status`: `"results"` \| `"empty"`) | `422` invalid query/coord range; `503` places store not loaded |
-| `GET /api/v1/places/{place_id}` | Places DataFrame + `get_latest_inspection` summary | `PlaceDetailMetaResponse` | `404` unknown `place_id`; `503` places store not loaded |
+| `GET /api/v1/places/{place_id}` | Places DataFrame + `get_latest_inspection` summary | `PlaceDetailMetaResponse` with optional nullable `accessibility_summary` | `404` unknown `place_id`; `503` places store not loaded |
 | `GET /api/v1/places/{place_id}/inspections` | `inspections.get_inspection_history` + `get_latest_inspection` | `InspectionHistoryResponse` (`status`: `"available"` \| `"unavailable"` \| `"uncertain"` \| `"error"`) | `404` unknown `place_id`; `503` if places store unloaded |
 | `GET /api/v1/places/{place_id}/accessibility` | `accessibility.get_destination_accessibility` | `AccessibilityResponse` (`status`: `"available"` \| `"empty"` \| `"invalid_coordinates"` \| `"unavailable"` \| `"error"`) | `404` unknown `place_id`; `422` invalid query param (`mode`, negative/oversized `radius_m`) |
 | `GET /api/v1/health` | Runtime app state | `{"status": "ok" \| "degraded", "package_version": "...", "api_version": "v1"}` | `503` critical startup error |
@@ -252,7 +252,7 @@ All endpoints return strict JSON (`application/json`, `allow_nan=False`) validat
 }
 ```
 
-**3. `GET /api/v1/places/plc-001/accessibility?mode=driving&radius_m=500&include_unverified_parking=false` (`200 OK`, partial availability)**
+**3. `GET /api/v1/places/plc-001/accessibility?mode=driving&radius_m=500&include_unverified_parking=true` (`200 OK`, partial availability)**
 
 ```json
 {
@@ -296,19 +296,22 @@ All endpoints return strict JSON (`application/json`, `allow_nan=False`) validat
 }
 ```
 
-*(Note: When `include_unverified_parking=false` filters out `unverified` parking records in driving mode, `car_parking` returns only verified public/permissive and optionally customer/permit items, while `/api/v1/data-status` still clarifies sub-source load states across `seattle_offstreet`, `seattle_street`, and `osm_parking`.)*
+*(Note: When `include_unverified_parking=false` filters out `unverified` parking records in driving mode, `car_parking` returns only verified public/permissive and optionally customer/permit items, while `/api/v1/data-status` still clarifies sub-source load states across `seattle_offstreet`, `seattle_street`, and `osm_parking`. For legacy Python records lacking V2 fields, `feature/api` must derive `access_status`, `verification_status`, `pricing_status`, and provenance strictly from upstream evidence—keeping unsupported attributes as `unknown`/`unverified` without assuming `public` solely from upstream dataset presence—while `responseValidation.ts` accepts explicit JSON `null` on optional nullable fields emitted by Pydantic.)*
 
 ---
 
 ## 6. Frontend Integration Contracts (`frontend/src/`)
 
-To prevent blocking Johnson (`feature/ui`) on backend readiness:
+To prevent blocking Johnson (`feature/ui`) on FastAPI backend readiness (`feature/web-foundation` / Issue #35):
 
-- **`frontend/src/api/placesClient.ts` (David):** Exports `PlacesApiClient` interface (`searchPlaces`, `getPlaceById`, `getPlaceInspections`, `getPlaceAccessibility`, `getDataStatus`) with a runtime/env switch between `mockPlacesClient` (populated directly from Section 5 mock JSONs + `tests/fixtures/` equivalents) and `httpPlacesClient`.
-- **Root Selection & Shared Props (`App.tsx` + custom hooks, David):**
+- **`frontend/src/types/` (David):** Modular TypeScript contracts (`common.ts`, `places.ts`, `inspections.ts`, `accessibility.ts`, `system.ts`, `components.ts`) strictly mirroring `src/SeattleAsianLife/models.py` (`places`, `distance_m`, `inspections`, `transit_stops`, `bicycle_parking`, `car_parking`, `source_availability`, numeric nullable `price`) alongside clearly annotated Proposed Architecture V2 / Parking V2 extensions (`offstreet_parking_unknown`, `access_status`, `verification_status`, `pricing_status`).
+- **`frontend/src/api/` & `frontend/src/mocks/data.ts` (David):** Exports `PlacesApiClient` interface, `createPlacesApiClient()`, `resolveApiConfig()`, `MockPlacesApiClient` (default when `VITE_USE_MOCK_API=true` using `SYNTHETIC_*` datasets derived from `tests/fixtures/` + V2 multi-valued `cuisine` and 3-group parking fixtures), and `HttpPlacesApiClient` targeting `/api/v1/*`. Live backend semicolon-separated `cuisine` filtering depends on pending PR #34 (`fix/cuisine-search`); `MockPlacesApiClient` already performs token-based matching.
+- **Root Selection & Shared Hooks (`frontend/src/hooks/` & `App.tsx`, David):**
+  - `usePlaceSearch`, `usePlaceDetail`, `usePlaceAccessibility`, and `useDataStatus` with `AbortController` cancellation and runtime validation for HTTP responses
+  - Detail, inspection history, and accessibility complete independently. The standalone accessibility query owns mode, radius, and the two parking flags. The map, accessibility, and parking panels consume the same `visibleFacilities` collection.
   - `selectedPlaceId: string | null`, `onSelectPlace: (placeId: string | null) => void`
   - `selectedFacilityId: string | null`, `onSelectFacility: (facilityId: string | null) => void`
-  - `accessibilityMode: TransportationMode | "all"`, `radiusM: number`
-  - `parkingLayerVisibility: { showPublicPermissive: boolean; showRestrictedCustomer: boolean; showUnverified: boolean }` (defaulting `showUnverified: false`)
-  - Standardized async wrapper: `AsyncState<T> = { status: "idle" | "loading" | "success" | "error"; data: T | null; error: ApiError | null }`
-- **Johnson's Visual Component Boundaries:** Map (`components/map/`), Place Details (`components/details/`), Inspections (`components/inspections/`), Accessibility (`components/accessibility/`), and Parking (`components/parking/`) receive typed props + callbacks above and never call Python modules or implement distance math internally.
+  - `activeMode: TransportationMode | ""`
+  - `parkingVisibility: { showTransitAndBike: boolean; showPublicPermissive: boolean; showRestrictedCustomer: boolean; showUnverified: boolean }` (defaulting `showUnverified: false`)
+  - Standardized async wrapper: `AsyncState<T> = { status: "idle" | "loading" | "success" | "error"; data: T | null; error: ApiErrorPayload | null; lastUpdatedAt: string | null }`
+- **Johnson's Visual Component Boundaries (`frontend/src/components/{map,details,inspections,accessibility,parking}/`):** Seeded with typed placeholder shells on `feature/web-foundation`; Johnson replaces them on `feature/ui` while receiving typed props/callbacks above without calling Python modules or duplicating distance math internally. See [docs/frontend_handoff.md](../../../docs/frontend_handoff.md).
