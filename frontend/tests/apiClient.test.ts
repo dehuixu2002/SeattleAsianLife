@@ -377,3 +377,151 @@ describe("HTTP boundary regression contract", () => {
     await expect(client.getHealth()).rejects.toBe(abort);
   });
 });
+
+describe("Explicit null and serialized Python output compatibility", () => {
+  it("accepts explicit JSON null on Pydantic optional nullable fields and rejects invalid types or missing required fields", async () => {
+    const mock = new MockPlacesApiClient();
+    const baseDetail = await mock.getPlaceDetail("sal_osm_node_900001");
+    const baseAccess = await mock.getPlaceAccessibility("sal_osm_node_900001");
+    const baseInspections = await mock.getPlaceInspections("sal_osm_node_900001");
+
+    const validNullPayloads: Array<[(c: PlacesApiClient) => Promise<unknown>, unknown]> = [
+      // Serialized empty search_places with Pydantic explicit null optionals
+      [
+        (c) => c.searchPlaces({ keyword: "none" }),
+        {
+          status: "empty",
+          total_count: 0,
+          places: [],
+          distance_unit: "meters",
+          returned_count: null,
+          limit: null,
+          offset: null,
+          origin: null,
+          distance_caveat: null,
+          message: null,
+        },
+      ],
+      // Actual serialized Python search_places output shape (omitted message/pagination, distance_m present)
+      [
+        (c) => c.searchPlaces({ keyword: "Chinese", max_price: 20 }),
+        {
+          status: "results",
+          total_count: 1,
+          distance_unit: "meters",
+          origin: [47.6559, -122.3095],
+          distance_caveat: DISTANCE_CAVEAT,
+          places: [
+            {
+              place_id: "sal_osm_node_900001",
+              name: "SYNTHETIC: U-District Noodle House",
+              category: "restaurant",
+              cuisine: "chinese",
+              address: "4120 University Way NE",
+              city: "Seattle",
+              zip_code: "98105",
+              latitude: 47.6578,
+              longitude: -122.3131,
+              price: 15.0,
+              website: "https://example.invalid/noodle",
+              opening_hours: "Mo-Su 11:00-21:30",
+              source: "OpenStreetMap",
+              source_id: "osm:node/900001",
+              updated_at: "2026-11-20T00:00:00Z",
+              distance_m: 342.54347133300166,
+            },
+          ],
+        },
+      ],
+      // Accessibility with explicit null message, mode, destination, and category.message
+      [
+        (c) => c.getPlaceAccessibility("sal_osm_node_900007"),
+        {
+          ...baseAccess,
+          status: "empty",
+          destination: null,
+          mode: null,
+          transit_stops: [],
+          bicycle_parking: [],
+          car_parking: [],
+          message: null,
+          source_availability: {
+            transit: { status: "empty", record_count: 2, nearby_count: 0, message: null },
+            bicycle_parking: { status: "empty", record_count: 1, nearby_count: 0, message: null },
+            car_parking: { status: "empty", record_count: 3, nearby_count: 0, message: null },
+          },
+        },
+      ],
+      // Accessibility invalid_coordinates output with source_availability: null
+      [
+        (c) => c.getPlaceAccessibility("sal_osm_node_900004"),
+        {
+          place_id: "sal_osm_node_900004",
+          status: "invalid_coordinates",
+          radius_m: 500.0,
+          distance_unit: "meters",
+          distance_caveat: DISTANCE_CAVEAT,
+          destination: null,
+          mode: null,
+          transit_stops: [],
+          bicycle_parking: [],
+          car_parking: [],
+          message: "Destination coordinates are invalid or missing.",
+          source_availability: null,
+        },
+      ],
+      // Inspections with explicit null optional fields
+      [
+        (c) => c.getPlaceInspections("sal_osm_node_900001"),
+        {
+          ...baseInspections,
+          establishment_id: null,
+          latest_inspection: null,
+          message: null,
+          error_detail: null,
+        },
+      ],
+      // PlaceDetailSummary with explicit null optional accessibility_summary, map_url, directions_url
+      [
+        (c) => c.getPlaceDetail("sal_osm_node_900001"),
+        {
+          ...baseDetail,
+          inspection_summary: {
+            ...baseDetail.inspection_summary,
+            establishment_id: null,
+            message: null,
+            error_detail: null,
+          },
+          accessibility_summary: null,
+          map_url: null,
+          directions_url: null,
+        },
+      ],
+    ];
+
+    for (const [invoke, payload] of validNullPayloads) {
+      const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(payload));
+      const client = new HttpPlacesApiClient("", fetchImpl);
+      await expect(invoke(client)).resolves.toEqual(payload);
+    }
+
+    // Invalid types or null on required non-nullable fields must still fail validation
+    const invalidPayloads: Array<[(c: PlacesApiClient) => Promise<unknown>, unknown]> = [
+      [(c) => c.searchPlaces(), { status: "results", total_count: 0, distance_unit: "meters" }], // missing places
+      [(c) => c.searchPlaces(), { status: null, total_count: 0, places: [], distance_unit: "meters" }], // null required status
+      [(c) => c.searchPlaces(), { status: "empty", total_count: -1, places: [], distance_unit: "meters" }], // negative count
+      [(c) => c.searchPlaces(), { status: "empty", total_count: 0, places: [], distance_unit: "meters", origin: "bad" }],
+      [(c) => c.getPlaceAccessibility("p"), { ...baseAccess, distance_caveat: null }], // required non-nullable
+      [(c) => c.getPlaceInspections("p"), { ...baseInspections, disclaimer: null }], // required non-nullable
+      [(c) => c.getPlaceDetail("p"), { ...baseDetail, missing_fields: null }], // required array
+    ];
+
+    for (const [invoke, payload] of invalidPayloads) {
+      const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(payload));
+      const client = new HttpPlacesApiClient("", fetchImpl);
+      await expect(invoke(client)).rejects.toMatchObject({
+        payload: { code: "INVALID_RESPONSE", httpStatus: 200 },
+      });
+    }
+  });
+});

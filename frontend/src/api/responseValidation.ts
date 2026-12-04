@@ -64,7 +64,9 @@ const inspectionIdentity = {
   source: string, disclaimer: string,
 };
 const inspectionOptional = {
-  establishment_id: nullable(string), message: string, error_detail: string,
+  establishment_id: nullable(string),
+  message: nullable(string),
+  error_detail: nullable(string),
 };
 const inspectionSummary: Check = (value) => fields(value, {
   ...inspectionIdentity, latest_inspection: nullable(inspectionEvent),
@@ -96,15 +98,19 @@ const nearbyFacility: Check = (value) => fields(value, {
 const categoryAvailability: Check = (value) => fields(value, {
   status: oneOf("available", "empty", "not_loaded", "error"),
   record_count: nonnegativeInteger, nearby_count: nonnegativeInteger,
-}, { message: string });
+}, { message: nullable(string) });
 
 export function isSearchResult(value: unknown): value is SearchResult {
   return fields(value, {
     status: oneOf("results", "empty", "invalid_origin", "error"),
     total_count: nonnegativeInteger, places: array(place), distance_unit: oneOf("meters"),
   }, {
-    returned_count: nonnegativeInteger, limit: nonnegativeInteger, offset: nonnegativeInteger,
-    origin: coordinates, distance_caveat: string, message: string,
+    returned_count: nullable(nonnegativeInteger),
+    limit: nullable(nonnegativeInteger),
+    offset: nullable(nonnegativeInteger),
+    origin: nullable(coordinates),
+    distance_caveat: nullable(string),
+    message: nullable(string),
   });
 }
 
@@ -116,10 +122,10 @@ export function isAccessibilitySummary(value: unknown): value is AccessibilitySu
     car_parking: array(nearbyFacility),
   }, {
     destination: nullable(coordinates), mode: nullable(oneOf(...TRANSPORTATION_MODES)),
-    message: string,
-    source_availability: (value) => isObject(value) &&
-      Object.entries(value).every(([key, item]) =>
-        AVAILABILITY_CATEGORIES.some((category) => category === key) && categoryAvailability(item)),
+    message: nullable(string),
+    source_availability: nullable((val) => isObject(val) &&
+      Object.entries(val).every(([key, item]) =>
+        AVAILABILITY_CATEGORIES.some((category) => category === key) && categoryAvailability(item))),
   });
 }
 

@@ -49,8 +49,8 @@ export interface InspectionHistoryResult {
   /** Optional REST v1 extension. The Python history record does not require it. */
   latest_inspection?: InspectionEvent | null;
   establishment_id?: string | null;
-  message?: string;
-  error_detail?: string;
+  message?: string | null;
+  error_detail?: string | null;
 }
 
 /** Implemented in Python (`InspectionSummary` in `models.py`). */
@@ -62,6 +62,6 @@ export interface InspectionSummary {
   disclaimer: string;
   latest_inspection: InspectionEvent | null;
   establishment_id?: string | null;
-  message?: string;
-  error_detail?: string;
+  message?: string | null;
+  error_detail?: string | null;
 }

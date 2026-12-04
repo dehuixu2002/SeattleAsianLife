@@ -44,12 +44,12 @@ export interface SearchResult {
   total_count: number;
   places: PlaceSearchRecord[];
   distance_unit: "meters";
-  returned_count?: number;
-  limit?: number;
-  offset?: number;
-  origin?: [number, number];
-  distance_caveat?: string;
-  message?: string;
+  returned_count?: number | null;
+  limit?: number | null;
+  offset?: number | null;
+  origin?: [number, number] | null;
+  distance_caveat?: string | null;
+  message?: string | null;
 }
 
 /** Implemented in Python (`PlaceDetailSummary` in `models.py`). */

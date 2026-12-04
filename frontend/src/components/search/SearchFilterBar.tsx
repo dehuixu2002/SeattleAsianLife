@@ -1,8 +1,34 @@
+import { useEffect, useRef, useState } from "react";
 import {
   PLACE_CATEGORIES,
   TRANSPORTATION_MODES,
   type SearchFilterBarProps,
 } from "../../types";
+
+const RADIUS_DEBOUNCE_MS = 250;
+const STRICT_NUMBER_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)$/;
+
+type ParseOutcome =
+  | { ok: true; value: number | null }
+  | { ok: false; error: string };
+
+function parseFiniteNonNegative(
+  raw: string,
+  { max = Infinity, errorMessage }: { max?: number; errorMessage: string },
+): ParseOutcome {
+  const trimmed = raw.trim();
+  if (trimmed === "") {
+    return { ok: true, value: null };
+  }
+  if (!STRICT_NUMBER_RE.test(trimmed)) {
+    return { ok: false, error: errorMessage };
+  }
+  const numeric = Number(trimmed);
+  if (!Number.isFinite(numeric) || numeric < 0 || numeric > max) {
+    return { ok: false, error: errorMessage };
+  }
+  return { ok: true, value: numeric };
+}
 
 /** Foundation search & layer-toggle bar owned by David Xu (`dehuixu2002`). */
 export function SearchFilterBar({
@@ -16,12 +42,109 @@ export function SearchFilterBar({
   onSubmit,
   onReset,
 }: SearchFilterBarProps) {
+  const [priceText, setPriceText] = useState(() =>
+    params.max_price != null && Number.isFinite(params.max_price)
+      ? String(params.max_price)
+      : "",
+  );
+  const [priceError, setPriceError] = useState<string | null>(null);
+
+  const [radiusText, setRadiusText] = useState(() =>
+    accessibilityParams.radius_m != null &&
+    Number.isFinite(accessibilityParams.radius_m)
+      ? String(accessibilityParams.radius_m)
+      : "",
+  );
+  const [radiusError, setRadiusError] = useState<string | null>(null);
+
+  const radiusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latestAccessParamsRef = useRef(accessibilityParams);
+  latestAccessParamsRef.current = accessibilityParams;
+
+  const clearRadiusTimer = () => {
+    if (radiusTimerRef.current !== null) {
+      clearTimeout(radiusTimerRef.current);
+      radiusTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => clearRadiusTimer, []);
+
+  const handlePriceChange = (raw: string) => {
+    setPriceText(raw);
+    const parsed = parseFiniteNonNegative(raw, {
+      errorMessage: "Enter a non-negative price.",
+    });
+    if (!parsed.ok) {
+      setPriceError(parsed.error);
+      return;
+    }
+    setPriceError(null);
+    onParamsChange({
+      ...params,
+      max_price: parsed.value,
+    });
+  };
+
+  const handleRadiusChange = (raw: string) => {
+    setRadiusText(raw);
+    clearRadiusTimer();
+    const parsed = parseFiniteNonNegative(raw, {
+      max: 5000,
+      errorMessage: "Enter a radius from 0 to 5000 m.",
+    });
+    if (!parsed.ok) {
+      setRadiusError(parsed.error);
+      return;
+    }
+    setRadiusError(null);
+    const nextRadius = parsed.value === null ? undefined : parsed.value;
+    radiusTimerRef.current = setTimeout(() => {
+      radiusTimerRef.current = null;
+      const current = latestAccessParamsRef.current;
+      if (current.radius_m !== nextRadius) {
+        onAccessibilityParamsChange({
+          ...current,
+          radius_m: nextRadius,
+        });
+      }
+    }, RADIUS_DEBOUNCE_MS);
+  };
+
+  const handleFormReset = () => {
+    clearRadiusTimer();
+    setPriceText("");
+    setPriceError(null);
+    setRadiusText("");
+    setRadiusError(null);
+    onReset();
+  };
+
   return (
     <form
       className="sal-search-bar"
       aria-label="Place search filters"
       onSubmit={(event) => {
         event.preventDefault();
+        if (priceError) {
+          return;
+        }
+        if (radiusTimerRef.current !== null && !radiusError) {
+          const parsed = parseFiniteNonNegative(radiusText, {
+            max: 5000,
+            errorMessage: "Enter a radius from 0 to 5000 m.",
+          });
+          clearRadiusTimer();
+          if (parsed.ok) {
+            const nextRadius = parsed.value === null ? undefined : parsed.value;
+            if (accessibilityParams.radius_m !== nextRadius) {
+              onAccessibilityParamsChange({
+                ...accessibilityParams,
+                radius_m: nextRadius,
+              });
+            }
+          }
+        }
         onSubmit();
       }}
     >
@@ -76,20 +199,19 @@ export function SearchFilterBar({
         <label className="sal-field">
           <span>Max price ($)</span>
           <input
-            type="number"
+            type="text"
+            inputMode="decimal"
             name="max_price"
-            min={0}
-            step="1"
             placeholder="Any"
-            value={params.max_price ?? ""}
-            onChange={(event) => {
-              const raw = event.target.value;
-              onParamsChange({
-                ...params,
-                max_price: raw === "" ? null : Number(raw),
-              });
-            }}
+            aria-invalid={priceError !== null}
+            value={priceText}
+            onChange={(event) => handlePriceChange(event.target.value)}
           />
+          {priceError ? (
+            <span className="sal-field-error" role="status">
+              {priceError}
+            </span>
+          ) : null}
         </label>
 
         <label className="sal-field">
@@ -116,29 +238,30 @@ export function SearchFilterBar({
         <label className="sal-field">
           <span>Accessibility radius (m)</span>
           <input
-            type="number"
+            type="text"
+            inputMode="decimal"
             name="radius_m"
-            min={0}
-            max={5000}
-            step="any"
             placeholder="500"
-            value={accessibilityParams.radius_m ?? ""}
-            onChange={(event) => onAccessibilityParamsChange({
-              ...accessibilityParams,
-              radius_m: event.target.value === "" ? undefined : event.target.valueAsNumber,
-            })}
+            aria-invalid={radiusError !== null}
+            value={radiusText}
+            onChange={(event) => handleRadiusChange(event.target.value)}
           />
+          {radiusError ? (
+            <span className="sal-field-error" role="status">
+              {radiusError}
+            </span>
+          ) : null}
         </label>
 
         <div className="sal-actions">
           <button
             type="submit"
             className="sal-btn sal-btn--primary"
-            disabled={isLoading}
+            disabled={isLoading || priceError !== null}
           >
             {isLoading ? "Searching..." : "Search"}
           </button>
-          <button type="button" className="sal-btn" onClick={onReset}>
+          <button type="button" className="sal-btn" onClick={handleFormReset}>
             Reset
           </button>
         </div>

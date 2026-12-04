@@ -1,6 +1,6 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import App from "../src/App";
 import { MockPlacesApiClient, SIMULATED_ERROR_QUERY } from "../src/api";
 import { DISTANCE_CAVEAT, INSPECTION_DISCLAIMER } from "../src/types";
@@ -120,4 +120,51 @@ it("reconciles hidden facilities and clears selection on a successful empty sear
   await user.click(screen.getByRole("button", { name: "Search" }));
   await screen.findByText("Places (0)");
   expect(screen.getByText("Select a place to inspect details.")).toBeInTheDocument();
+});
+
+it("rejects invalid max_price and radius_m without sending requests or wiping valid accessibility data", async () => {
+  const client = new MockPlacesApiClient();
+  const searchSpy = vi.spyOn(client, "searchPlaces");
+  const accessSpy = vi.spyOn(client, "getPlaceAccessibility");
+  render(<App apiClient={client} />);
+
+  await waitFor(() => expect(screen.getByText("Places (9)")).toBeInTheDocument());
+  fireEvent.click(screen.getByText("SYNTHETIC: U-District Noodle House"));
+  await waitFor(() => expect(screen.getByText(/Transit: 2/)).toBeInTheDocument());
+  const callsAfterSelect = accessSpy.mock.calls.length;
+
+  const priceInput = screen.getByLabelText("Max price ($)") as HTMLInputElement;
+  const searchBtn = screen.getByRole("button", { name: "Search" }) as HTMLButtonElement;
+  for (const badPrice of ["-5", "Infinity", "NaN", "abc"]) {
+    fireEvent.change(priceInput, { target: { value: badPrice } });
+    expect(screen.getByText(/Enter a non-negative price\./)).toBeInTheDocument();
+    expect(searchBtn.disabled).toBe(true);
+  }
+  const searchCallsBeforeBadSubmit = searchSpy.mock.calls.length;
+  fireEvent.submit(screen.getByRole("form", { name: "Place search filters" }));
+  expect(searchSpy.mock.calls.length).toBe(searchCallsBeforeBadSubmit);
+
+  fireEvent.change(priceInput, { target: { value: "" } });
+  expect(searchBtn.disabled).toBe(false);
+
+  const radiusInput = screen.getByLabelText("Accessibility radius (m)") as HTMLInputElement;
+  for (const badRadius of ["6000", "-1", "Infinity", "NaN"]) {
+    fireEvent.change(radiusInput, { target: { value: badRadius } });
+    expect(screen.getByText(/Enter a radius from 0 to 5000 m\./)).toBeInTheDocument();
+  }
+  // Previously loaded valid accessibility remains visible and no invalid request fired.
+  expect(screen.getByText(/Transit: 2/)).toBeInTheDocument();
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 300));
+  });
+  expect(accessSpy.mock.calls.length).toBe(callsAfterSelect);
+
+  // Valid debounced radius triggers an accessibility update once debounce settles.
+  fireEvent.change(radiusInput, { target: { value: "0" } });
+  await waitFor(() => expect(screen.getByText(/Radius: 0 meters/)).toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+  await waitFor(() => expect(screen.getByText("Select a place to inspect details.")).toBeInTheDocument());
+  expect(radiusInput.value).toBe("");
+  expect(priceInput.value).toBe("");
 });

@@ -208,3 +208,8 @@ body {
   margin-top: 0.65rem;
   font-size: 0.85rem;
 }
+
+.sal-field-error {
+  color: #b91c1c;
+  font-size: 0.78rem;
+}

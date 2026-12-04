@@ -69,7 +69,7 @@ export interface CategoryAvailability {
   status: CategoryAvailabilityStatus;
   record_count: number;
   nearby_count: number;
-  message?: string;
+  message?: string | null;
 }
 
 /** Implemented in Python (`AccessibilityStatus` in `models.py`). */
@@ -92,8 +92,8 @@ export interface AccessibilitySummary {
   car_parking: NearbyFacilityRecord[];
   destination?: [number, number] | null;
   mode?: TransportationMode | null;
-  message?: string;
-  source_availability?: Partial<Record<AvailabilityCategory, CategoryAvailability>>;
+  message?: string | null;
+  source_availability?: Partial<Record<AvailabilityCategory, CategoryAvailability>> | null;
 }
 
 /** Query parameters matching Python `get_destination_accessibility` & V2 `/accessibility`. */

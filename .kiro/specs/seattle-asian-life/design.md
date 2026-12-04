@@ -296,7 +296,7 @@ All endpoints return strict JSON (`application/json`, `allow_nan=False`) validat
 }
 ```
 
-*(Note: When `include_unverified_parking=false` filters out `unverified` parking records in driving mode, `car_parking` returns only verified public/permissive and optionally customer/permit items, while `/api/v1/data-status` still clarifies sub-source load states across `seattle_offstreet`, `seattle_street`, and `osm_parking`.)*
+*(Note: When `include_unverified_parking=false` filters out `unverified` parking records in driving mode, `car_parking` returns only verified public/permissive and optionally customer/permit items, while `/api/v1/data-status` still clarifies sub-source load states across `seattle_offstreet`, `seattle_street`, and `osm_parking`. For legacy Python records lacking V2 fields, `feature/api` must derive `access_status`, `verification_status`, `pricing_status`, and provenance strictly from upstream evidence—keeping unsupported attributes as `unknown`/`unverified` without assuming `public` solely from upstream dataset presence—while `responseValidation.ts` accepts explicit JSON `null` on optional nullable fields emitted by Pydantic.)*
 
 ---
 
