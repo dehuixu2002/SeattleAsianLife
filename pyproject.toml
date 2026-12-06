@@ -33,4 +33,5 @@ Issues = "https://github.com/dehuixu2002/SeattleAsianLife/issues"
 SeattleAsianLife = ["demo/*.csv", "demo/*.html"]
 
 [project.scripts]
+SAL = "SeattleAsianLife.app:main"
 seattle-asian-life = "SeattleAsianLife.app:main"

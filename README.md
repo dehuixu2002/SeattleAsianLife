@@ -24,4 +24,4 @@ The sample listings, prices, and inspections are fictional. The package joins th
 
 ### Open the local website
 
-After installation, run `seattle-asian-life`. To run directly from the repository in Ubuntu without installing, use `PYTHONPATH=src python3 -m SeattleAsianLife.app`. The command opens your browser and prints the local address. Press Ctrl+C in the terminal to stop the server.
+After installation, run `SAL`. To run directly from the repository in Ubuntu without installing, use `PYTHONPATH=src python3 -m SeattleAsianLife.app`. The command opens your browser and prints the local address. Press Ctrl+C in the terminal to stop the server.
