@@ -1,0 +1,112 @@
+{
+  "notice": "Synthetic expected contract outputs for offline parallel component testing only.",
+  "distance_unit": "meters",
+  "search_places_chinese_under_20": {
+    "query": {
+      "keyword": "Chinese",
+      "max_price": 20.0
+    },
+    "expected_result": {
+      "status": "results",
+      "total_count": 2,
+      "place_ids": [
+        "sal_osm_node_900001",
+        "sal_osm_node_900005"
+      ],
+      "excluded_place_ids": {
+        "sal_osm_node_900004": "Unknown price must not pass max_price filter",
+        "sal_osm_node_900006": "Price 24.0 exceeds max_price 20.0"
+      },
+      "distance_unit": "meters"
+    }
+  },
+  "get_inspection_history_confirmed_multi_violation": {
+    "place_id": "sal_osm_node_900001",
+    "expected_result": {
+      "place_id": "sal_osm_node_900001",
+      "status": "available",
+      "match_status": "confirmed",
+      "establishment_id": "PFE-SYN-1001",
+      "source": "Public Health - Seattle & King County",
+      "inspection_count": 2,
+      "ordered_serial_nums": [
+        "PFE-SER-2026-01",
+        "PFE-SER-2025-09"
+      ],
+      "first_event_violation_count": 2
+    }
+  },
+  "get_inspection_history_unmatched": {
+    "place_id": "sal_osm_node_900005",
+    "expected_result": {
+      "place_id": "sal_osm_node_900005",
+      "status": "unavailable",
+      "match_status": "unmatched",
+      "inspections": []
+    }
+  },
+  "get_inspection_history_uncertain": {
+    "place_id": "sal_osm_node_900006",
+    "expected_result": {
+      "place_id": "sal_osm_node_900006",
+      "status": "uncertain",
+      "match_status": "uncertain",
+      "inspections": []
+    }
+  },
+  "get_destination_accessibility_available": {
+    "place_id": "sal_osm_node_900001",
+    "destination": [47.6578, -122.3131],
+    "radius_m": 500.0,
+    "expected_result": {
+      "place_id": "sal_osm_node_900001",
+      "status": "available",
+      "radius_m": 500.0,
+      "distance_unit": "meters",
+      "transit_stop_ids_sorted": [
+        "fac_kcm_stop_101",
+        "fac_st_link_102"
+      ],
+      "bicycle_parking_ids_sorted": [
+        "fac_osm_bike_103"
+      ],
+      "car_parking_ids_sorted": [
+        "fac_sea_lot_104"
+      ],
+      "expected_distances_m_approx": {
+        "fac_osm_bike_103": 23.47,
+        "fac_kcm_stop_101": 56.10,
+        "fac_sea_lot_104": 129.62,
+        "fac_st_link_102": 239.86
+      }
+    }
+  },
+  "get_destination_accessibility_empty": {
+    "place_id": "sal_osm_node_900007",
+    "destination": [47.7085, -122.3235],
+    "radius_m": 500.0,
+    "expected_result": {
+      "place_id": "sal_osm_node_900007",
+      "status": "empty",
+      "radius_m": 500.0,
+      "distance_unit": "meters",
+      "transit_stops": [],
+      "bicycle_parking": [],
+      "car_parking": []
+    }
+  },
+  "get_destination_accessibility_invalid_coords": {
+    "place_id": "sal_osm_node_900004",
+    "destination": [null, null],
+    "radius_m": 500.0,
+    "expected_result": {
+      "place_id": "sal_osm_node_900004",
+      "status": "invalid_coordinates",
+      "radius_m": 500.0,
+      "distance_unit": "meters",
+      "transit_stops": [],
+      "bicycle_parking": [],
+      "car_parking": []
+    }
+  }
+}
