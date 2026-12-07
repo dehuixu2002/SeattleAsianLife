@@ -188,7 +188,7 @@ export function SearchFilterBar({
           <input
             type="text"
             name="cuisine"
-            placeholder="e.g. sushi or dim sum"
+            placeholder="e.g. noodles or bakery"
             value={params.cuisine ?? ""}
             onChange={(event) =>
               onParamsChange({ ...params, cuisine: event.target.value })
@@ -248,7 +248,7 @@ export function SearchFilterBar({
           />
           {radiusError ? (
             <span className="sal-field-error" role="status">
-              {radiusError}
+              {radiusError} The previous radius is still active.
             </span>
           ) : null}
         </label>
