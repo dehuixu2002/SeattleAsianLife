@@ -1,0 +1,120 @@
+"""Load a local snapshot store once at application startup."""
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from os import environ
+
+import pandas as pd
+
+from SeattleAsianLife.models import (
+    INSPECTIONS_COLUMNS,
+    INSPECTIONS_DTYPES,
+    MATCHES_COLUMNS,
+    MATCHES_DTYPES,
+    PLACES_COLUMNS,
+    PLACES_DTYPES,
+    DataLoadError,
+    InspectionHistoryResult,
+    InspectionSummary,
+    validate_required_columns,
+)
+from SeattleAsianLife.transportation_data import (
+    clean_transportation_facilities,
+    load_transportation_facilities,
+)
+
+from .schemas import Dataset, DatasetKey
+
+DATASET_LABELS: dict[DatasetKey, str] = {
+    "places": "Places",
+    "inspections": "King County inspections",
+    "metro_gtfs": "King County Metro",
+    "sound_transit_gtfs": "Sound Transit",
+    "seattle_bike": "Seattle bike parking",
+    "seattle_offstreet": "Seattle off-street parking",
+    "seattle_street": "Seattle street parking",
+    "osm_parking": "OpenStreetMap parking",
+}
+
+
+@dataclass(frozen=True)
+class InspectionReader:
+    history: Callable[[str], InspectionHistoryResult]
+    latest: Callable[[str], InspectionSummary]
+
+
+@dataclass
+class SnapshotStore:
+    places: pd.DataFrame | None = None
+    facilities: pd.DataFrame | None = None
+    inspections: InspectionReader | None = None
+    source_availability: dict[str, str | dict[str, str]] = field(default_factory=dict)
+    datasets: dict[DatasetKey, Dataset] = field(default_factory=dict)
+
+
+def _canonical_csv(path: str, dtypes: dict[str, str], columns: tuple[str, ...]) -> pd.DataFrame:
+    frame = pd.read_csv(path, dtype=dtypes, keep_default_na=False, na_values=[""])
+    validate_required_columns(frame, columns, "API snapshot")
+    return frame
+
+
+def _load_inspections(store: SnapshotStore, records: str, links: str) -> None:
+    # This optional module is supplied by the inspections workstream (#36).
+    try:
+        from SeattleAsianLife.inspections import get_inspection_history, get_latest_inspection
+    except ModuleNotFoundError as exc:
+        if exc.name != "SeattleAsianLife.inspections":
+            raise
+        store.datasets["inspections"] = Dataset(
+            source_key="inspections", label=DATASET_LABELS["inspections"], status="not_loaded",
+            note="Inspection query functions are pending integration.",
+        )
+        return
+
+    inspections = _canonical_csv(records, INSPECTIONS_DTYPES, INSPECTIONS_COLUMNS)
+    matches = _canonical_csv(links, MATCHES_DTYPES, MATCHES_COLUMNS)
+    store.inspections = InspectionReader(
+        history=lambda place_id: get_inspection_history(place_id, inspections, matches),
+        latest=lambda place_id: get_latest_inspection(place_id, inspections, matches),
+    )
+    store.datasets["inspections"] = Dataset(
+        source_key="inspections", label=DATASET_LABELS["inspections"], status="loaded",
+        record_count=len(inspections),
+    )
+
+
+def load_snapshots() -> SnapshotStore:
+    """Read configured canonical local files without downloading data."""
+    store = SnapshotStore()
+    if path := environ.get("SEATTLEASIANLIFE_PLACES_CSV"):
+        try:
+            store.places = _canonical_csv(path, PLACES_DTYPES, PLACES_COLUMNS)
+            store.datasets["places"] = Dataset(
+                source_key="places", label=DATASET_LABELS["places"], status="loaded",
+                record_count=len(store.places),
+            )
+        except (DataLoadError, OSError, ValueError) as exc:
+            store.datasets["places"] = Dataset(
+                source_key="places", label=DATASET_LABELS["places"], status="error",
+                note=f"Canonical places CSV failed to load ({type(exc).__name__}).",
+            )
+    if path := environ.get("SEATTLEASIANLIFE_FACILITIES_CSV"):
+        try:
+            raw, _ = load_transportation_facilities(path, "normalized_csv")
+            store.facilities, _ = clean_transportation_facilities(raw)
+        except (DataLoadError, OSError, ValueError):
+            store.source_availability = {
+                key: "error" for key in ("transit", "bicycle_parking", "car_parking")
+            }
+
+    records = environ.get("SEATTLEASIANLIFE_INSPECTIONS_CSV")
+    links = environ.get("SEATTLEASIANLIFE_MATCHES_CSV")
+    if records and links:
+        try:
+            _load_inspections(store, records, links)
+        except (DataLoadError, OSError, ValueError):
+            store.datasets["inspections"] = Dataset(
+                source_key="inspections", label=DATASET_LABELS["inspections"], status="error",
+                note="The canonical inspection or match snapshot failed to load.",
+            )
+    return store

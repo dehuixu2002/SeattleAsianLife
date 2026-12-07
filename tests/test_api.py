@@ -1,0 +1,222 @@
+"""Exercise v1 routes with offline, canonical Final Project fixtures."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from SeattleAsianLife.models import INSPECTION_DISCLAIMER
+
+pytest.importorskip("httpx", reason="install .[api,dev] for HTTP contract tests")
+pytest.importorskip("fastapi", reason="install .[api,dev] for HTTP contract tests")
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from SeattleAsianLife.api.app import create_app  # noqa: E402
+from SeattleAsianLife.api.dependencies import (  # noqa: E402
+    InspectionReader,
+    SnapshotStore,
+    load_snapshots,
+)
+
+FIXTURES = Path(__file__).parent / "fixtures"
+PLACE_ID = "sal_osm_node_900001"
+API = "/api/v1"
+
+
+@pytest.fixture
+def client(monkeypatch):
+    monkeypatch.setenv("SEATTLEASIANLIFE_PLACES_CSV", str(FIXTURES / "sample_places_clean.csv"))
+    monkeypatch.setenv("SEATTLEASIANLIFE_FACILITIES_CSV", str(FIXTURES / "sample_facilities.csv"))
+    monkeypatch.delenv("SEATTLEASIANLIFE_INSPECTIONS_CSV", raising=False)
+    monkeypatch.delenv("SEATTLEASIANLIFE_MATCHES_CSV", raising=False)
+    store = load_snapshots()
+    store.source_availability = {"bicycle_parking": "not_loaded"}
+    store.facilities = store.facilities.loc[store.facilities["facility_type"] != "bicycle_rack"]
+    inspection = {
+        "inspection_id": "PFE-SYN-1001__PFE-SER-2026-01__0",
+        "establishment_id": "PFE-SYN-1001",
+        "inspection_serial_num": "PFE-SER-2026-01",
+        "business_name": "SYNTHETIC: U-DISTRICT NOODLE HOUSE",
+        "inspection_date": "2026-08-14",
+        "inspection_result": "Satisfactory",
+        "violations": [{
+            "violation_type": "RED", "violation_description": "Synthetic cold holding note",
+            "violation_points": 5.0,
+        }],
+        "inspection_score": None,
+        "zip_code": "98105",
+        "source": "Public Health - Seattle & King County",
+    }
+
+    def fields(place_id):
+        return {
+            "place_id": place_id, "status": "available", "match_status": "confirmed",
+            "disclaimer": INSPECTION_DISCLAIMER, "source": inspection["source"],
+            "establishment_id": inspection["establishment_id"],
+        }
+
+    store.inspections = InspectionReader(
+        history=lambda ident: {**fields(ident), "inspections": [inspection]},
+        latest=lambda ident: {**fields(ident), "latest_inspection": inspection},
+    )
+    with TestClient(create_app(lambda: store)) as http:
+        yield http
+
+
+def test_search_detail_inspections_and_accessibility_contract(client):
+    search = client.get(f"{API}/places", params={"cuisine": "chinese", "max_price": 20})
+    assert search.status_code == 200
+    body = search.json()
+    place = body["places"][0]
+    assert body["distance_unit"] == "meters"
+    assert body["total_count"] == 2 and body["returned_count"] == 2
+    assert body["origin"] is None and body["distance_caveat"] is None
+    assert place["place_id"] == PLACE_ID
+    path = f"{API}/places/{place['place_id']}"
+
+    detail = client.get(path)
+    assert detail.status_code == 200
+    assert detail.json()["place"] == place
+    assert detail.json()["accessibility_summary"] is None
+    latest = detail.json()["inspection_summary"]["latest_inspection"]
+
+    history = client.get(f"{path}/inspections")
+    assert history.status_code == 200
+    assert history.json()["inspections"] == [latest]
+    assert history.json()["match_status"] == "confirmed"
+    assert history.json()["disclaimer"] == INSPECTION_DISCLAIMER
+    assert history.json()["latest_inspection"] is None
+    assert latest["inspection_score"] is None
+
+    access = client.get(f"{path}/accessibility")
+    assert access.status_code == 200
+    assert access.json()["place_id"] == PLACE_ID
+    assert access.json()["transit_stops"]
+    assert access.json()["car_parking"] == []
+    assert access.json()["source_availability"]["bicycle_parking"]["status"] == "not_loaded"
+    assert access.json()["source_availability"]["car_parking"]["nearby_count"] == 0
+    for response in (search, detail, history, access):
+        json.dumps(response.json(), allow_nan=False)
+
+
+def test_legacy_parking_needs_opt_in_without_fabricating_eligibility(client):
+    path = f"{API}/places/{PLACE_ID}/accessibility"
+    default = client.get(path, params={"mode": "driving"}).json()
+    assert default["status"] == "empty" and default["car_parking"] == []
+    opt_in = client.get(path, params={
+        "mode": "driving", "include_unverified_parking": True, "include_restricted_parking": False,
+    }).json()
+    assert opt_in["status"] == "available"
+    assert opt_in["source_availability"]["car_parking"]["nearby_count"] == 1
+    garage, = opt_in["car_parking"]
+    assert garage["distance_m"] > 0
+    eligibility_fields = {
+        "access_status", "verification_status", "pricing_status", "source_provenance",
+    }
+    assert eligibility_fields.isdisjoint(garage)
+
+
+def test_pagination_keeps_total_and_returns_an_empty_page(client):
+    first = client.get(f"{API}/places", params={"limit": 1, "offset": 1}).json()
+    empty = client.get(f"{API}/places", params={"limit": 1, "offset": 200}).json()
+    assert first["status"] == "results" and first["returned_count"] == 1
+    assert empty["status"] == "empty" and empty["returned_count"] == 0
+    assert first["total_count"] == empty["total_count"] == 7
+
+
+@pytest.mark.parametrize(("suffix", "params"), [
+    ("", {"origin_lat": 0}),
+    ("", {"max_distance_m": 0}),
+    ("", {"origin_lon": 181, "origin_lat": 0}),
+    ("", {"max_price": "nan"}),
+    ("", {"limit": 0}),
+    ("", {"offset": -1}),
+    (f"/{PLACE_ID}/accessibility", {"mode": "bus"}),
+    (f"/{PLACE_ID}/accessibility", {"radius_m": 5001}),
+    (f"/{PLACE_ID}/accessibility", {"radius_m": -1}),
+    (f"/{PLACE_ID}/accessibility", {"include_unverified_parking": "sometimes"}),
+])
+def test_invalid_query_returns_structured_422(client, suffix, params):
+    response = client.get(f"{API}/places{suffix}", params=params)
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "INVALID_QUERY_PARAMETERS"
+    assert response.json()["error"]["details"]
+
+
+@pytest.mark.parametrize("suffix", ["", "/inspections", "/accessibility"])
+def test_unknown_place_returns_404(client, suffix):
+    response = client.get(f"{API}/places/not-a-place{suffix}")
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "PLACE_NOT_FOUND"
+
+
+def test_missing_places_returns_503_and_readiness_is_still_reported():
+    calls = []
+
+    def unloaded():
+        calls.append(True)
+        return SnapshotStore()
+
+    with TestClient(create_app(unloaded)) as http:
+        assert http.get(f"{API}/places").status_code == 503
+        assert http.get(f"{API}/places/{PLACE_ID}/inspections").status_code == 503
+        assert http.get(f"{API}/health").json()["status"] == "degraded"
+        data = http.get(f"{API}/data-status").json()
+        assert data["status"] == "unavailable" and len(data["sources"]) == 8
+    assert calls == [True]
+
+
+def test_missing_inspections_and_transportation_remain_unavailable(monkeypatch):
+    monkeypatch.setenv("SEATTLEASIANLIFE_PLACES_CSV", str(FIXTURES / "sample_places_clean.csv"))
+    for source in ("FACILITIES", "INSPECTIONS", "MATCHES"):
+        monkeypatch.delenv(f"SEATTLEASIANLIFE_{source}_CSV", raising=False)
+    with TestClient(create_app()) as http:
+        path = f"{API}/places/{PLACE_ID}"
+        history = http.get(f"{path}/inspections").json()
+        assert history["status"] == "unavailable" and history["inspections"] == []
+        assert history["disclaimer"] == INSPECTION_DISCLAIMER
+        assert http.get(f"{path}/accessibility").json()["status"] == "unavailable"
+        health = http.get(f"{API}/health").json()
+        assert health["status"] == "ok" and health["api_version"] == "v1"
+        data = http.get(f"{API}/data-status").json()
+        assert data["status"] == "partial"
+        places = next(source for source in data["sources"] if source["source_key"] == "places")
+        assert places["status"] == "loaded" and places["record_count"] == 7
+        assert places["retrieved_at"] is None
+
+
+def test_api_exposes_response_schemas(client):
+    paths = client.get("/openapi.json").json()["paths"]
+    for suffix in ("", "/{place_id}", "/{place_id}/inspections", "/{place_id}/accessibility"):
+        schema = paths[f"{API}/places{suffix}"]["get"]["responses"]["200"]
+        assert "$ref" in schema["content"]["application/json"]["schema"]
+    errors = paths[f"{API}/places"]["get"]["responses"]["422"]
+    assert errors["content"]["application/json"]["schema"]["$ref"].endswith("/ErrorEnvelope")
+
+
+def test_non_finite_inspection_data_returns_a_structured_503(client):
+    store = client.app.state.snapshots
+    reader = store.inspections
+
+    def invalid_history(place_id):
+        history = reader.history(place_id)
+        history["inspections"] = [{**history["inspections"][0], "inspection_score": float("inf")}]
+        return history
+
+    store.inspections = InspectionReader(history=invalid_history, latest=reader.latest)
+    response = client.get(f"{API}/places/{PLACE_ID}/inspections")
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "INVALID_SOURCE_DATA"
+
+
+def test_invalid_places_snapshot_is_reported_at_startup(monkeypatch, tmp_path):
+    path = tmp_path / "bad-places.csv"
+    path.write_text("place_id\none\n", encoding="utf-8")
+    monkeypatch.setenv("SEATTLEASIANLIFE_PLACES_CSV", str(path))
+    with TestClient(create_app()) as http:
+        assert http.get(f"{API}/places").status_code == 503
+        sources = http.get(f"{API}/data-status").json()["sources"]
+        assert next(source for source in sources if source["source_key"] == "places")[
+            "status"
+        ] == "error"
