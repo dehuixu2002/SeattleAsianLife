@@ -52,7 +52,11 @@ export function usePlaceSearch(
       }));
 
       try {
-        const result = await client.searchPlaces(targetParams, {
+        const cuisine = targetParams.cuisine?.normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
+        const requestParams = cuisine === "dim sum" || cuisine === "dim_sum"
+          ? { ...targetParams, cuisine: "dim_sum" }
+          : targetParams;
+        const result = await client.searchPlaces(requestParams, {
           signal: controller.signal,
         });
         if (controller.signal.aborted) {

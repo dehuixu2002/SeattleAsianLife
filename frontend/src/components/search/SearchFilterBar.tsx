@@ -188,7 +188,7 @@ export function SearchFilterBar({
           <input
             type="text"
             name="cuisine"
-            placeholder="e.g. chinese, noodles"
+            placeholder="e.g. sushi or dim sum"
             value={params.cuisine ?? ""}
             onChange={(event) =>
               onParamsChange({ ...params, cuisine: event.target.value })
