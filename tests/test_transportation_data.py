@@ -139,6 +139,28 @@ def test_offstreet_deduplication_zero_stalls_and_operator_fallback(tmp_path):
     }
 
 
+@pytest.mark.parametrize("unknown_first", [True, False])
+def test_unclassified_offstreet_record_does_not_hide_classified_duplicate(tmp_path, unknown_first):
+    shared = {
+        "FAC_NAME": "Pine Garage", "DEA_FACILITY_ADDRESS": "123 Pine St", "DEA_STALLS": 25,
+    }
+    unknown = _feature({**shared, "OBJECTID": 1, "FAC_TYPE": None})
+    garage = _feature({**shared, "OBJECTID": 2, "FAC_TYPE": "GARAGE"})
+    duplicate = _feature({**shared, "OBJECTID": 3, "FAC_TYPE": "GARAGE"})
+    records = [unknown, garage] if unknown_first else [garage, unknown]
+    raw, _ = load_transportation_facilities(
+        _geojson(tmp_path, [*records, duplicate]), "seattle_offstreet",
+    )
+
+    clean, review = clean_transportation_facilities(raw)
+    assert clean["source_id"].tolist() == ["2"]
+    assert clean["facility_type"].tolist() == ["parking_garage"]
+    assert dict(zip(review["source_id"], review["review_reason"])) == {
+        "1": "unknown facility type",
+        "3": "duplicate facility",
+    }
+
+
 def test_street_midpoint_and_no_parking_filter(tmp_path):
     path = _geojson(tmp_path, [
         _feature({"OBJECTID": 1, "UNITDESC": "First Ave", "PARKING_CATEGORY": "Paid Parking",
