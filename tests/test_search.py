@@ -206,3 +206,44 @@ def test_multivalued_semicolon_cuisine_token_matching(places):
         "sal_osm_node_910001",
     ]
     json.dumps(combined, allow_nan=False)
+
+
+@pytest.fixture
+def cuisine_places(places):
+    tokens = {
+        "single": "sushi",
+        "multiple": "japanese;sushi",
+        "prefix": "japanese;sushi_bar",
+        "suffix": "japanese;vegan_sushi",
+        "canonical_dim_sum": "chinese;dim_sum",
+        "literal_dim_sum": "chinese;dim sum",
+    }
+    template = places.iloc[0].to_dict()
+    return pd.DataFrame([
+        {**template, "place_id": place_id, "cuisine": value}
+        for place_id, value in tokens.items()
+    ]).astype(PLACES_DTYPES)
+
+
+def test_sushi_matches_one_complete_token_in_single_and_multi_value_rows(cuisine_places):
+    result = search_places(cuisine_places, cuisine="  ＳＵＳＨＩ  ", category="restaurant",
+                           max_price=20)
+    assert [place["place_id"] for place in result["places"]] == ["single", "multiple"]
+
+
+@pytest.mark.parametrize("cuisine", ["sushi;japanese", "sushi,japanese", "sushi japanese"])
+def test_delimited_or_multiword_cuisine_queries_remain_one_literal_token(cuisine_places, cuisine):
+    assert search_places(cuisine_places, cuisine=cuisine)["status"] == "empty"
+
+
+def test_cuisine_list_is_still_an_invalid_query(cuisine_places):
+    assert search_places(cuisine_places, cuisine=["sushi", "japanese"])["status"] == "error"
+
+
+@pytest.mark.parametrize(("query", "place_id"), [
+    ("dim_sum", "canonical_dim_sum"),
+    (" Dim   sum ", "literal_dim_sum"),
+])
+def test_dim_sum_spellings_are_distinct_tokens_in_python(cuisine_places, query, place_id):
+    result = search_places(cuisine_places, cuisine=query)
+    assert [place["place_id"] for place in result["places"]] == [place_id]
