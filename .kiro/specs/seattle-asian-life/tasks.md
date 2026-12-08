@@ -41,17 +41,26 @@
 
 **Owner:** Wentao Yan (`Yan15T`)
 
-- [ ] **TASK-A1 — Implement Shared Loaders & Place Data Acquisition (`data_loader.py`)**
+- [x] **TASK-A1 — Implement Shared Loaders & Place Data Acquisition (`data_loader.py`)**
   - **Related Requirements:** REQ-F-01, REQ-D-01, REQ-D-02, REQ-E-01
   - **Related Issues:** #12, #9, #28
   - **Files:** `src/SeattleAsianLife/data_loader.py`, `tests/test_data_loader.py`
   - **Acceptance Criteria:** Implements `read_csv_records`, shared JSON helpers, and `load_places` (optionally reusing `data/raw/osm/Seattle.osm.pbf`), preserving leading zeros and raising `DataLoadError` on invalid inputs.
 
-- [ ] **TASK-A2 — Implement Place Cleaning, Classification & Deduplication (`data_processing.py`)**
+- [x] **TASK-A2 — Implement Place Cleaning, Classification & Deduplication (`data_processing.py`)**
   - **Related Requirements:** REQ-F-02, REQ-F-12, REQ-D-02, REQ-E-01
   - **Related Issues:** #12, #7, #9, #28
   - **Files:** `src/SeattleAsianLife/data_processing.py`, `tests/test_data_processing.py`
   - **Acceptance Criteria:** Implements `normalize_text`, `normalize_address`, and `clean_places`; preserves `pd.NA`; flags invalid/duplicate rows into `flagged_review_df`.
+
+**Production enhancement evidence (PR #33):** Shared loaders now retain invalid
+JSON booleans for review, verify snapshot checksums/provenance and wrap conversion
+overflow. Place publication uses one atomic manifest; duplicate selection is
+deterministic with conflict quarantine. Optional offline PBF extraction, explicit
+Asian-evidence triage, actual Seattle-boundary validation and synthetic regression
+tests are implemented. See [pipeline](../../../docs/place_data_processing.md) and
+[real-data validation](../../../docs/place_data_validation.md). Parking resolution,
+inspection entity matching and search implementation remain with their owners.
 
 ### Workstream B — Food Inspection and Entity Matching (`feature/inspections` — Unchanged)
 

@@ -74,9 +74,11 @@ secrets.toml
 # Jupyter Notebook checkpoints
 .ipynb_checkpoints/
 
-# Large downloaded raw datasets (keep small synthetic fixtures under tests/fixtures/)
-data/raw/
+# Production data stays local; only documentation and synthetic fixtures are tracked.
+data/raw/*
+!data/raw/README.md
 data/processed/
+data/curation/
 *.parquet
 *.sqlite
 *.db
