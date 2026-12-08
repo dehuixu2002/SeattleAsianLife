@@ -144,3 +144,30 @@ def test_move_history_keeps_each_event_address_and_result():
         ("500 Pine Ave", "Unsatisfactory"),
         ("10 Main St", "Satisfactory"),
     ]
+
+
+def test_non_finite_inspection_values_are_safe_for_strict_json_serialization():
+    inspections = _event_rows()
+    inspections.loc[:, "inspection_score"] = float("inf")
+    inspections.loc[0, "violation_points"] = float("-inf")
+
+    history = get_inspection_history("p1", inspections, _confirmed_match())
+    serialized = json.dumps(history, allow_nan=False)
+
+    assert history["status"] == "available"
+    assert history["inspections"][0]["inspection_score"] is None
+    assert any(
+        violation["violation_points"] is None
+        for violation in history["inspections"][0]["violations"]
+    )
+    assert "Infinity" not in serialized
+
+
+def test_missing_source_pd_na_falls_back_without_error():
+    inspections = _event_rows()
+    inspections["source"] = pd.Series([pd.NA, pd.NA], dtype="object")
+
+    history = get_inspection_history("p1", inspections, _confirmed_match())
+
+    assert history["status"] == "available"
+    assert history["inspections"][0]["source"] == "Public Health - Seattle & King County"

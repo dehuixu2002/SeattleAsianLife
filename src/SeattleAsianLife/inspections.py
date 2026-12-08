@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+from numbers import Real
 from typing import Any
 
 import pandas as pd
@@ -20,7 +22,11 @@ SOURCE = "Public Health - Seattle & King County"
 
 
 def _value(value: Any) -> Any:
-    return None if pd.isna(value) else value.item() if hasattr(value, "item") else value
+    if pd.isna(value):
+        return None
+    if isinstance(value, Real) and not math.isfinite(value):
+        return None
+    return value.item() if hasattr(value, "item") else value
 
 
 _EVENT_FIELDS = (
@@ -81,6 +87,7 @@ def _events(rows: pd.DataFrame) -> tuple[list[InspectionEvent], bool]:
         ordered = ordered.sort_values("_stable_sort", kind="stable")
         first = ordered.iloc[0]
         date = pd.to_datetime(first.inspection_date, errors="coerce")
+        source = _value(first.source)
         violations = [
             {
                 "violation_type": _value(row.violation_type),
@@ -99,7 +106,7 @@ def _events(rows: pd.DataFrame) -> tuple[list[InspectionEvent], bool]:
             "inspection_date": date.strftime("%Y-%m-%d") if not pd.isna(date) else "",
             "inspection_result": str(first.inspection_result),
             "violations": violations,
-            "source": str(first.source or SOURCE),
+            "source": str(SOURCE if source is None else source),
         }
         for field in (
             "address",
