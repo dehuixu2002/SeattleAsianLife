@@ -77,6 +77,62 @@ FacilityType = Literal[
     "street_parking",
 ]
 
+PARKING_V2_FACILITY_TYPES: tuple[str, ...] = (
+    *FACILITY_TYPES,
+    "offstreet_parking_unknown",
+)
+ProposedFacilityType = Literal[
+    "bus_stop",
+    "light_rail_station",
+    "bicycle_rack",
+    "car_parking_lot",
+    "parking_garage",
+    "street_parking",
+    "offstreet_parking_unknown",
+]
+
+PARKING_ACCESS_STATUSES: tuple[str, ...] = (
+    "public",
+    "permissive",
+    "customers",
+    "permit",
+    "private",
+    "prohibited",
+    "unknown",
+)
+ParkingAccessStatus = Literal[
+    "public",
+    "permissive",
+    "customers",
+    "permit",
+    "private",
+    "prohibited",
+    "unknown",
+]
+
+PARKING_VERIFICATION_STATUSES: tuple[str, ...] = (
+    "source_verified",
+    "cross_source_matched",
+    "manually_verified",
+    "unverified",
+    "conflict_flagged",
+)
+ParkingVerificationStatus = Literal[
+    "source_verified",
+    "cross_source_matched",
+    "manually_verified",
+    "unverified",
+    "conflict_flagged",
+]
+
+PARKING_PRICING_STATUSES: tuple[str, ...] = (
+    "paid",
+    "free",
+    "free_with_validation",
+    "unknown",
+)
+ParkingPricingStatus = Literal["paid", "free", "free_with_validation", "unknown"]
+
 TRANSPORTATION_MODES: tuple[str, ...] = (
     "walking",
     "cycling",
@@ -284,6 +340,24 @@ FACILITIES_DTYPES: dict[str, str] = {
     "updated_at": "string",
 }
 
+PARKING_V2_COLUMNS: tuple[str, ...] = (
+    *FACILITIES_COLUMNS,
+    "access_status",
+    "verification_status",
+    "pricing_status",
+    "source_provenance",
+    "conflict_details",
+)
+
+PARKING_V2_DTYPES: dict[str, str] = {
+    **FACILITIES_DTYPES,
+    "access_status": "string",
+    "verification_status": "string",
+    "pricing_status": "string",
+    "source_provenance": "string",
+    "conflict_details": "string",
+}
+
 
 # ---------------------------------------------------------------------------
 # TypedDict contracts (Python 3.10 inheritance separates required vs optional)
@@ -414,9 +488,20 @@ class InspectionSummary(_InspectionSummaryRequired, total=False):
     error_detail: str
 
 
+class ParkingSourceProvenance(TypedDict, total=False):
+    """Per-field multi-source provenance for SDOT and OSM parking records."""
+
+    sdot_object_id: str | None
+    sdot_buslic_id: str | None
+    osm_id: str | None
+    sdot_updated_at: str | None
+    osm_updated_at: str | None
+    notes: str | None
+
+
 class _FacilityRecordRequired(TypedDict):
     facility_id: str
-    facility_type: FacilityType
+    facility_type: FacilityType | ProposedFacilityType
     name: str
     latitude: float
     longitude: float
@@ -434,6 +519,11 @@ class FacilityRecord(_FacilityRecordRequired, total=False):
     restrictions: str | None
     route_ids: str | None
     updated_at: str | None
+    access_status: ParkingAccessStatus | None
+    verification_status: ParkingVerificationStatus | None
+    pricing_status: ParkingPricingStatus | None
+    source_provenance: ParkingSourceProvenance | None
+    conflict_details: dict[str, Any] | None
 
 
 class _NearbyFacilityRequired(_FacilityRecordRequired):
@@ -450,6 +540,11 @@ class NearbyFacilityRecord(_NearbyFacilityRequired, total=False):
     restrictions: str | None
     route_ids: str | None
     updated_at: str | None
+    access_status: ParkingAccessStatus | None
+    verification_status: ParkingVerificationStatus | None
+    pricing_status: ParkingPricingStatus | None
+    source_provenance: ParkingSourceProvenance | None
+    conflict_details: dict[str, Any] | None
 
 
 class _NearbyFacilitiesResultRequired(TypedDict):
