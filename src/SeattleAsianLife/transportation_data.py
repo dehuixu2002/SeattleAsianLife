@@ -422,6 +422,7 @@ def clean_transportation_facilities(
     seen_ids: set[str] = set()
     seen_source_ids: set[tuple[str, str]] = set()
     seen_offstreet_locations: set[tuple[str, str, str, float, float]] = set()
+    seen_unclassified_locations: set[tuple[str, str, str, float, float]] = set()
     for row in raw_facilities.reindex(columns=FACILITIES_COLUMNS).to_dict("records"):
         record = {
             key: _text(value) if FACILITIES_DTYPES[key] == "string" else value
@@ -431,6 +432,9 @@ def clean_transportation_facilities(
         identity = (record["source"], record["source_id"])
         facility_id = record["facility_id"]
         parsed_capacity = _capacity(row["capacity"])
+        known_type = record["facility_type"] in FACILITY_TYPES
+        # A row kept only for review cannot reserve a location in the clean dataset.
+        seen_locations = seen_offstreet_locations if known_type else seen_unclassified_locations
         offstreet_loc_key = None
         if (
             record["source"] == "City of Seattle / SDOT"
@@ -451,10 +455,10 @@ def clean_transportation_facilities(
         elif coordinates is None:
             reason = "invalid coordinates"
         elif facility_id in seen_ids or identity in seen_source_ids or (
-            offstreet_loc_key is not None and offstreet_loc_key in seen_offstreet_locations
+            offstreet_loc_key is not None and offstreet_loc_key in seen_locations
         ):
             reason = "duplicate facility"
-        elif record["facility_type"] not in FACILITY_TYPES:
+        elif not known_type:
             if parsed_capacity == 0:
                 reason = "zero capacity non-facility"
             else:
@@ -473,7 +477,7 @@ def clean_transportation_facilities(
             )
         if reason:
             if offstreet_loc_key is not None and reason == "unknown facility type":
-                seen_offstreet_locations.add(offstreet_loc_key)
+                seen_unclassified_locations.add(offstreet_loc_key)
             flagged.append({**row, "review_reason": reason})
     # Build from object records to keep integers exact until casting to nullable Int64.
     valid = pd.DataFrame(clean, columns=FACILITIES_COLUMNS, dtype=object).astype(FACILITIES_DTYPES)
