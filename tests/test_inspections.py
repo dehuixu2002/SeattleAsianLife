@@ -118,6 +118,7 @@ def test_conflicting_outcomes_for_one_event_are_withheld_in_any_row_order():
     assert forward["inspections"] == reversed_rows["inspections"] == []
     assert "conflicting source details" in forward["message"]
     assert forward["message"] == reversed_rows["message"]
+    json.dumps(forward, allow_nan=False)
 
 
 def test_move_history_keeps_each_event_address_and_result():
@@ -171,3 +172,61 @@ def test_missing_source_pd_na_falls_back_without_error():
 
     assert history["status"] == "available"
     assert history["inspections"][0]["source"] == "Public Health - Seattle & King County"
+
+
+def test_equivalent_integer_and_float_scores_do_not_conflict():
+    inspections = _event_rows()
+    inspections["inspection_score"] = pd.Series([8, 8.0], dtype=object)
+
+    history = get_inspection_history("p1", inspections, _confirmed_match())
+
+    assert history["status"] == "available"
+    assert len(history["inspections"]) == 1
+    assert history["inspections"][0]["inspection_score"] in (8, 8.0)
+    json.dumps(history, allow_nan=False)
+
+
+def test_missing_serials_are_withheld_without_na_event_ids_or_cross_row_merges():
+    valid = _event_rows().iloc[[0]].copy()
+    valid.loc[:, "inspection_serial_num"] = "valid-event"
+    missing = _event_rows(("Satisfactory", "Unsatisfactory"))
+    missing.loc[:, "inspection_serial_num"] = pd.Series([pd.NA, "   "], dtype="string")
+    inspections = pd.concat([valid, missing], ignore_index=True)
+
+    history = get_inspection_history("p1", inspections, _confirmed_match())
+
+    assert history["status"] == "available"
+    assert [event["inspection_serial_num"] for event in history["inspections"]] == [
+        "valid-event"
+    ]
+    assert all("<NA>" not in event["inspection_id"] for event in history["inspections"])
+    assert "missing identifiers" in history["message"]
+    json.dumps(history, allow_nan=False)
+
+
+def test_duplicate_place_id_with_conflicting_match_rows_is_order_independent():
+    matches = pd.concat(
+        [
+            _confirmed_match(),
+            pd.DataFrame(
+                [
+                    {
+                        "place_id": "p1",
+                        "establishment_id": "e2",
+                        "match_status": "confirmed",
+                        "match_method": "exact_name_address_city",
+                        "match_score": 1.0,
+                    }
+                ],
+                columns=MATCHES_COLUMNS,
+            ),
+        ],
+        ignore_index=True,
+    )
+
+    forward = get_inspection_history("p1", _event_rows(), matches)
+    reversed_rows = get_inspection_history("p1", _event_rows(), matches.iloc[::-1])
+
+    assert forward["status"] == reversed_rows["status"] == "uncertain"
+    assert forward["inspections"] == reversed_rows["inspections"] == []
+    json.dumps(forward, allow_nan=False)

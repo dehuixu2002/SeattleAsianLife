@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from decimal import Decimal, InvalidOperation
 from numbers import Real
 from typing import Any
 
@@ -44,9 +45,18 @@ _EVENT_FIELDS = (
 )
 
 
-def _canonical_event_value(value: Any) -> str | None:
+def _canonical_event_value(value: Any, field: str) -> str | None:
     if pd.isna(value):
         return None
+    if field == "inspection_score":
+        try:
+            number = Decimal(str(value))
+        except (InvalidOperation, ValueError):
+            number = None
+        if number is not None:
+            if number.is_finite():
+                return "0" if number == 0 else str(number.normalize())
+            return str(number)
     if isinstance(value, str):
         normalized = " ".join(value.casefold().split())
         return normalized or None
@@ -58,7 +68,7 @@ def _has_event_conflict(group: pd.DataFrame) -> bool:
     for field in _EVENT_FIELDS:
         if field not in group:
             continue
-        values = {_canonical_event_value(value) for value in group[field]}
+        values = {_canonical_event_value(value, field) for value in group[field]}
         values.discard(None)
         if len(values) > 1:
             return True
@@ -67,7 +77,11 @@ def _has_event_conflict(group: pd.DataFrame) -> bool:
 
 def _events(rows: pd.DataFrame) -> tuple[list[InspectionEvent], bool]:
     events: list[InspectionEvent] = []
-    withheld_conflict = False
+    serials = rows.inspection_serial_num.astype("string")
+    has_serial = serials.notna() & serials.str.strip().ne("")
+    withheld_conflict = bool((~has_serial).any())
+    rows = rows.loc[has_serial].copy()
+    rows["inspection_serial_num"] = serials.loc[has_serial]
     for (establishment, serial), group in rows.groupby(
         ["establishment_id", "inspection_serial_num"], sort=False, dropna=False
     ):
@@ -151,6 +165,14 @@ def get_inspection_history(
         if matched.empty:
             base.update(status="unavailable", message="No inspection match is available.")
             return base
+        decisions = matched[["match_status", "establishment_id"]].drop_duplicates()
+        if len(decisions) > 1:
+            base.update(
+                status="uncertain",
+                match_status="uncertain",
+                message="Multiple conflicting match records exist for this place.",
+            )
+            return base
         match = matched.iloc[0]
         status = str(match.match_status)
         base["match_status"] = status
@@ -177,7 +199,8 @@ def get_inspection_history(
         base.update(status="available" if events else "unavailable", inspections=events)
         if withheld_conflict:
             base["message"] = (
-                "Inspection events with conflicting source details were withheld."
+                "Inspection events with missing identifiers or conflicting source details "
+                "were withheld."
             )
         elif not events:
             base["message"] = "No inspection records are available for this establishment."

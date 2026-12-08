@@ -1,3 +1,4 @@
+import csv
 import json
 import os
 from datetime import datetime, timezone
@@ -7,7 +8,11 @@ import pandas as pd
 import pytest
 
 from SeattleAsianLife.inspection_processing import clean_inspections, load_inspections
-from SeattleAsianLife.models import INSPECTIONS_COLUMNS, DataLoadError
+from SeattleAsianLife.models import (
+    INSPECTIONS_COLUMNS,
+    KING_COUNTY_RAW_COLUMNS,
+    DataLoadError,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -77,3 +82,75 @@ def test_clean_flags_malformed_optional_numeric_values():
     clean, review = clean_inspections(raw)
     assert len(clean) == 5
     assert "invalid numeric inspection value" in review.review_reason.tolist()
+
+
+@pytest.mark.parametrize("suffix", [".csv", ".json", ".ndjson"])
+def test_supported_formats_preserve_valid_rows_while_reviewing_bad_scores(tmp_path, suffix):
+    records = []
+    for index, (name, zip_code, score) in enumerate(
+        [
+            ("NA", 98105, 8),
+            ("Missing ZIP Cafe", None, 8.0),
+            ("Missing Score Cafe", "98105", None),
+            ("Boolean Score Cafe", "98105", True),
+            ("Malformed Score Cafe", "98105", "bad-score"),
+            ("Non-finite Score Cafe", "98105", 1e999),
+            ("NaN Score Cafe", "98105", float("nan")),
+        ]
+    ):
+        records.append(
+            {
+                "name": name,
+                "program_identifier": f"program-{index}",
+                "inspection_date": "2026-01-01",
+                "classification": "Restaurant",
+                "address": f"{index} Pine St",
+                "city": "Seattle",
+                "zip_code": zip_code,
+                "inspection_type": "Routine",
+                "inspection_score": score,
+                "inspection_result": "Satisfactory",
+                "inspection_closed_business": False,
+                "seating_range": None,
+                "risk_category": "Low",
+                "violation_type": "",
+                "violation_description": "",
+                "violation_points": 1,
+                "grade": "A",
+                "parcel_number": None,
+                "business_id": f"est-{index}",
+                "inspection_serial_num": f"serial-{index}",
+            }
+        )
+    source = tmp_path / f"snapshot{suffix}"
+    if suffix == ".csv":
+        with source.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=KING_COUNTY_RAW_COLUMNS)
+            writer.writeheader()
+            writer.writerows(records)
+    elif suffix == ".json":
+        source.write_text(json.dumps(records), encoding="utf-8")
+    else:
+        source.write_text(
+            "\n".join(json.dumps(record) for record in records) + "\n",
+            encoding="utf-8",
+        )
+
+    raw, metadata = load_inspections(source)
+    clean, review = clean_inspections(raw)
+
+    assert metadata["record_count"] == 7
+    expected_format = {".csv": "csv", ".json": "json", ".ndjson": "ndjson"}[suffix]
+    assert metadata["format"] == expected_format
+    assert clean.business_name.tolist() == [
+        "NA",
+        "Missing ZIP Cafe",
+        "Missing Score Cafe",
+    ]
+    assert clean.loc[0, "zip_code"] == "98105"
+    assert pd.isna(clean.loc[1, "zip_code"])
+    assert clean.loc[0, "inspection_score"] == 8.0
+    assert clean.loc[1, "inspection_score"] == 8.0
+    assert pd.isna(clean.loc[2, "inspection_score"])
+    assert len(review) == 4
+    assert review.review_reason.tolist() == ["invalid numeric inspection value"] * 4

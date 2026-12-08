@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import math
 from datetime import datetime, timezone
+from numbers import Real
 from pathlib import Path
 from typing import Any
 
@@ -26,16 +28,26 @@ INSPECTION_URL = "https://data.kingcounty.gov/resource/r878-4sxa"
 
 def _read_json_records(path: Path) -> pd.DataFrame:
     """Read supported Socrata JSON arrays and JSON-lines snapshots."""
+    text = path.read_text(encoding="utf-8")
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(payload, dict):
-            payload = payload.get("data", payload.get("results", payload))
-        if isinstance(payload, list):
-            return pd.DataFrame(payload)
+        payload = json.loads(text)
     except json.JSONDecodeError:
-        pass
+        try:
+            payload = [json.loads(line) for line in text.splitlines() if line.strip()]
+        except json.JSONDecodeError as exc:
+            raise DataLoadError(f"Unable to read inspection JSON snapshot: {path}") from exc
+    if isinstance(payload, dict):
+        payload = payload.get("data", payload.get("results", payload))
+    if isinstance(payload, dict) and not any(
+        isinstance(value, (list, dict)) for value in payload.values()
+    ):
+        payload = [payload]
+    if isinstance(payload, list):
+        # Keep JSON null distinct from explicit NaN/Infinity values. Inferred
+        # float columns would collapse null and NaN before cleaning can review it.
+        return pd.DataFrame(payload, dtype=object)
     try:
-        return pd.read_json(path, lines=True, dtype=False)
+        return pd.read_json(path, dtype=False)
     except (ValueError, OSError) as exc:
         raise DataLoadError(f"Unable to read inspection JSON snapshot: {path}") from exc
 
@@ -54,14 +66,14 @@ def load_inspections(source: str | Path) -> tuple[pd.DataFrame, SourceMetadata]:
     suffix = path.suffix.lower()
     try:
         if suffix == ".csv":
-            frame = pd.read_csv(path, dtype=KING_COUNTY_RAW_DTYPES, keep_default_na=True)
+            # Read source cells as text first. Pandas' default NA vocabulary treats
+            # the literal business name "NA" as missing, and eager Float64 parsing
+            # lets one malformed score abort an otherwise usable snapshot.
+            frame = pd.read_csv(path, dtype="string", keep_default_na=False)
             fmt = "csv"
         elif suffix in (".json", ".jsonl", ".ndjson"):
             frame = _read_json_records(path)
-            for column, dtype in KING_COUNTY_RAW_DTYPES.items():
-                if column in frame.columns:
-                    frame[column] = frame[column].astype(dtype)
-            fmt = "json"
+            fmt = "json" if suffix == ".json" else "ndjson"
         else:
             raise DataLoadError(f"Unsupported inspection snapshot format: {suffix or '(none)'}")
     except DataLoadError:
@@ -69,6 +81,9 @@ def load_inspections(source: str | Path) -> tuple[pd.DataFrame, SourceMetadata]:
     except (OSError, ValueError, TypeError) as exc:
         raise DataLoadError(f"Unable to read inspection snapshot: {path}") from exc
     validate_required_columns(frame, INSPECTIONS_REQUIRED_RAW_COLUMNS, "inspections")
+    for column, dtype in KING_COUNTY_RAW_DTYPES.items():
+        if column in frame.columns and dtype == "string":
+            frame[column] = frame[column].map(_text).astype("string")
     metadata: SourceMetadata = {
         "source": INSPECTION_SOURCE,
         "format": fmt,
@@ -85,8 +100,32 @@ def load_inspections(source: str | Path) -> tuple[pd.DataFrame, SourceMetadata]:
 def _text(value: Any) -> str | None:
     if pd.isna(value):
         return None
-    result = str(value).strip()
+    if isinstance(value, Real) and not isinstance(value, bool) and math.isfinite(value):
+        numeric_value = float(value)
+        result = str(int(numeric_value)) if numeric_value.is_integer() else str(value)
+    else:
+        result = str(value).strip()
     return result or None
+
+
+def _numeric(value: Any) -> tuple[float | None, bool]:
+    """Return a finite numeric value and whether a supplied value was invalid."""
+    if value is None or value is pd.NA or value is pd.NaT:
+        return None, False
+    if isinstance(value, str) and not value.strip():
+        return None, False
+    if isinstance(value, bool) or type(value).__name__ == "bool_":
+        return None, True
+    try:
+        parsed = pd.to_numeric(value, errors="coerce")
+        if pd.isna(parsed):
+            return None, True
+        number = float(parsed)
+    except (TypeError, ValueError, OverflowError):
+        return None, True
+    if not math.isfinite(number):
+        return None, True
+    return number, False
 
 
 def clean_inspections(raw_inspections: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -112,6 +151,11 @@ def clean_inspections(raw_inspections: pd.DataFrame) -> tuple[pd.DataFrame, pd.D
             reason = "invalid inspection_date"
         serial = row["inspection_serial_num"]
         establishment = row["business_id"]
+        score, invalid_score = _numeric(source_row.get("inspection_score"))
+        points, invalid_points = _numeric(source_row.get("violation_points"))
+        if not reason and (invalid_score or invalid_points):
+            reason = "invalid numeric inspection value"
+
         # The public serial number identifies an inspection event, while each
         # source row represents one violation. Only byte-for-byte duplicate
         # normalized source records should be removed from that event.
@@ -126,22 +170,6 @@ def clean_inspections(raw_inspections: pd.DataFrame) -> tuple[pd.DataFrame, pd.D
         duplicate_number = id_counts.get(base_id, 0)
         inspection_id = f"{base_id}__{duplicate_number}"
         id_counts[base_id] = duplicate_number + 1
-        try:
-            score = pd.to_numeric(source_row.get("inspection_score"), errors="coerce")
-            points = pd.to_numeric(source_row.get("violation_points"), errors="coerce")
-            raw_score = _text(source_row.get("inspection_score"))
-            raw_points = _text(source_row.get("violation_points"))
-            if (raw_score is not None and pd.isna(score)) or (
-                raw_points is not None and pd.isna(points)
-            ):
-                review_rows.append(
-                    {**source_row.to_dict(), "review_reason": "invalid numeric inspection value"}
-                )
-                continue
-            score = None if pd.isna(score) else float(score)
-            points = None if pd.isna(points) else float(points)
-        except (TypeError, ValueError):
-            score = points = None
         clean_rows.append(
             {
                 "inspection_id": inspection_id,

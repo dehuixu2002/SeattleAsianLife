@@ -32,7 +32,9 @@ def _latest_business_observations(inspections: pd.DataFrame) -> pd.DataFrame:
     inspection location, while history retains each event's own source address.
     If multiple locations are equally recent, none is considered authoritative.
     """
-    frame = inspections[inspections.establishment_id.notna()].copy()
+    establishment_ids = inspections.establishment_id.astype("string").str.strip()
+    valid_ids = establishment_ids.notna() & establishment_ids.ne("")
+    frame = inspections.loc[valid_ids].copy()
     if frame.empty:
         frame["_name"] = pd.Series(dtype="string")
         frame["_address"] = pd.Series(dtype="string")
@@ -40,6 +42,9 @@ def _latest_business_observations(inspections: pd.DataFrame) -> pd.DataFrame:
         frame["_zip"] = pd.Series(dtype="string")
         frame["_ambiguous_location"] = pd.Series(dtype="bool")
         return frame
+    # IDs are identifiers, but surrounding whitespace is a common CSV artifact.
+    # Blank IDs cannot establish identity and must never be confirmable.
+    frame["establishment_id"] = establishment_ids.loc[valid_ids]
     frame["_name"] = frame.business_name.map(_normalize)
     frame["_address"] = frame.address.map(_address)
     frame["_city"] = frame.get("city", pd.Series("", index=frame.index)).map(_normalize)

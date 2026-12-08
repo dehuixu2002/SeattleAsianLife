@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 from SeattleAsianLife.matching import match_inspections
 
@@ -137,3 +138,67 @@ def test_equally_recent_locations_for_one_establishment_remain_uncertain():
 
     assert result.match_status == "uncertain"
     assert pd.isna(result.establishment_id)
+
+
+@pytest.mark.parametrize("establishment_id", [None, "", "   "])
+def test_missing_or_blank_establishment_ids_cannot_be_confirmed(establishment_id):
+    places = pd.DataFrame(
+        [{"place_id": "p1", "name": "Shared Cafe", "address": "123 Pike St", "city": "Seattle"}]
+    )
+    inspections = pd.DataFrame(
+        [
+            {
+                "establishment_id": establishment_id,
+                "business_name": "Shared Cafe",
+                "address": "123 Pike St",
+                "city": "Seattle",
+            }
+        ]
+    )
+
+    result = match_inspections(places, inspections).iloc[0]
+
+    assert result.match_status != "confirmed"
+    assert pd.isna(result.establishment_id)
+
+
+def test_shared_address_unit_evidence_matches_only_the_distinguishable_tenant():
+    places = pd.DataFrame(
+        [
+            {
+                "place_id": "unit-101",
+                "name": "Shared Cafe",
+                "address": "123 Pike St Unit 101",
+                "city": "Seattle",
+            },
+            {
+                "place_id": "no-unit",
+                "name": "Shared Cafe",
+                "address": "123 Pike St",
+                "city": "Seattle",
+            },
+        ]
+    )
+    inspections = pd.DataFrame(
+        [
+            {
+                "establishment_id": "tenant-101",
+                "business_name": "Shared Cafe",
+                "address": "123 Pike St Unit 101",
+                "city": "Seattle",
+            },
+            {
+                "establishment_id": "tenant-202",
+                "business_name": "Shared Cafe",
+                "address": "123 Pike St Unit 202",
+                "city": "Seattle",
+            },
+        ]
+    )
+
+    matches = match_inspections(places, inspections).set_index("place_id")
+
+    assert matches.loc["unit-101", "match_status"] == "confirmed"
+    assert matches.loc["unit-101", "establishment_id"] == "tenant-101"
+    assert matches.loc["no-unit", "match_status"] == "uncertain"
+    assert pd.isna(matches.loc["no-unit", "establishment_id"])
