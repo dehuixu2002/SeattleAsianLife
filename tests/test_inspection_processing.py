@@ -1,4 +1,6 @@
 import json
+import os
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -35,6 +37,17 @@ def test_json_loading_and_bad_source(tmp_path):
         load_inspections(bad)
     with pytest.raises(DataLoadError):
         load_inspections(tmp_path / "missing.csv")
+
+
+def test_retrieved_at_uses_local_file_mtime_in_utc_when_no_fetch_time_exists(tmp_path):
+    source = tmp_path / "snapshot.csv"
+    source.write_bytes((FIXTURES / "sample_inspections_raw.csv").read_bytes())
+    timestamp = 1_700_000_000
+    os.utime(source, (timestamp, timestamp))
+
+    _, metadata = load_inspections(source)
+
+    assert metadata["retrieved_at"] == datetime.fromtimestamp(timestamp, timezone.utc).isoformat()
 
 
 def test_clean_flags_bad_dates_and_missing_identity_without_mutation():

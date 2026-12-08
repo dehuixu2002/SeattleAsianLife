@@ -44,7 +44,9 @@ def load_inspections(source: str | Path) -> tuple[pd.DataFrame, SourceMetadata]:
     """Load a local King County CSV/JSON snapshot with IDs preserved as strings.
 
     Network retrieval is intentionally left to the acquisition workflow: tests and
-    normal application runs consume reproducible local snapshots.
+    normal application runs consume reproducible local snapshots. Because no fetch
+    time is stored with these files, ``retrieved_at`` uses the file modification
+    time expressed in UTC; it is a local snapshot timestamp proxy.
     """
     path = Path(source)
     if not path.is_file():
@@ -70,6 +72,7 @@ def load_inspections(source: str | Path) -> tuple[pd.DataFrame, SourceMetadata]:
     metadata: SourceMetadata = {
         "source": INSPECTION_SOURCE,
         "format": fmt,
+        # POSIX mtime is an epoch timestamp; make the UTC interpretation explicit.
         "retrieved_at": datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat(),
         "record_count": len(frame),
         "url": INSPECTION_URL,

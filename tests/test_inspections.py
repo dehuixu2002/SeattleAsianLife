@@ -4,7 +4,7 @@ from pathlib import Path
 import pandas as pd
 
 from SeattleAsianLife.inspections import get_inspection_history, get_latest_inspection
-from SeattleAsianLife.models import INSPECTION_DISCLAIMER
+from SeattleAsianLife.models import INSPECTION_DISCLAIMER, INSPECTIONS_COLUMNS, MATCHES_COLUMNS
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -59,3 +59,88 @@ def test_invalid_inputs_return_error_with_disclaimer():
     result = get_inspection_history("p", pd.DataFrame(), pd.DataFrame())
     assert result["status"] == "error"
     assert result["disclaimer"] == INSPECTION_DISCLAIMER
+
+
+def _event_rows(outcomes=("Satisfactory", "Satisfactory")):
+    shared = {
+        "establishment_id": "e1",
+        "inspection_serial_num": "event-1",
+        "business_name": "Moved Cafe",
+        "city": "Seattle",
+        "zip_code": "98101",
+        "inspection_date": pd.Timestamp("2026-01-01"),
+        "inspection_type": "Routine",
+        "inspection_score": 0.0,
+        "grade": "Excellent",
+        "inspection_closed_business": "No",
+        "source": "Public Health - Seattle & King County",
+    }
+    return pd.DataFrame(
+        [
+            {
+                **shared,
+                "inspection_id": f"e1__event-1__{index}",
+                "address": "500 Pine Ave",
+                "inspection_result": outcome,
+                "violation_type": violation,
+                "violation_description": f"Violation {index}",
+                "violation_points": 5.0,
+            }
+            for index, (outcome, violation) in enumerate(zip(outcomes, ("RED", "BLUE")))
+        ],
+        columns=INSPECTIONS_COLUMNS,
+    )
+
+
+def _confirmed_match():
+    return pd.DataFrame(
+        [
+            {
+                "place_id": "p1",
+                "establishment_id": "e1",
+                "match_status": "confirmed",
+                "match_method": "exact_name_address_city",
+                "match_score": 1.0,
+            }
+        ],
+        columns=MATCHES_COLUMNS,
+    )
+
+
+def test_conflicting_outcomes_for_one_event_are_withheld_in_any_row_order():
+    inspections = _event_rows(("Satisfactory", "Unsatisfactory"))
+    matches = _confirmed_match()
+
+    forward = get_inspection_history("p1", inspections, matches)
+    reversed_rows = get_inspection_history("p1", inspections.iloc[::-1], matches)
+
+    assert forward["status"] == reversed_rows["status"] == "unavailable"
+    assert forward["inspections"] == reversed_rows["inspections"] == []
+    assert "conflicting source details" in forward["message"]
+    assert forward["message"] == reversed_rows["message"]
+
+
+def test_move_history_keeps_each_event_address_and_result():
+    old_event = _event_rows(("Satisfactory", "Satisfactory"))
+    old_event.loc[:, "inspection_serial_num"] = "old-event"
+    old_event.loc[:, "inspection_id"] = ["e1__old-event__0", "e1__old-event__1"]
+    old_event.loc[:, "address"] = "10 Main St"
+    old_event.loc[:, "inspection_date"] = pd.Timestamp("2025-01-01")
+    new_event = _event_rows(("Unsatisfactory", "Unsatisfactory"))
+    inspections = pd.concat([old_event, new_event], ignore_index=True)
+    matches = _confirmed_match()
+
+    forward = get_inspection_history("p1", inspections, matches)
+    reversed_rows = get_inspection_history("p1", inspections.iloc[::-1], matches)
+    forward_events = [
+        (event["address"], event["inspection_result"]) for event in forward["inspections"]
+    ]
+    reversed_events = [
+        (event["address"], event["inspection_result"])
+        for event in reversed_rows["inspections"]
+    ]
+
+    assert forward_events == reversed_events == [
+        ("500 Pine Ave", "Unsatisfactory"),
+        ("10 Main St", "Satisfactory"),
+    ]

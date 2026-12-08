@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from typing import Any
 
 import pandas as pd
 
@@ -24,27 +25,72 @@ def _address(value: object) -> str:
     return " ".join(aliases.get(word, word) for word in result.split())
 
 
-def match_inspections(places: pd.DataFrame, inspections: pd.DataFrame) -> pd.DataFrame:
-    """Match places to businesses using exact normalized name/address evidence.
+def _latest_business_observations(inspections: pd.DataFrame) -> pd.DataFrame:
+    """Return latest address observations, keeping same-date conflicts ambiguous.
 
-    Exact name and address uniquely identify a confirmed match. Name-only or
-    address-only candidates are retained as uncertain; ties are never selected.
+    County establishment IDs can span moves. Matching uses the latest dated
+    inspection location, while history retains each event's own source address.
+    If multiple locations are equally recent, none is considered authoritative.
+    """
+    frame = inspections[inspections.establishment_id.notna()].copy()
+    if frame.empty:
+        frame["_name"] = pd.Series(dtype="string")
+        frame["_address"] = pd.Series(dtype="string")
+        frame["_city"] = pd.Series(dtype="string")
+        frame["_zip"] = pd.Series(dtype="string")
+        frame["_ambiguous_location"] = pd.Series(dtype="bool")
+        return frame
+    frame["_name"] = frame.business_name.map(_normalize)
+    frame["_address"] = frame.address.map(_address)
+    frame["_city"] = frame.get("city", pd.Series("", index=frame.index)).map(_normalize)
+    frame["_zip"] = frame.get("zip_code", pd.Series("", index=frame.index)).map(_normalize)
+    identity = ["_name", "_address", "_city", "_zip"]
+
+    if "inspection_date" in frame:
+        frame["_inspection_date"] = pd.to_datetime(
+            frame.inspection_date, errors="coerce", utc=True
+        )
+    else:
+        frame["_inspection_date"] = pd.NaT
+
+    observations: list[dict[str, Any]] = []
+    for _, group in frame.groupby("establishment_id", sort=False):
+        distinct = group.drop_duplicates(identity)
+        ambiguous = False
+        if len(distinct) == 1:
+            latest = distinct
+        elif group["_inspection_date"].isna().any():
+            # An undated row could be newer than any dated address observation.
+            latest = distinct
+            ambiguous = True
+        else:
+            latest_date = group["_inspection_date"].max()
+            latest = group[group["_inspection_date"] == latest_date].drop_duplicates(identity)
+            ambiguous = len(latest) != 1
+
+        for _, row in latest.iterrows():
+            observation = row.to_dict()
+            observation["_ambiguous_location"] = ambiguous
+            observations.append(observation)
+    return pd.DataFrame(observations)
+
+
+def match_inspections(places: pd.DataFrame, inspections: pd.DataFrame) -> pd.DataFrame:
+    """Match places to businesses using current, city-qualified identity evidence.
+
+    A confirmed match requires a unique latest name, street address, and city
+    observation. Known ZIP code disagreement blocks confirmation. Name-only,
+    address-only, missing-city, and tied latest-location candidates stay uncertain.
     """
     validate_required_columns(places, ("place_id", "name", "address"), "places")
     validate_required_columns(
         inspections, ("establishment_id", "business_name", "address"), "inspections"
     )
-    businesses = inspections.drop_duplicates("establishment_id").copy()
-    businesses["_name"] = businesses["business_name"].map(_normalize)
-    businesses["_address"] = businesses["address"].map(_address)
+    businesses = _latest_business_observations(inspections)
     rows = []
     for place in places.to_dict("records"):
         name, address = _normalize(place.get("name")), _address(place.get("address"))
-        exact = (
-            businesses[(businesses["_name"] == name) & (businesses["_address"] == address)]
-            if name and address
-            else businesses.iloc[0:0]
-        )
+        city, zip_code = _normalize(place.get("city")), _normalize(place.get("zip_code"))
         by_name = businesses[businesses["_name"] == name] if name else businesses.iloc[0:0]
         by_address = (
             businesses[businesses["_address"] == address] if address else businesses.iloc[0:0]
@@ -52,9 +98,40 @@ def match_inspections(places: pd.DataFrame, inspections: pd.DataFrame) -> pd.Dat
         candidate_ids = set(by_name.establishment_id.dropna()) | set(
             by_address.establishment_id.dropna()
         )
-        if not candidate_ids:
-            # A close business-name candidate with a different street number or
-            # abbreviated storefront name is reviewable, but never confirmable.
+
+        exact = businesses.iloc[0:0]
+        if name and address and city:
+            zip_matches = (
+                True
+                if not zip_code
+                else businesses["_zip"].eq("") | businesses["_zip"].eq(zip_code)
+            )
+            exact = businesses[
+                (businesses["_name"] == name)
+                & (businesses["_address"] == address)
+                & (businesses["_city"] == city)
+                & zip_matches
+            ]
+        exact_ids = set(exact.establishment_id.dropna())
+        confirmed_ids = set(
+            exact.loc[~exact["_ambiguous_location"], "establishment_id"].dropna()
+        )
+
+        if len(exact_ids) == 1 and len(confirmed_ids) == 1:
+            establishment_id = str(next(iter(confirmed_ids)))
+            status, method, score = "confirmed", "exact_name_address_city", 1.0
+        elif len(exact_ids) > 1 or exact_ids:
+            establishment_id = None
+            status, method, score = "uncertain", "ambiguous_candidates", 0.0
+        elif len(candidate_ids) > 1:
+            establishment_id = None
+            status, method, score = "uncertain", "ambiguous_candidates", 0.0
+        elif len(candidate_ids) == 1:
+            establishment_id = None
+            status, method, score = "uncertain", "partial_name_or_address", 0.68
+        else:
+            # A close name candidate with a different street number can be reviewed,
+            # but it is never confirmable from the name alone.
             for _, business in businesses.iterrows():
                 place_tokens = set(name.split())
                 business_tokens = set(business["_name"].split())
@@ -62,18 +139,15 @@ def match_inspections(places: pd.DataFrame, inspections: pd.DataFrame) -> pd.Dat
                     place_tokens <= business_tokens or business_tokens <= place_tokens
                 ):
                     candidate_ids.add(business["establishment_id"])
-        if len(exact) == 1:
-            establishment_id = str(exact.iloc[0].establishment_id)
-            status, method, score = "confirmed", "exact_name_address", 1.0
-        elif len(exact) > 1 or len(candidate_ids) > 1:
-            establishment_id = None
-            status, method, score = "uncertain", "ambiguous_candidates", 0.0
-        elif len(candidate_ids) == 1:
-            establishment_id = None
-            status, method, score = "uncertain", "partial_name_or_address", 0.68
-        else:
-            establishment_id = None
-            status, method, score = "unmatched", "none", 0.0
+            if len(candidate_ids) == 1:
+                establishment_id = None
+                status, method, score = "uncertain", "partial_name_or_address", 0.68
+            elif len(candidate_ids) > 1:
+                establishment_id = None
+                status, method, score = "uncertain", "ambiguous_candidates", 0.0
+            else:
+                establishment_id = None
+                status, method, score = "unmatched", "none", 0.0
         rows.append(
             {
                 "place_id": place["place_id"],

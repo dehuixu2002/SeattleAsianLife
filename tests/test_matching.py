@@ -37,3 +37,103 @@ def test_missing_identity_fields_never_confirm_a_blank_candidate():
     result = match_inspections(places, inspections).iloc[0]
     assert result.match_status == "unmatched"
     assert pd.isna(result.establishment_id)
+
+
+def test_same_normalized_name_and_street_in_another_city_is_not_confirmed():
+    places = pd.DataFrame(
+        [{"place_id": "p1", "name": "Same Cafe", "address": "10 Main St", "city": "Seattle"}]
+    )
+    inspections = pd.DataFrame(
+        [
+            {
+                "establishment_id": "e_tacoma",
+                "business_name": "SAME CAFE",
+                "address": "10 Main Street",
+                "city": "Tacoma",
+            }
+        ]
+    )
+
+    result = match_inspections(places, inspections).iloc[0]
+
+    assert result.match_status == "uncertain"
+    assert pd.isna(result.establishment_id)
+
+
+def test_latest_location_matching_is_independent_of_source_row_order():
+    places = pd.DataFrame(
+        [
+            {
+                "place_id": "current",
+                "name": "Moved Cafe",
+                "address": "500 Pine Avenue",
+                "city": "Seattle",
+                "zip_code": "98101",
+            },
+            {
+                "place_id": "former",
+                "name": "Moved Cafe",
+                "address": "10 Main St",
+                "city": "Seattle",
+                "zip_code": "98101",
+            },
+        ]
+    )
+    inspections = pd.DataFrame(
+        [
+            {
+                "establishment_id": "e1",
+                "business_name": "Moved Cafe",
+                "address": "10 Main St",
+                "city": "Seattle",
+                "zip_code": "98101",
+                "inspection_date": "2025-01-01",
+            },
+            {
+                "establishment_id": "e1",
+                "business_name": "Moved Cafe",
+                "address": "500 Pine Avenue",
+                "city": "Seattle",
+                "zip_code": "98101",
+                "inspection_date": "2026-01-01",
+            },
+        ]
+    )
+
+    forward = match_inspections(places, inspections).set_index("place_id")
+    reversed_rows = match_inspections(places, inspections.iloc[::-1]).set_index("place_id")
+
+    pd.testing.assert_frame_equal(forward, reversed_rows)
+    assert forward.loc["current", "match_status"] == "confirmed"
+    assert forward.loc["current", "establishment_id"] == "e1"
+    assert forward.loc["former", "match_status"] == "uncertain"
+    assert pd.isna(forward.loc["former", "establishment_id"])
+
+
+def test_equally_recent_locations_for_one_establishment_remain_uncertain():
+    places = pd.DataFrame(
+        [{"place_id": "p1", "name": "Moved Cafe", "address": "500 Pine Ave", "city": "Seattle"}]
+    )
+    inspections = pd.DataFrame(
+        [
+            {
+                "establishment_id": "e1",
+                "business_name": "Moved Cafe",
+                "address": "500 Pine Ave",
+                "city": "Seattle",
+                "inspection_date": "2026-01-01",
+            },
+            {
+                "establishment_id": "e1",
+                "business_name": "Moved Cafe",
+                "address": "500 Pine Ave",
+                "city": "Tacoma",
+                "inspection_date": "2026-01-01",
+            },
+        ]
+    )
+
+    result = match_inspections(places, inspections).iloc[0]
+
+    assert result.match_status == "uncertain"
+    assert pd.isna(result.establishment_id)

@@ -23,10 +23,63 @@ def _value(value: Any) -> Any:
     return None if pd.isna(value) else value.item() if hasattr(value, "item") else value
 
 
-def _events(rows: pd.DataFrame) -> list[InspectionEvent]:
+_EVENT_FIELDS = (
+    "establishment_id",
+    "business_name",
+    "address",
+    "city",
+    "zip_code",
+    "inspection_date",
+    "inspection_type",
+    "inspection_result",
+    "inspection_score",
+    "grade",
+    "inspection_closed_business",
+)
+
+
+def _canonical_event_value(value: Any) -> str | None:
+    if pd.isna(value):
+        return None
+    if isinstance(value, str):
+        normalized = " ".join(value.casefold().split())
+        return normalized or None
+    return str(value)
+
+
+def _has_event_conflict(group: pd.DataFrame) -> bool:
+    """Whether rows sharing an event key disagree on an event-level field."""
+    for field in _EVENT_FIELDS:
+        if field not in group:
+            continue
+        values = {_canonical_event_value(value) for value in group[field]}
+        values.discard(None)
+        if len(values) > 1:
+            return True
+    return False
+
+
+def _events(rows: pd.DataFrame) -> tuple[list[InspectionEvent], bool]:
     events: list[InspectionEvent] = []
-    for serial, group in rows.groupby("inspection_serial_num", sort=False, dropna=False):
-        first = group.iloc[0]
+    withheld_conflict = False
+    for (establishment, serial), group in rows.groupby(
+        ["establishment_id", "inspection_serial_num"], sort=False, dropna=False
+    ):
+        if _has_event_conflict(group):
+            withheld_conflict = True
+            continue
+
+        # All event-level values agree (allowing case/whitespace differences). Sort
+        # by the full row to make the representative and violation list independent
+        # of input order. Row-generated IDs are excluded because cleaning assigns
+        # their numeric suffixes in source order.
+        ordered = group.copy()
+        sort_columns = [column for column in ordered.columns if column != "inspection_id"]
+        ordered["_stable_sort"] = (
+            ordered[sort_columns].astype("string").fillna("").agg("\x1f".join, axis=1)
+        )
+        ordered = ordered.sort_values("_stable_sort", kind="stable")
+        first = ordered.iloc[0]
         date = pd.to_datetime(first.inspection_date, errors="coerce")
         violations = [
             {
@@ -34,10 +87,12 @@ def _events(rows: pd.DataFrame) -> list[InspectionEvent]:
                 "violation_description": _value(row.violation_description),
                 "violation_points": _value(row.violation_points),
             }
-            for row in group.itertuples()
+            for row in ordered.itertuples()
         ]
         event: InspectionEvent = {
-            "inspection_id": str(first.inspection_id),
+            # The event identity is establishment + source serial; row-level
+            # generated IDs can change when violation rows are reordered.
+            "inspection_id": f"{establishment}__{serial}",
             "establishment_id": str(first.establishment_id),
             "inspection_serial_num": str(serial),
             "business_name": str(first.business_name),
@@ -57,7 +112,15 @@ def _events(rows: pd.DataFrame) -> list[InspectionEvent]:
         ):
             event[field] = _value(getattr(first, field))
         events.append(event)
-    return sorted(events, key=lambda event: event["inspection_date"], reverse=True)
+    events.sort(
+        key=lambda event: (
+            event["inspection_date"],
+            event["establishment_id"],
+            event["inspection_serial_num"],
+        ),
+        reverse=True,
+    )
+    return events, withheld_conflict
 
 
 def get_inspection_history(
@@ -103,9 +166,13 @@ def get_inspection_history(
         establishment_id = str(match.establishment_id)
         base["establishment_id"] = establishment_id
         rows = inspections[inspections.establishment_id.astype("string") == establishment_id]
-        events = _events(rows)
+        events, withheld_conflict = _events(rows)
         base.update(status="available" if events else "unavailable", inspections=events)
-        if not events:
+        if withheld_conflict:
+            base["message"] = (
+                "Inspection events with conflicting source details were withheld."
+            )
+        elif not events:
             base["message"] = "No inspection records are available for this establishment."
         return base
     except Exception as exc:
