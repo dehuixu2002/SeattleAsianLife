@@ -28,6 +28,7 @@ export interface SearchResultsListProps {
   searchState: AsyncState<SearchResult>;
   selectedPlaceId: string | null;
   onSelectPlace: (placeId: string | null) => void;
+  onPageChange: (offset: number) => void;
 }
 
 /**

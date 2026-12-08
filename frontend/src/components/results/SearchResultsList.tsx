@@ -5,6 +5,7 @@ export function SearchResultsList({
   searchState,
   selectedPlaceId,
   onSelectPlace,
+  onPageChange,
 }: SearchResultsListProps) {
   if (searchState.status === "loading" && !searchState.data) {
     return (
@@ -48,10 +49,15 @@ export function SearchResultsList({
     );
   }
 
+  const offset = result.offset ?? 0;
+  const limit = result.limit;
+  const isLoading = searchState.status === "loading";
+  const hasNextPage = limit != null && offset + limit < result.total_count;
+
   return (
     <section className="sal-panel" aria-label="Search results">
       <h2>Places ({result.total_count})</h2>
-      {searchState.status === "loading" ? <p role="status">Refreshing search. Showing previous results.</p> : null}
+      {isLoading ? <p role="status">Refreshing search. Showing previous results.</p> : null}
       {result.places.some((place) => place.distance_m != null) ? (
         <p className="sal-muted">{result.distance_caveat || DISTANCE_CAVEAT}</p>
       ) : null}
@@ -110,6 +116,18 @@ export function SearchResultsList({
           })}
         </ul>
       )}
+      {limit != null && (offset > 0 || hasNextPage) ? (
+        <nav aria-label="Search results pagination">
+          <button type="button" disabled={isLoading || offset === 0}
+            onClick={() => onPageChange(Math.max(0, offset - limit))}>
+            Previous page
+          </button>
+          <button type="button" disabled={isLoading || !hasNextPage}
+            onClick={() => onPageChange(offset + limit)}>
+            Next page
+          </button>
+        </nav>
+      ) : null}
     </section>
   );
 }

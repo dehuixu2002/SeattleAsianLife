@@ -3,9 +3,51 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import App from "../src/App";
 import { MockPlacesApiClient, SIMULATED_ERROR_QUERY } from "../src/api";
-import { DISTANCE_CAVEAT, INSPECTION_DISCLAIMER } from "../src/types";
+import { SYNTHETIC_PLACES } from "../src/mocks/data";
+import { DISTANCE_CAVEAT, DISTANCE_UNIT, INSPECTION_DISCLAIMER } from "../src/types";
 
 describe("App shell integration", () => {
+  it("selects a place on page two and restarts pagination for a new search", async () => {
+    const user = userEvent.setup();
+    const client = new MockPlacesApiClient();
+    const place = SYNTHETIC_PLACES[0]!;
+    const records = Array.from({ length: 50 }, (_, index) => ({
+      ...place, place_id: `test-place-${index}`, name: `Test place ${index}`,
+    })).concat(place);
+    const search = vi.spyOn(client, "searchPlaces").mockImplementation(async (params = {}) => {
+      const { keyword, limit = 50, offset = 0 } = params;
+      const matches = keyword ? [place] : records;
+      const places = matches.slice(offset, offset + limit);
+      return {
+        status: places.length ? "results" : "empty", places,
+        total_count: matches.length, returned_count: places.length, limit, offset,
+        distance_unit: DISTANCE_UNIT,
+      };
+    });
+    const details = vi.spyOn(client, "getPlaceDetail");
+    render(<App apiClient={client} />);
+
+    await screen.findByText("Places (51)");
+    const keyword = screen.getByLabelText("Search keyword");
+    await user.type(keyword, "Noodle");
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    expect(search.mock.lastCall?.[0]).toMatchObject({ offset: 50, limit: 50, keyword: "" });
+    const secondPagePlace = await screen.findByRole("button", { name: /U-District Noodle House/ });
+    await user.click(secondPagePlace);
+    expect(secondPagePlace).toHaveAttribute("aria-pressed", "true");
+    expect(details).toHaveBeenCalledWith(place.place_id, expect.anything());
+    expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Previous page" }));
+    expect(search.mock.lastCall?.[0]).toMatchObject({ offset: 0, limit: 50, keyword: "" });
+    await screen.findByRole("button", { name: /Test place 0 / });
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    await screen.findByRole("button", { name: /U-District Noodle House/ });
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    expect(search.mock.lastCall?.[0]).toMatchObject({ offset: 0, limit: 50, keyword: "Noodle" });
+    await screen.findByText("Places (1)");
+  });
+
   it("renders mock banner, search bar, nullable place records, and Johnson placeholders offline", async () => {
     render(<App apiClient={new MockPlacesApiClient()} />);
 

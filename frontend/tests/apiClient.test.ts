@@ -40,6 +40,13 @@ describe("resolveApiConfig and client factory", () => {
 describe("MockPlacesApiClient", () => {
   const client = new MockPlacesApiClient();
 
+  it("excludes city-only keyword matches, like the shared Python search", async () => {
+    expect(SYNTHETIC_PLACES.every((place) => place.city === "Seattle")).toBe(true);
+    await expect(client.searchPlaces({ keyword: "Seattle" })).resolves.toMatchObject({
+      status: "empty", total_count: 0, places: [],
+    });
+  });
+
   it("matches individual tokens inside semicolon-separated cuisine tags", async () => {
     const noodles = await client.searchPlaces({ cuisine: "noodles" });
     expect(noodles.status).toBe("results");

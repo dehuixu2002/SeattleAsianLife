@@ -37,10 +37,12 @@ export function usePlaceSearch(
   const [searchState, setSearchState] =
     useState<AsyncState<SearchResult>>(INITIAL_STATE);
   const abortRef = useRef<AbortController | null>(null);
+  const submittedParams = useRef(initialParams);
 
   const runSearch = useCallback(
     async (overrideParams?: SearchPlacesParams) => {
-      const targetParams = overrideParams ?? params;
+      const targetParams = overrideParams ?? { ...params, offset: 0 };
+      submittedParams.current = targetParams;
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
@@ -105,6 +107,7 @@ export function usePlaceSearch(
     setParams,
     searchState,
     runSearch,
+    goToPage: (offset: number) => void runSearch({ ...submittedParams.current, offset }),
     resetSearch,
   };
 }

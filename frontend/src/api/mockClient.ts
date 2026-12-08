@@ -88,7 +88,7 @@ function invalidQuery(field: string, reason: string, message: string): ApiClient
 
 function matchesPlace(place: PlaceRecord, params: SearchPlacesParams): boolean {
   const keyword = normalizeText(params.keyword ?? "");
-  if (keyword && ![place.name, place.cuisine, place.address, place.city, place.category]
+  if (keyword && ![place.name, place.cuisine, place.address, place.category]
     .some((field) => field && normalizeText(field).includes(keyword))) {
     return false;
   }

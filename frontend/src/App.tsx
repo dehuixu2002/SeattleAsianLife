@@ -33,7 +33,7 @@ export function App({ apiClient }: AppProps) {
   const [parkingVisibility, setParkingVisibility] =
     useState<ParkingLayerVisibility>(DEFAULT_PARKING_LAYER_VISIBILITY);
 
-  const { params, setParams, searchState, runSearch, resetSearch } =
+  const { params, setParams, searchState, runSearch, goToPage, resetSearch } =
     usePlaceSearch(client);
   const [accessibilityParams, setAccessibilityParams] =
     useState<AccessibilityQueryParams>({});
@@ -128,6 +128,7 @@ export function App({ apiClient }: AppProps) {
           searchState={searchState}
           selectedPlaceId={activePlaceId}
           onSelectPlace={handleSelectPlace}
+          onPageChange={goToPage}
         />
 
         <div className="sal-stack">
