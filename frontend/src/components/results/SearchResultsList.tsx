@@ -1,4 +1,16 @@
-import { DISTANCE_CAVEAT, type SearchResultsListProps } from "../../types";
+import {
+  DISTANCE_CAVEAT,
+  METERS_PER_KM,
+  METERS_PER_MILE,
+  type SearchResultsListProps,
+} from "../../types";
+
+function formatDistance(distanceMeters: number): string {
+  const meters = Math.round(distanceMeters);
+  const km = (distanceMeters / METERS_PER_KM).toFixed(2);
+  const miles = (distanceMeters / METERS_PER_MILE).toFixed(2);
+  return `${meters} m (${km} km · ${miles} mi)`;
+}
 
 /** Foundation search results list owned by David Xu (`dehuixu2002`). */
 export function SearchResultsList({
@@ -101,7 +113,7 @@ export function SearchResultsList({
                   <div className="sal-muted">
                     {place.address ?? place.city ?? "Seattle"}
                     {place.distance_m !== null && place.distance_m !== undefined
-                      ? ` · ${Number(place.distance_m.toFixed(2))} ${result.distance_unit}`
+                      ? ` · ${formatDistance(place.distance_m)}`
                       : ""}
                     {place.latitude === null ||
                     place.latitude === undefined ||

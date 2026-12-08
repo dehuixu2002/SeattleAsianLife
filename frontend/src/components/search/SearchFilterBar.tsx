@@ -8,6 +8,23 @@ import {
 const RADIUS_DEBOUNCE_MS = 250;
 const STRICT_NUMBER_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)$/;
 
+export const UW_ORIGIN_PRESETS = [
+  { id: "uw-red-square", label: "UW Red Square", lat: 47.6559, lon: -122.3095 },
+  { id: "uw-allen", label: "UW Paul G. Allen Center", lat: 47.6533, lon: -122.3059 },
+  { id: "uw-odegaard", label: "UW Odegaard Library", lat: 47.6564, lon: -122.3104 },
+  { id: "uw-hub", label: "UW HUB", lat: 47.6555, lon: -122.3051 },
+] as const;
+
+function selectedPresetId(lat?: number | null, lon?: number | null): string {
+  if (lat == null || lon == null) {
+    return "";
+  }
+  const match = UW_ORIGIN_PRESETS.find(
+    (preset) => Math.abs(preset.lat - lat) < 1e-6 && Math.abs(preset.lon - lon) < 1e-6,
+  );
+  return match?.id ?? "";
+}
+
 type ParseOutcome =
   | { ok: true; value: number | null }
   | { ok: false; error: string };
@@ -49,6 +66,13 @@ export function SearchFilterBar({
   );
   const [priceError, setPriceError] = useState<string | null>(null);
 
+  const [searchRadiusText, setSearchRadiusText] = useState(() =>
+    params.max_distance_m != null && Number.isFinite(params.max_distance_m)
+      ? String(params.max_distance_m)
+      : "",
+  );
+  const [searchRadiusError, setSearchRadiusError] = useState<string | null>(null);
+
   const [radiusText, setRadiusText] = useState(() =>
     accessibilityParams.radius_m != null &&
     Number.isFinite(accessibilityParams.radius_m)
@@ -83,6 +107,47 @@ export function SearchFilterBar({
     onParamsChange({
       ...params,
       max_price: parsed.value,
+      offset: 0,
+    });
+  };
+
+  const handleOriginPresetChange = (presetId: string) => {
+    const preset = UW_ORIGIN_PRESETS.find((item) => item.id === presetId);
+    if (!preset) {
+      setSearchRadiusText("");
+      setSearchRadiusError(null);
+      onParamsChange({
+        ...params,
+        origin_lat: null,
+        origin_lon: null,
+        max_distance_m: null,
+        offset: 0,
+      });
+      return;
+    }
+    onParamsChange({
+      ...params,
+      origin_lat: preset.lat,
+      origin_lon: preset.lon,
+      offset: 0,
+    });
+  };
+
+  const handleSearchRadiusChange = (raw: string) => {
+    setSearchRadiusText(raw);
+    const parsed = parseFiniteNonNegative(raw, {
+      max: 50_000,
+      errorMessage: "Enter a search radius from 0 to 50000 m.",
+    });
+    if (!parsed.ok) {
+      setSearchRadiusError(parsed.error);
+      return;
+    }
+    setSearchRadiusError(null);
+    onParamsChange({
+      ...params,
+      max_distance_m: parsed.value,
+      offset: 0,
     });
   };
 
@@ -115,6 +180,8 @@ export function SearchFilterBar({
     clearRadiusTimer();
     setPriceText("");
     setPriceError(null);
+    setSearchRadiusText("");
+    setSearchRadiusError(null);
     setRadiusText("");
     setRadiusError(null);
     onReset();
@@ -126,7 +193,7 @@ export function SearchFilterBar({
       aria-label="Place search filters"
       onSubmit={(event) => {
         event.preventDefault();
-        if (priceError) {
+        if (priceError || searchRadiusError || radiusError) {
           return;
         }
         if (radiusTimerRef.current !== null && !radiusError) {
@@ -157,7 +224,7 @@ export function SearchFilterBar({
             placeholder="Name, address, cuisine or category"
             value={params.keyword ?? ""}
             onChange={(event) =>
-              onParamsChange({ ...params, keyword: event.target.value })
+              onParamsChange({ ...params, keyword: event.target.value, offset: 0 })
             }
           />
         </label>
@@ -171,6 +238,7 @@ export function SearchFilterBar({
               onParamsChange({
                 ...params,
                 category: event.target.value as typeof params.category,
+                offset: 0,
               })
             }
           >
@@ -191,7 +259,7 @@ export function SearchFilterBar({
             placeholder="e.g. noodles or bakery"
             value={params.cuisine ?? ""}
             onChange={(event) =>
-              onParamsChange({ ...params, cuisine: event.target.value })
+              onParamsChange({ ...params, cuisine: event.target.value, offset: 0 })
             }
           />
         </label>
@@ -236,6 +304,41 @@ export function SearchFilterBar({
         </label>
 
         <label className="sal-field">
+          <span>Starting origin</span>
+          <select
+            name="origin_preset"
+            value={selectedPresetId(params.origin_lat, params.origin_lon)}
+            onChange={(event) => handleOriginPresetChange(event.target.value)}
+          >
+            <option value="">All Seattle (no origin)</option>
+            {UW_ORIGIN_PRESETS.map((preset) => (
+              <option key={preset.id} value={preset.id}>
+                {preset.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="sal-field">
+          <span>Search radius (m)</span>
+          <input
+            type="text"
+            inputMode="decimal"
+            name="max_distance_m"
+            placeholder="Any"
+            disabled={params.origin_lat == null || params.origin_lon == null}
+            aria-invalid={searchRadiusError !== null}
+            value={searchRadiusText}
+            onChange={(event) => handleSearchRadiusChange(event.target.value)}
+          />
+          {searchRadiusError ? (
+            <span className="sal-field-error" role="status">
+              {searchRadiusError}
+            </span>
+          ) : null}
+        </label>
+
+        <label className="sal-field">
           <span>Accessibility radius (m)</span>
           <input
             type="text"
@@ -257,7 +360,12 @@ export function SearchFilterBar({
           <button
             type="submit"
             className="sal-btn sal-btn--primary"
-            disabled={isLoading || priceError !== null}
+            disabled={
+              isLoading ||
+              priceError !== null ||
+              searchRadiusError !== null ||
+              radiusError !== null
+            }
           >
             {isLoading ? "Searching..." : "Search"}
           </button>
