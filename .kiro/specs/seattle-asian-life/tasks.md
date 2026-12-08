@@ -31,7 +31,7 @@
   - **Related Requirements:** REQ-F-14, REQ-F-15, REQ-API-01, REQ-D-03, REQ-D-04, REQ-NF-02
   - **Owner:** All four members (proposed & coordinated by `dehuixu2002`)
   - **Files:** `docs/team_constitution.md`, `docs/functional_specification.md`, `docs/component_specification.md`, `docs/data_sources_and_contracts.md`, `docs/transportation_snapshots.md`, `docs/implementation_issues.md`, `.kiro/specs/seattle-asian-life/*`, `README.md`
-  - **Definition of Done:** Architecture PR ([PR #32](https://github.com/dehuixu2002/SeattleAsianLife/pull/32), `docs/architecture-update`) reviewed and confirmed by Johnson, Evan, Wentao, and David (PR #31 already merged into `main` at `4a986c9`); GitHub issue `#30` updated and new workstream issues/branches opened cleanly.
+  - **Definition of Done:** Architecture PR reviewed and explicitly confirmed by Johnson, Evan, Wentao, and David. Update issue #30 and open the workstream issues and branches. The architecture document is merged. The PR has yet to record a complete set of four confirmations. [PR #32](https://github.com/dehuixu2002/SeattleAsianLife/pull/32)
 
 ---
 
@@ -113,14 +113,15 @@ inspection entity matching and search implementation remain with their owners.
   - **Files:** `src/SeattleAsianLife/parking_enrichment.py`, `tests/test_parking_enrichment.py`
   - **Acceptance Criteria:** Re-audits all 57 high-confidence PoC matches (and 22 operator-brand+polygon matches), rejects operator-only matching, detects 1:N/N:1 and capacity/access conflicts, excludes `private`/`prohibited` from public parking recommendations, separates raw SDOT vs. OSM ODbL layers, passes offline tests without Overpass.
 
-### Workstream F — Shared React Web Foundation & Mock Contracts (`feature/web-foundation`)
+### Workstream F — Shared React Web Foundation & Mock Contracts (`feature/web-foundation`, [Issue #35](https://github.com/dehuixu2002/SeattleAsianLife/issues/35))
 
-**Proposed Owner:** David Xu (`dehuixu2002`)
+**Owner:** David Xu (`dehuixu2002`)
 
-- [ ] **TASK-WEB-01 — Initialize React + TypeScript + Vite Skeleton, Shared Types, Mock Client & Frontend CI**
+- [x] **TASK-WEB-01 — Initialize React + TypeScript + Vite Skeleton, Shared Types, Mock Client & Frontend CI**
   - **Related Requirements:** REQ-F-14, REQ-NF-02
-  - **Files:** `frontend/package.json`, `frontend/package-lock.json`, `frontend/src/types/`, `frontend/src/api/`, `.github/workflows/`
-  - **Acceptance Criteria:** Minimal runnable React + Vite + React Leaflet shell with typed DTOs matching REST API v1, switchable mock API client unblocking Johnson immediately, lockfile CI check (`npm ci`, `tsc --noEmit`, lint, Vitest, `vite build`).
+  - **Files:** `frontend/package.json`, `frontend/package-lock.json`, `frontend/src/types/`, `frontend/src/api/`, `frontend/src/mocks/data.ts`, `frontend/src/hooks/`, `frontend/src/components/`, `frontend/tests/`, `.github/workflows/frontend.yaml`, `docs/frontend_handoff.md`
+  - **Acceptance Criteria:** Minimal runnable React 19 + Vite + React Leaflet shell with strict TypeScript DTOs matching `models.py` + Architecture V2 extensions, switchable `MockPlacesApiClient` / `HttpPlacesApiClient` unblocking Johnson (`#30`) without FastAPI, offline Vitest + RTL tests, and lockfile-backed Node 22 CI (`npm ci`, `typecheck`, `lint`, `test`, `build`).
+  - **Verification:** Vitest covers the HTTP boundary (including explicit `null` Pydantic fields and serialized Python outputs), numeric input validation/debouncing, request races, and selection. Isolated headless Chrome exercised Mock and controlled proxied/absolute HTTP modes in development and production builds. [PR #37](https://github.com/dehuixu2002/SeattleAsianLife/pull/37)
 
 ### Workstream G — FastAPI REST Backend (`feature/api`)
 
@@ -129,12 +130,12 @@ inspection entity matching and search implementation remain with their owners.
 - [ ] **TASK-API-01 — Implement FastAPI Endpoints, Pydantic Validation & Startup Snapshot Cache**
   - **Related Requirements:** REQ-API-01, REQ-E-01
   - **Files:** `src/SeattleAsianLife/api/app.py`, `src/SeattleAsianLife/api/dependencies.py`, `src/SeattleAsianLife/api/schemas.py`, `pyproject.toml`
-  - **Acceptance Criteria:** Implements `GET /api/v1/places`, `/places/{place_id}`, `/places/{place_id}/inspections`, `/places/{place_id}/accessibility`, `/health`, `/data-status` wrapping Python modules cleanly with strict JSON (`allow_nan=False`), OpenAPI schema, and zero business-logic duplication.
+  - **Acceptance Criteria:** Implements `GET /api/v1/places`, `/places/{place_id}`, `/places/{place_id}/inspections`, `/places/{place_id}/accessibility`, `/health`, `/data-status` wrapping Python modules cleanly with strict JSON (`allow_nan=False`), explicit `null` tolerance matching Pydantic models, OpenAPI schema, and zero business-logic duplication. **Legacy parking adapter rule:** provide evidence-based `access_status`, `verification_status`, `pricing_status`, and applicable `source_provenance` for legacy parking records only where supported by upstream attributes (`FAC_TYPE`, `PARKING_CATEGORY`, `RPZ_ZONE`, rate fields); unsupported values must remain `unknown` or `unverified`, and facilities must never be marked unrestricted `public` merely for appearing in an upstream dataset. Meaningful default public-parking coverage depends on Parking V2 (`TASK-PARK-01`/`TASK-PARK-02`).
 
 - [ ] **TASK-API-02 — FastAPI & Error-Boundary Test Suite (`Pytest + HTTPX`)**
   - **Related Requirements:** REQ-API-01, REQ-NF-02
   - **Files:** `tests/test_api.py`
-  - **Acceptance Criteria:** Verifies validation errors (`422`), unknown `place_id` (`404`), unloaded snapshot (`503`), partial `source_availability`, strict JSON compliance, and parking restriction filters offline.
+  - **Acceptance Criteria:** Verifies validation errors (`422`), unknown `place_id` (`404`), unloaded snapshot (`503`), partial `source_availability`, strict JSON compliance, explicit `null` optional fields matching `frontend/src/api/responseValidation.ts`, and evidence-based legacy parking metadata mapping offline.
 
 ### Workstream D — React Visualization & UX (`feature/ui` — Updated)
 

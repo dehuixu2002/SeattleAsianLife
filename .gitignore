@@ -82,3 +82,11 @@ data/curation/
 *.parquet
 *.sqlite
 *.db
+
+# Frontend build outputs, local dependencies, and environment overrides
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
