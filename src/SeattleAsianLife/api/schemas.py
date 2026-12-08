@@ -36,6 +36,8 @@ class PlaceQuery(BaseModel):
 
 
 class AccessibilityQuery(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
+
     mode: TransportationMode | None = None
     radius_m: float = Field(default=500, ge=0, le=5000)
     include_restricted_parking: bool = True
@@ -136,7 +138,7 @@ class InspectionHistory(InspectionSummary):
 
 class Facility(WireModel):
     facility_id: str
-    facility_type: FacilityType
+    facility_type: FacilityType | Literal["offstreet_parking_unknown"]
     name: str
     latitude: float
     longitude: float
@@ -150,6 +152,11 @@ class Facility(WireModel):
     restrictions: str | None = None
     route_ids: str | None = None
     updated_at: str | None = None
+    access_status: str | None = None
+    verification_status: str | None = None
+    pricing_status: str | None = None
+    source_provenance: dict[str, str | None] | None = None
+    conflict_details: dict[str, object] | None = None
 
 
 class CategoryAvailability(WireModel):

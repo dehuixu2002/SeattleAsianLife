@@ -220,3 +220,71 @@ def test_invalid_places_snapshot_is_reported_at_startup(monkeypatch, tmp_path):
         assert next(source for source in sources if source["source_key"] == "places")[
             "status"
         ] == "error"
+
+
+def test_places_manifest_loading_populates_provenance_and_rejects_tampering(monkeypatch, tmp_path):
+    import pandas as pd
+
+    from SeattleAsianLife.data_processing import clean_places
+    from SeattleAsianLife.place_snapshots import publish_places
+
+    raw = pd.DataFrame(
+        [
+            {
+                "name": "Manifest Noodle House",
+                "category": "restaurant",
+                "cuisine": "chinese;noodles",
+                "source": "OpenStreetMap",
+                "source_id": "osm:node/777",
+                "latitude": 47.6578,
+                "longitude": -122.3131,
+            }
+        ]
+    )
+    clean, review = clean_places(raw)
+    manifest = publish_places(
+        tmp_path,
+        clean,
+        review,
+        {
+            "retrieved_at": "2026-12-03T21:47:21+00:00",
+            "license": "ODbL-1.0",
+            "attribution": "© OpenStreetMap contributors",
+            "source_snapshot": {"snapshot_timestamp": "2026-11-28T00:00:00Z"},
+        },
+    )
+    pointer = tmp_path / "places.manifest.json"
+    monkeypatch.delenv("SEATTLEASIANLIFE_PLACES_CSV", raising=False)
+    monkeypatch.setenv("SEATTLEASIANLIFE_PLACES_MANIFEST", str(pointer))
+
+    with TestClient(create_app()) as http:
+        search = http.get(f"{API}/places", params={"cuisine": "noodles"})
+        assert search.status_code == 200
+        assert search.json()["total_count"] == 1
+        assert search.json()["places"][0]["place_id"] == "sal_osm_node_777"
+
+        data_sources = http.get(f"{API}/data-status").json()["sources"]
+        places_src = next(s for s in data_sources if s["source_key"] == "places")
+        assert places_src["status"] == "loaded"
+        assert places_src["retrieved_at"] == "2026-12-03T21:47:21+00:00"
+        assert places_src["last_updated"] == "2026-11-28T00:00:00Z"
+        assert places_src["license"] == "ODbL-1.0"
+        assert places_src["attribution"] == "© OpenStreetMap contributors"
+
+    # Tamper published clean CSV and verify startup detects checksum mismatch.
+    (tmp_path / manifest["file"]).write_text("tampered", encoding="utf-8")
+    with TestClient(create_app()) as http:
+        assert http.get(f"{API}/places").status_code == 503
+        data_sources = http.get(f"{API}/data-status").json()["sources"]
+        places_src = next(s for s in data_sources if s["source_key"] == "places")
+        assert places_src["status"] == "error"
+
+
+def test_accessibility_nan_radius_and_cors_headers(client):
+    nan_resp = client.get(f"{API}/places/{PLACE_ID}/accessibility", params={"radius_m": "nan"})
+    assert nan_resp.status_code == 422
+    assert nan_resp.json()["error"]["code"] == "INVALID_QUERY_PARAMETERS"
+
+    cors_resp = client.get(f"{API}/health", headers={"Origin": "http://127.0.0.1:5173"})
+    assert cors_resp.status_code == 200
+    assert cors_resp.headers.get("access-control-allow-origin") == "http://127.0.0.1:5173"

@@ -8,6 +8,7 @@ from typing import Annotated
 import pandas as pd
 from fastapi import Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError, ResponseValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from SeattleAsianLife import __version__
@@ -97,6 +98,12 @@ def create_app(snapshot_loader: Callable[[], SnapshotStore] = load_snapshots) ->
         yield
 
     application = FastAPI(title="SeattleAsianLife", version="1.0.0", lifespan=lifespan)
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
+        allow_methods=["GET"],
+        allow_headers=["Accept"],
+    )
 
     @application.exception_handler(ApiError)
     async def handle_api_error(_request: Request, exc: ApiError) -> JSONResponse:
@@ -178,7 +185,9 @@ def create_app(snapshot_loader: Callable[[], SnapshotStore] = load_snapshots) ->
 
     @application.get(
         "/api/v1/places/{place_id}/accessibility",
-        response_model=Accessibility, responses={**invalid_query, **unknown_place},
+        response_model=Accessibility,
+        response_model_exclude_unset=True,
+        responses={**invalid_query, **unknown_place},
     )
     def accessibility(
         place_id: str, query: Annotated[AccessibilityQuery, Query()], store: Store,
@@ -188,14 +197,37 @@ def create_app(snapshot_loader: Callable[[], SnapshotStore] = load_snapshots) ->
             place_id, (place.get("latitude"), place.get("longitude")), store.facilities,
             mode=query.mode, radius_m=query.radius_m, source_statuses=store.source_availability,
         )
-        # Legacy records have unknown access and verification. Opt-in keeps them intact.
-        if result["car_parking"] and not query.include_unverified_parking:
-            result["car_parking"] = []
+        eligible_parking = []
+        for facility in result["car_parking"]:
+            access = facility.get("access_status")
+            verification = facility.get("verification_status")
+            if access in ("private", "prohibited"):
+                continue
+            if not query.include_restricted_parking and access in ("customers", "permit"):
+                continue
+            is_unverified = (
+                not access
+                or access == "unknown"
+                or not verification
+                or verification in ("unverified", "conflict_flagged")
+            )
+            if is_unverified and not query.include_unverified_parking:
+                continue
+            eligible_parking.append(facility)
+
+        if len(eligible_parking) != len(result["car_parking"]):
+            result["car_parking"] = eligible_parking
             if parking := result.get("source_availability", {}).get("car_parking"):
                 parking.update(
-                    status="empty", nearby_count=0, message="Legacy parking requires opt-in.",
+                    status="available" if eligible_parking else "empty",
+                    nearby_count=len(eligible_parking),
+                    message=(
+                        None
+                        if eligible_parking
+                        else "Unverified or legacy parking requires opt-in."
+                    ),
                 )
-            if not (result["transit_stops"] or result["bicycle_parking"]):
+            if not (result["transit_stops"] or result["bicycle_parking"] or eligible_parking):
                 result.update(status="empty", message="No eligible nearby facilities.")
         return dict(result)
 

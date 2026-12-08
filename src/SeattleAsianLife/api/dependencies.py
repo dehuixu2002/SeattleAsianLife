@@ -18,6 +18,7 @@ from SeattleAsianLife.models import (
     InspectionSummary,
     validate_required_columns,
 )
+from SeattleAsianLife.place_snapshots import load_place_snapshot
 from SeattleAsianLife.transportation_data import (
     clean_transportation_facilities,
     load_transportation_facilities,
@@ -86,7 +87,33 @@ def _load_inspections(store: SnapshotStore, records: str, links: str) -> None:
 def load_snapshots() -> SnapshotStore:
     """Read configured canonical local files without downloading data."""
     store = SnapshotStore()
-    if path := environ.get("SEATTLEASIANLIFE_PLACES_CSV"):
+    if manifest_path := environ.get("SEATTLEASIANLIFE_PLACES_MANIFEST"):
+        try:
+            store.places, manifest = load_place_snapshot(manifest_path)
+            snapshot_meta = manifest.get("source_snapshot")
+            last_updated = (
+                snapshot_meta.get("snapshot_timestamp")
+                if isinstance(snapshot_meta, dict)
+                else None
+            )
+            store.datasets["places"] = Dataset(
+                source_key="places",
+                label=DATASET_LABELS["places"],
+                status="loaded",
+                record_count=len(store.places),
+                last_updated=last_updated,
+                retrieved_at=manifest.get("retrieved_at"),
+                license=manifest.get("license"),
+                attribution=manifest.get("attribution"),
+            )
+        except (DataLoadError, OSError, ValueError, TypeError) as exc:
+            store.datasets["places"] = Dataset(
+                source_key="places",
+                label=DATASET_LABELS["places"],
+                status="error",
+                note=f"Place manifest failed to load ({type(exc).__name__}).",
+            )
+    elif path := environ.get("SEATTLEASIANLIFE_PLACES_CSV"):
         try:
             store.places = _canonical_csv(path, PLACES_DTYPES, PLACES_COLUMNS)
             store.datasets["places"] = Dataset(
