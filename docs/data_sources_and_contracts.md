@@ -104,6 +104,13 @@ To integrate multi-source off-street parking safely without collapsing uncertain
    - Present static `capacity` explicitly as snapshot stall capacity, never real-time open spaces.
    - Hide `unverified` parking by default in UI layers.
 
+### Inspection attribution and snapshot timestamps
+
+- Place-to-establishment confirmation requires normalized business name, street address, and city to agree. A known ZIP-code mismatch also blocks confirmation. Missing city, partial evidence, or a tie remains `uncertain` and is not used to display confirmed history.
+- An establishment that moves keeps its King County `establishment_id`. Matching uses its latest dated inspection location as the latest location observed in this source. If equally recent rows disagree about the location, or multiple locations cannot be ordered because dates are missing, the establishment remains ambiguous. After a place matches the latest observed location, history may include older events for that establishment; each event keeps the address recorded for that event, so inspections are not rewritten to the place's current address. This is continuity by source establishment ID, not a claim that the business occupied the same address throughout its history.
+- An inspection event is keyed by `establishment_id` plus `inspection_serial_num`. Rows for that event may contribute multiple violations, but they must agree on event-level details such as outcome, date, and address. If those fields conflict, the whole event is withheld from public history rather than choosing whichever row appeared first. A withheld event is not evidence of a satisfactory outcome.
+- `retrieved_at` is an ISO 8601 UTC timestamp derived from the local snapshot file's modification time (`st_mtime`) when no actual retrieval timestamp was recorded. It is a filesystem-time proxy, not proof of when King County published the data or when a download occurred; copying or touching a file can change it. When a real fetch time is available, record that instead.
+
 ---
 
 ## 4. Synthetic Fixtures & Expected Outputs (`tests/fixtures/`)
