@@ -1,5 +1,6 @@
 """Load a local snapshot store once at application startup."""
 
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from os import environ
@@ -35,6 +36,18 @@ DATASET_LABELS: dict[DatasetKey, str] = {
     "seattle_offstreet": "Seattle off-street parking",
     "seattle_street": "Seattle street parking",
     "osm_parking": "OpenStreetMap parking",
+}
+
+FACILITY_DATASET_KEYS: tuple[DatasetKey, ...] = (
+    "metro_gtfs", "sound_transit_gtfs", "seattle_bike", "seattle_offstreet",
+    "seattle_street", "osm_parking",
+)
+SEATTLE_FACILITY_DATASETS: dict[str, DatasetKey] = {
+    "bicycle_rack": "seattle_bike",
+    "car_parking_lot": "seattle_offstreet",
+    "parking_garage": "seattle_offstreet",
+    "offstreet_parking_unknown": "seattle_offstreet",
+    "street_parking": "seattle_street",
 }
 
 
@@ -84,6 +97,53 @@ def _load_inspections(store: SnapshotStore, records: str, links: str) -> None:
     )
 
 
+def _facility_dataset(source: str, facility_type: str) -> DatasetKey | None:
+    source = source.strip().casefold()
+    if source == "king county metro":
+        return "metro_gtfs"
+    if source == "sound transit":
+        return "sound_transit_gtfs"
+    if source in {"city of seattle", "city of seattle / sdot"}:
+        return SEATTLE_FACILITY_DATASETS.get(facility_type)
+    if source == "openstreetmap":
+        if facility_type == "bicycle_rack":
+            # The Seattle bike dataset slot also covers the OSM rack fallback.
+            return "seattle_bike"
+        if facility_type in SEATTLE_FACILITY_DATASETS:
+            return "osm_parking"
+    return None
+
+
+def _load_facilities(store: SnapshotStore, path: str) -> None:
+    try:
+        raw, _ = load_transportation_facilities(path, "normalized_csv")
+        store.facilities, _ = clean_transportation_facilities(raw)
+    except (DataLoadError, OSError, ValueError, OverflowError) as exc:
+        store.source_availability = {
+            key: "error" for key in ("transit", "bicycle_parking", "car_parking")
+        }
+        # This one configured CSV is the input for every transportation dataset.
+        for key in FACILITY_DATASET_KEYS:
+            store.datasets[key] = Dataset(
+                source_key=key, label=DATASET_LABELS[key], status="error",
+                note=f"Shared transportation CSV failed to load ({type(exc).__name__}).",
+            )
+        return
+
+    counts = Counter(
+        _facility_dataset(source, kind)
+        for source, kind in store.facilities[["source", "facility_type"]].itertuples(
+            index=False, name=None,
+        )
+    )
+    for key in FACILITY_DATASET_KEYS:
+        if counts[key]:
+            store.datasets[key] = Dataset(
+                source_key=key, label=DATASET_LABELS[key], status="loaded",
+                record_count=counts[key],
+            )
+
+
 def load_snapshots() -> SnapshotStore:
     """Read configured canonical local files without downloading data."""
     store = SnapshotStore()
@@ -126,13 +186,7 @@ def load_snapshots() -> SnapshotStore:
                 note=f"Canonical places CSV failed to load ({type(exc).__name__}).",
             )
     if path := environ.get("SEATTLEASIANLIFE_FACILITIES_CSV"):
-        try:
-            raw, _ = load_transportation_facilities(path, "normalized_csv")
-            store.facilities, _ = clean_transportation_facilities(raw)
-        except (DataLoadError, OSError, ValueError):
-            store.source_availability = {
-                key: "error" for key in ("transit", "bicycle_parking", "car_parking")
-            }
+        _load_facilities(store, path)
 
     records = environ.get("SEATTLEASIANLIFE_INSPECTIONS_CSV")
     links = environ.get("SEATTLEASIANLIFE_MATCHES_CSV")

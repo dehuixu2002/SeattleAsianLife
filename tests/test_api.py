@@ -186,6 +186,34 @@ def test_missing_inspections_and_transportation_remain_unavailable(monkeypatch):
         assert places["retrieved_at"] is None
 
 
+@pytest.mark.parametrize("missing_csv", [False, True])
+def test_facility_snapshot_reports_dataset_status(monkeypatch, tmp_path, missing_csv):
+    monkeypatch.delenv("SEATTLEASIANLIFE_PLACES_MANIFEST", raising=False)
+    monkeypatch.setenv("SEATTLEASIANLIFE_PLACES_CSV", str(FIXTURES / "sample_places_clean.csv"))
+    path = tmp_path / "missing.csv" if missing_csv else FIXTURES / "sample_facilities.csv"
+    monkeypatch.setenv("SEATTLEASIANLIFE_FACILITIES_CSV", str(path))
+    counts = {
+        "metro_gtfs": 1, "sound_transit_gtfs": 1, "seattle_bike": 1,
+        "seattle_offstreet": 2, "seattle_street": 1,
+    }
+    with TestClient(create_app()) as http:
+        data = http.get(f"{API}/data-status").json()
+        sources = {source["source_key"]: source for source in data["sources"]}
+        access = http.get(f"{API}/places/{PLACE_ID}/accessibility").json()
+        if missing_csv:
+            for key in (*counts, "osm_parking"):
+                assert sources[key]["status"] == "error"
+                assert sources[key]["record_count"] is None
+            assert access["source_availability"]["transit"]["status"] == "error"
+        else:
+            for key, count in counts.items():
+                assert sources[key]["status"] == "loaded"
+                assert sources[key]["record_count"] == count
+            assert sources["osm_parking"]["status"] == "not_loaded"
+            assert len(access["transit_stops"]) == 2
+            assert len(access["bicycle_parking"]) == 1
+
+
 def test_api_exposes_response_schemas(client):
     paths = client.get("/openapi.json").json()["paths"]
     for suffix in ("", "/{place_id}", "/{place_id}/inspections", "/{place_id}/accessibility"):
