@@ -70,6 +70,13 @@ python examples/acquire_transportation.py --source osm_bike  # optional OSM fall
 
 ## 3. Canonical DataFrame Dtypes, Units, JSON Safety & Parking Contract V2
 
+Workstream A now extracts evidence-reviewed Seattle places offline from the shared
+BBBike PBF. Production snapshots, source manifests and generated datasets remain
+local and gitignored; see [acquisition and reading](./place_data_processing.md) and
+[actual validation findings](./place_data_validation.md). Complete datasets publish
+through an atomic versioned manifest with checksum-verified artifacts. The nullable
+place schema is unchanged, and unknown numeric prices remain unavailable.
+
 All current schemas, Pandas nullable dtype dictionaries (`PLACES_DTYPES`, `KING_COUNTY_RAW_DTYPES`, `INSPECTIONS_DTYPES`, `MATCHES_DTYPES`, `FACILITIES_DTYPES`), `TypedDict` contracts, and validators live in `src/SeattleAsianLife/models.py`:
 
 - **Identifiers & codes preserve leading zeros:** `place_id`, `source_id`, `inspection_id`, `establishment_id`, `inspection_serial_num`, `zip_code`, `parcel_number`, and `route_ids` use Pandas nullable `"string"` dtype (never integer/float).
