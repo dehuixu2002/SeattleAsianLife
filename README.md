@@ -137,3 +137,5 @@ To open the guide with a published place snapshot, use:
 The guide verifies the snapshot before opening and uses the shared search filters.
 Inspection and nearby facility data are unavailable in snapshot mode.
 Without the flag, the guide uses the bundled demo data.
+
+This standalone Python and Leaflet guide is a prototype. TASK-D1 tracks the React UI and API integration.

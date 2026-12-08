@@ -73,20 +73,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--places-manifest", type=Path, help="Use a published place snapshot")
     args = parser.parse_args()
+    manifest = None
     if args.places_manifest is None:
         places = load_places()
         catalog = pd.DataFrame(places, columns=PLACES_COLUMNS)
         print("Using bundled demo data.", flush=True)
     else:
         try:
-            catalog, _ = load_place_snapshot(args.places_manifest)
+            catalog, manifest = load_place_snapshot(args.places_manifest)
         except DataLoadError as exc:
             parser.error(str(exc))
         places = json.loads(catalog.to_json(orient="records"))
         for place in places:
             place.update(inspections=[], match_status="unavailable", nearby=None)
     with TemporaryDirectory() as directory:
-        export_preview(Path(directory) / "index.html", places=places, live=True)
+        export_preview(Path(directory) / "index.html", places=places, live=True, manifest=manifest)
         handler = partial(GuideHandler, directory=directory, catalog=catalog)
         with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
             url = f"http://localhost:{server.server_port}/"

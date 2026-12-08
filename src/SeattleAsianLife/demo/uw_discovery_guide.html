@@ -68,7 +68,7 @@ main.explorer{height:calc(100dvh - 78px)}.dock.left,.dock.right{width:auto}
 </style>
 </head>
 <body>
-<header><p>UW Seattle · University District</p><h1>Seattle Asian Life</h1><p>Explore places near campus · Demonstration data</p><svg class="postcard" viewBox="0 0 560 205" aria-hidden="true" focusable="false">
+<header><p>UW Seattle · University District</p><h1>Seattle Asian Life</h1><p>Explore places near campus · <!-- CATALOG_LABEL --></p><svg class="postcard" viewBox="0 0 560 205" aria-hidden="true" focusable="false">
 <defs><pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#cfb0e9"/></pattern></defs>
 <circle cx="298" cy="83" r="66" fill="#edc88a"/><circle cx="298" cy="83" r="59" fill="url(#dots)"/>
 <path d="m5 148 80-48 26 13 78-62 58 45 28-11 83 48 53-32 85 47" fill="#9772ad"/>
@@ -97,13 +97,13 @@ main.explorer{height:calc(100dvh - 78px)}.dock.left,.dock.right{width:auto}
 <button type="button" id="reset-origin" hidden>Use UW campus</button>
 </div>
 <div class="dock left">
-<section id="results-panel" class="sheet" hidden><div class="sheet-head"><h2>Places</h2><button data-close="results-panel">Hide results</button></div><div id="results"></div></section>
+<section id="results-panel" class="sheet" hidden><div class="sheet-head"><h2>Places</h2><button data-close="results-panel">Hide results</button></div><button id="fit-results" type="button" hidden>Show results on map</button><div id="results"></div></section>
 <section id="detail-panel" class="sheet" hidden><div class="sheet-head"><h2>Place details</h2><button data-close="detail-panel">Hide details</button></div><div id="details"></div></section>
 <nav aria-label="Browse places"><button data-target="results-panel">View results</button><button data-target="detail-panel" hidden>Details</button></nav>
 </div>
 <div class="dock right">
 <section id="filters-panel" class="sheet" hidden><div class="sheet-head"><h2>Search filters</h2><button data-close="filters-panel">Hide filters</button></div>
-<div class="filters"><label>Search by name or address<input id="query" type="search" placeholder="Try noodles or University Way"></label>
+<div class="filters"><label>Search places<input id="query" type="search" placeholder="Try noodles or University Way"></label>
 <label>Cuisine<select id="cuisine"><option value="">All cuisines</option></select></label>
 <label class="online-filter" hidden>Place type<select id="category"><option value="">All types</option><option value="restaurant">Restaurant</option><option value="cafe">Café</option><option value="grocery">Grocery</option><option value="cultural">Cultural</option></select></label>
 <label class="online-filter" hidden>Distance from starting point<select id="radius"><option value="">Any distance</option><option value="1000">Within 1 km</option><option value="1500">Within 1.5 km</option></select></label>
@@ -111,10 +111,12 @@ main.explorer{height:calc(100dvh - 78px)}.dock.left,.dock.right{width:auto}
 <nav aria-label="Filter places"><button data-target="filters-panel">Filters</button></nav></div>
 <p id="count" role="status"></p>
 </main>
+<template id="inspection-disclaimer"><p><!-- INSPECTION_DISCLAIMER --></p></template>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const liveSearch = /* LIVE_SEARCH */ false;
 const places = /* PLACE_DATA */;
+const casefoldOverrides = /* CASEFOLD_OVERRIDES */ {};
 const query = document.querySelector("#query");
 const cuisine = document.querySelector("#cuisine");
 const budget = document.querySelector("#budget");
@@ -122,6 +124,12 @@ const results = document.querySelector("#results");
 const details = document.querySelector("#details");
 const campus = [47.6553, -122.3035];
 let origin = campus;
+const fitResults = document.querySelector("#fit-results");
+let visibleCoordinates = [];
+fitResults.onclick = () => {
+  if (!map || !visibleCoordinates.length) return;
+  map.fitBounds(visibleCoordinates, {padding: [40, 40], maxZoom: 16});
+};
 const mapElement = document.querySelector("#map");
 let map, markers;
 if (window.L) {
@@ -173,14 +181,15 @@ if (liveSearch && map) {
     status.textContent = active ? "Click a starting point on the map." :
       "Starting point: " + (origin === campus ? "UW campus" : origin.map(n => n.toFixed(4)).join(", "));
   }
-  function selectOrigin(coords) {
+  function selectOrigin(coords, fit = false) {
     chosen = true;
     origin = coords;
     document.querySelector("#reset-origin").hidden = coords === campus;
     panel("filters-panel", true);
     dot.setLatLng(coords);
     setPicking(false);
-    render();
+    if (coords === campus) map.setView(campus, 15);
+    render(fit);
   }
   pick.addEventListener("click", () => {
     if (!picking) for (const sheet of sheets) panel(sheet.id, false);
@@ -189,9 +198,17 @@ if (liveSearch && map) {
   map.on("click", event => {
     if (picking) selectOrigin([event.latlng.lat, event.latlng.wrap().lng]);
   });
-  document.querySelector("#reset-origin").addEventListener("click", () => selectOrigin(campus));
+  document.querySelector("#reset-origin").addEventListener("click", () => selectOrigin(campus, true));
 }
-for (const name of [...new Set(places.map(place => place.cuisine))].sort()) {
+function casefold(value) {
+  return Array.from(value ?? "", character => casefoldOverrides[character] ?? character.toLowerCase()).join("");
+}
+function cuisineTokens(value) {
+  return (value ?? "").split(";").map(token =>
+    casefold(token.normalize("NFKC")).trim().replace(/\s+/g, " ")
+  ).filter(Boolean);
+}
+for (const name of [...new Set(places.flatMap(place => cuisineTokens(place.cuisine)))].sort()) {
   cuisine.add(new Option(name, name));
 }
 function element(tag, value) {
@@ -205,6 +222,15 @@ function located(place) {
 function priceLabel(place) {
   return place.price === null ? "Price unavailable" : "$" + place.price + " per person";
 }
+let searchDistances = new Map();
+function updateDetailDistance(place) {
+  const distance = searchDistances.get(place?.place_id);
+  const label = details.querySelector("[data-distance]");
+  if (!label) return;
+  label.hidden = !Number.isFinite(distance);
+  label.textContent = label.hidden ? "" :
+    `${Math.round(distance)} m from starting point · straight-line distance`;
+}
 function showPlace(place, moveMap) {
   selected = place;
   document.querySelector('[data-target="detail-panel"]').hidden = false;
@@ -212,32 +238,55 @@ function showPlace(place, moveMap) {
   details.replaceChildren(
     element("h2", place.name),
     element("p", place.address),
-    element("p", `${place.cuisine} · ${place.category} · ${priceLabel(place)}`),
-    element("h3", "Sample food inspection history")
+    element("p", `${place.cuisine ?? "Cuisine unavailable"} · ${place.category} · ${priceLabel(place)}`)
   );
+  const distance = element("p", "");
+  distance.dataset.distance = "";
+  details.append(distance);
+  updateDetailDistance(place);
+  details.append(element("h3", place.match_status === "unavailable" ?
+    "Food inspection history" : "Sample food inspection history"));
   if (place.match_status === "unavailable") {
     details.append(element("p", "Inspection data is unavailable for this snapshot."));
   } else if (place.inspections.length) {
+    const template = document.querySelector("#inspection-disclaimer");
+    details.append(template.content.cloneNode(true));
     const history = document.createElement("ul");
     for (const record of place.inspections) {
-      history.append(element("li", `${record.date} · ${record.result}`));
+      const outcome = record.conflicting ? "Conflicting results withheld" :
+        (record.result ?? "Outcome unavailable");
+      const source = record.sources.length ? ` · Source: ${record.sources.join(", ")}` : "";
+      history.append(element("li", `${record.date} · ${outcome}${source}`));
     }
     details.append(history);
   } else {
     details.append(element("p", place.match_status === "uncertain" ? "Inspection match awaiting confirmation." : "No matching inspection record in the sample data."));
   }
-  if (located(place)) {
-    details.append(element("h3", "Getting there · within 500 m"));
+  details.append(element("h3", "Getting there"));
+  if (!place.nearby) {
+    details.append(element("p", "Transit and parking data are not included in this snapshot."));
+  } else {
+    details.append(element("p", "Sample facilities within 500 m of this place."));
     details.append(element("p", "Sample facilities · straight-line distances"));
     for (const [key, title] of [["transit_stops", "Transit"], ["bicycle_parking", "Bike parking"], ["car_parking", "Car parking"]]) {
       details.append(element("strong", title));
+      const categoryStatus = place.nearby.source_availability?.[key === "transit_stops" ? "transit" : key];
+      if (categoryStatus?.status === "error" || categoryStatus?.status === "not_loaded") {
+        details.append(element("p", categoryStatus.message ?? "Facility source unavailable."));
+        continue;
+      }
       const list = element("ul", "");
-      for (const item of place.nearby?.[key] ?? []) {
-        const info = [item.name, Math.round(item.distance_m) + " m", item.parking_rate].filter(Boolean);
+      for (const item of place.nearby[key] ?? []) {
+        const info = [item.name, Math.round(item.distance_m) + " m", item.parking_rate,
+          key === "car_parking" ? (item.restrictions ?
+            `Public access unverified · Restrictions: ${item.restrictions}` : "Public access unverified") : null,
+        ].filter(Boolean);
         list.append(element("li", info.join(" · ")));
       }
-      details.append(list.children.length ? list : element("p", place.nearby ? "No nearby match in this sample." : "Facility data is unavailable for this snapshot."));
+      details.append(list.children.length ? list : element("p", "No nearby match in this sample."));
     }
+  }
+  if (located(place)) {
     const link = element("a", "View this point on OpenStreetMap");
     link.href = `https://www.openstreetmap.org/?mlat=${place.latitude}&mlon=${place.longitude}#map=17/${place.latitude}/${place.longitude}`;
     link.target = "_blank";
@@ -260,9 +309,9 @@ function showPlace(place, moveMap) {
   if (map && moveMap && located(place)) map.panTo([place.latitude, place.longitude]);
 }
 let requestNumber = 0;
-async function render() {
+async function render(fit = false) {
   const sequence = ++requestNumber;
-  const term = query.value.trim().toLowerCase();
+  const term = query.value.trim();
   let matches;
   if (liveSearch) {
     const params = new URLSearchParams({ lat: origin[0], lon: origin[1], keyword: term, cuisine: cuisine.value, budget: budget.value,
@@ -273,20 +322,32 @@ async function render() {
       const data = await response.json();
       if (sequence !== requestNumber) return;
       const byId = new Map(places.map(place => [place.place_id, place]));
+      searchDistances = new Map(data.places.map(record => [record.place_id, record.distance_m]));
+      updateDetailDistance(selected);
       matches = data.places.map(record => byId.get(record.place_id));
     } catch {
       if (sequence !== requestNumber) return;
       results.replaceChildren();
       details.replaceChildren();
+      selected = null;
+      visibleCoordinates = [];
+      fitResults.hidden = true;
+      panel("detail-panel", false);
+      document.querySelector('[data-target="detail-panel"]').hidden = true;
+      document.querySelector('[data-target="results-panel"]').textContent = "View results";
       if (markers) markers.clearLayers();
       document.querySelector("#count").textContent = "Search unavailable. Check that SAL is running.";
       return;
     }
   } else matches = places.filter(place =>
-    `${place.name} ${place.address}`.toLowerCase().includes(term)
-    && (!cuisine.value || place.cuisine === cuisine.value)
+    (!term || [place.name, place.address, place.cuisine, place.category]
+      .some(field => casefold(field).includes(casefold(term))))
+    && (!cuisine.value || cuisineTokens(place.cuisine).includes(cuisine.value))
     && (!budget.value || (place.price !== null && place.price <= Number(budget.value)))
   );
+  visibleCoordinates = matches.filter(located).map(place => [place.latitude, place.longitude]);
+  fitResults.hidden = !map || !visibleCoordinates.length;
+  if (fit === true) fitResults.click();
   document.querySelector("#count").textContent = `${matches.length} ${matches.length === 1 ? "place" : "places"} found`;
   results.replaceChildren();
   if (markers) markers.clearLayers();
@@ -295,7 +356,7 @@ async function render() {
     button.className = "place";
     button.type = "button";
     button.dataset.index = places.indexOf(place);
-    button.append(element("strong", place.name), element("small", `${place.cuisine} · ${place.category} · ${priceLabel(place)}`), element("small", place.address));
+    button.append(element("strong", place.name), element("small", `${place.cuisine ?? "Cuisine unavailable"} · ${place.category} · ${priceLabel(place)}`), element("small", place.address));
     button.addEventListener("click", () => showPlace(place, true));
     results.append(button);
     if (markers && located(place)) {
