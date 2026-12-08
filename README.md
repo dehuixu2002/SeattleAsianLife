@@ -38,7 +38,7 @@ A searchable guide to Asian restaurants, cafés, grocery stores, and cultural de
 ```bash
 conda env create -f environment.yaml
 conda activate seattle-asian-life
-python -m pip install --no-deps --no-build-isolation -e .
+python -m pip install --no-build-isolation -e ".[dev,osm]"
 ```
 
 ### Option B: Existing Python (`>=3.10`) Virtual Environment
@@ -46,7 +46,7 @@ python -m pip install --no-deps --no-build-isolation -e .
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[dev,osm]"
 ```
 
 *(Local startup commands for the planned FastAPI backend (`uvicorn`) and React Vite frontend (`frontend/`) will be added once `feature/web-foundation` and `feature/api` are implemented after Architecture V2 approval.)*

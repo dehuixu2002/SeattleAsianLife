@@ -81,11 +81,12 @@ remains the compatibility helper for already-curated inputs; it is not proof of
 Asian relevance and must not replace production triage.
 
 Curation is an optional JSON map from exact OSM `source_id` to `decision`
-(`include`/`exclude`), `expected_name`, `reference_url` and `reason`. A name change
-returns the candidate to review. Store local curation under `data/curation/`;
-the published configuration retains the supplied evidence and its checksum.
-Curation cannot bypass the geographic or schema checks. Manual decisions need
-periodic owner review; production data and curation are not synthetic fixtures.
+(`include`/`exclude`). Each decision requires a nonblank `expected_name`,
+`reference_url` and `reason`. A name mismatch returns the candidate to review.
+A matching, cited `include` takes precedence over cuisine evidence and preserves
+the source cuisine. Schema, city boundary, access, activity and duplicate checks
+still apply. Store local curation under `data/curation/`. The published configuration
+retains the supplied evidence and its checksum for periodic owner review.
 
 ## Shared helper and inspection handoff
 
@@ -124,7 +125,11 @@ candidate audit JSON files. It then atomically replaces **one**
 `places.manifest.json`. Readers resolve it once and verify every artifact checksum
 using the existing flat-file manifest convention/public resolver. A failure in an
 artifact move or the final manifest replacement leaves the complete prior dataset
-readable. Old versions are retained for readers already holding an older manifest.
+readable. After replacement, a staging cleanup error reports that publication
+succeeded and preserves every file referenced by the new manifest. Readers require
+the top-level `file` and `sha256` to match `artifacts.clean` when present.
+`load_places` also accepts legacy single-file manifests and verifies their checksum.
+Old versions are retained for readers already holding an older manifest.
 Full power-loss durability and automatic version garbage collection are not claimed.
 The old independent replacement of `places_clean.csv`/metadata is retired.
 

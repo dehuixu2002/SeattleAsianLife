@@ -9,6 +9,7 @@ from pathlib import Path
 
 from SeattleAsianLife.models import DataLoadError
 from SeattleAsianLife.osm_places import DEFAULT_PBF, ensure_pbf, extract_places
+from SeattleAsianLife.place_classification import validate_curation_entry
 from SeattleAsianLife.place_pipeline import process_candidates
 from SeattleAsianLife.place_snapshots import publish_places, sha256_file
 
@@ -29,6 +30,8 @@ def acquire_places(
             rules = json.loads(curation.read_text(encoding="utf-8"))
             if not isinstance(rules, dict):
                 raise ValueError("Curation must map OSM source IDs to cited decisions")
+            for source_id, entry in rules.items():
+                validate_curation_entry(source_id, entry)
         except (OSError, ValueError) as exc:
             raise DataLoadError(f"Cannot read place curation: {exc}") from exc
     candidates, boundary, header = extract_places(pbf)

@@ -5,7 +5,7 @@ import json
 from .data_processing import _ASIAN_CUISINES, classify_place, normalize_cuisine, normalize_text
 from .models import DataLoadError
 
-RULES_VERSION = "asian-destinations-v2"
+RULES_VERSION = "asian-destinations-v3"
 # Generic dishes, drinks and venue types are not geographic evidence by themselves.
 _GENERIC = {"noodle", "noodles", "dumpling", "dessert", "tea", "bakery", "fusion", "poke"}
 _SPECIFIC = _ASIAN_CUISINES - _GENERIC
@@ -25,6 +25,15 @@ _UNRELATED = {
 }
 _UNRELATED_BRANDS = {"starbucks", "mcdonald's", "subway", "peet's coffee", "taco bell"}
 _RELIGIONS = {"buddhist", "hindu", "shinto", "taoist", "sikh", "jain"}
+
+
+def validate_curation_entry(source_id: str, entry: dict) -> None:
+    """Require an identity check and cited evidence for every manual decision."""
+    if not isinstance(entry, dict) or entry.get("decision") not in ("include", "exclude"):
+        raise DataLoadError(f"Curation for {source_id} requires an include/exclude decision")
+    for field in ("expected_name", "reference_url", "reason"):
+        if not isinstance(entry.get(field), str) or not entry[field].strip():
+            raise DataLoadError(f"Curation for {source_id} requires a nonblank {field}")
 
 
 def classify_destination(row: dict, curated: dict | None = None) -> dict:
@@ -69,13 +78,11 @@ def classify_destination(row: dict, curated: dict | None = None) -> dict:
     if normalize_text(tags.get("access")) in {"private", "no"}:
         return result("uncertain", "restricted_access", ["access=" + tags["access"]])
 
-    override = (curated or {}).get(str(row.get("source_id")))
-    if override:
-        if not isinstance(override, dict) or override.get("decision") not in {"include", "exclude"}:
-            raise DataLoadError("Curation requires an include/exclude decision")
-        if not override.get("reference_url") or not override.get("reason"):
-            raise DataLoadError("Curation requires a reference URL and a reason")
-        if normalize_text(override.get("expected_name")) != normalize_text(row.get("name")):
+    source_id = str(row.get("source_id"))
+    if curated and source_id in curated:
+        override = curated[source_id]
+        validate_curation_entry(source_id, override)
+        if normalize_text(override["expected_name"]) != normalize_text(row.get("name")):
             return result("uncertain", "curation_name_mismatch", [override["reference_url"]])
         return result(
             "confirmed" if override["decision"] == "include" else "rejected",

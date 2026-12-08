@@ -5,7 +5,7 @@ from collections import Counter
 
 import pandas as pd
 
-from .data_processing import clean_places
+from .data_processing import _clean_places
 from .geospatial import calculate_distance
 from .models import DataLoadError, validate_coordinates
 from .place_classification import RULES_VERSION, classify_destination
@@ -68,15 +68,14 @@ def process_candidates(records: list[dict], boundary: dict, *, curated: dict | N
                 {**row, "review_status": decision["status"], "review_reason": decision["reason"]}
             )
         else:
-            # Neutral or mixed unknown tags must be retained, not reclassified by
-            # the generic curated-input cleaner after production evidence review.
-            eligible.append(row)
+            # Preserve the original value for schema checks before cuisine normalization.
+            eligible.append({**row, "cuisine": record.get("cuisine")})
     columns = list(dict.fromkeys(key for record in eligible for key in record))
     for column in ("name", "category", "source", "source_id"):
         if column not in columns:
             columns.append(column)
     raw = pd.DataFrame(eligible, columns=columns)
-    clean, cleaning_review = clean_places(raw)
+    clean, cleaning_review = _clean_places(raw, check_cuisine=False)
     for record in cleaning_review.to_dict("records"):
         reason = record["review_reason"]
         review_rows.append(

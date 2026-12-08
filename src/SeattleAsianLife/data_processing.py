@@ -213,6 +213,13 @@ def clean_places(raw_places: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     normalized name/address/category/city/postal matches with a nonempty address.
     Caller data is never modified. Existing nonblank place IDs are retained.
     """
+    return _clean_places(raw_places, check_cuisine=True)
+
+
+def _clean_places(
+    raw_places: pd.DataFrame, *, check_cuisine: bool
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Normalize and validate rows, optionally applying the generic cuisine filter."""
     validate_required_columns(raw_places, PLACES_REQUIRED_RAW_COLUMNS, "places")
     if not raw_places.columns.is_unique or "review_reason" in raw_places.columns:
         raise DataLoadError("Place columns must be unique and must not include review_reason")
@@ -238,7 +245,7 @@ def clean_places(raw_places: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
             continue
 
         name = normalize_text(raw["name"])
-        category = classify_place(raw["category"], raw.get("cuisine"))
+        category = classify_place(raw["category"], raw.get("cuisine") if check_cuisine else None)
         if category is None:
             normalized = normalize_text(raw["category"])
             reason = (

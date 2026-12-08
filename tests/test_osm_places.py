@@ -199,6 +199,18 @@ def test_complete_synthetic_acquisition_and_failed_refresh_preserve_snapshot(
     assert {path.name: path.read_bytes() for path in output.iterdir()} == before
 
 
+def test_acquisition_rejects_incomplete_curation_for_absent_id(synthetic_pbf, tmp_path):
+    from examples.acquire_places import acquire_places
+
+    entry = {"decision": "include", "reference_url": "https://example.invalid", "reason": "cited"}
+    curation = tmp_path / "curation.json"
+    curation.write_text(json.dumps({"osm:node/999": entry}))
+    output = tmp_path / "output"
+    with pytest.raises(DataLoadError, match="expected_name"):
+        acquire_places(synthetic_pbf, output, curation=curation)
+    assert not (output / "places.manifest.json").exists()
+
+
 def test_truncated_http_body_does_not_publish_a_pbf(synthetic_pbf, tmp_path, monkeypatch):
     payload = synthetic_pbf.read_bytes()
 

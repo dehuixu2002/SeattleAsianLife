@@ -51,11 +51,15 @@ def _verify_artifacts(path: Path, manifest: dict) -> None:
     artifacts = manifest.get("artifacts", {})
     if not isinstance(artifacts, dict):
         raise DataLoadError("Invalid dataset artifacts")
-    for artifact in artifacts.values():
+    for name, artifact in artifacts.items():
         try:
             resolve_manifest_snapshot_for_artifact(path, artifact)
         except (TypeError, AttributeError) as exc:
             raise DataLoadError("Invalid dataset artifact manifest") from exc
+        if name == "clean" and (
+            artifact["file"] != manifest.get("file") or artifact["sha256"] != manifest.get("sha256")
+        ):
+            raise DataLoadError("Dataset clean artifact disagrees with top-level file or sha256")
 
 
 def resolve_manifest_snapshot_for_artifact(path: Path, artifact: dict) -> Path:
@@ -86,6 +90,10 @@ def resolve_place_source(source: Path) -> tuple[Path, dict]:
             manifest = read_manifest(sidecar)
             if sha256_file(source) != manifest.get("sha256"):
                 raise DataLoadError(f"Checksum mismatch for {source}")
+            if "artifacts" in manifest:
+                if manifest.get("file") != source.name:
+                    raise DataLoadError("Dataset clean file disagrees with the requested source")
+                _verify_artifacts(sidecar, manifest)
             if not manifest.get("retrieved_at"):
                 times = [
                     item["retrieved_at"]
@@ -118,6 +126,7 @@ def publish_places(
     directory = Path(output_dir)
     version = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ") + "-" + uuid4().hex[:12]
     moved = []
+    published = False
     try:
         directory.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(dir=directory) as staging:
@@ -139,15 +148,15 @@ def publish_places(
                     encoding="utf-8",
                 )
                 artifacts["candidates"] = raw_file
+            references = {
+                key: {"file": file.name, "sha256": sha256_file(file)}
+                for key, file in artifacts.items()
+            }
             manifest = {
                 **metadata,
                 "version": version,
-                "file": clean_file.name,
-                "sha256": sha256_file(clean_file),
-                "artifacts": {
-                    key: {"file": file.name, "sha256": sha256_file(file)}
-                    for key, file in artifacts.items()
-                },
+                **references["clean"],
+                "artifacts": references,
             }
             pointer = stage / "places.manifest.json"
             pointer.write_text(
@@ -159,8 +168,13 @@ def publish_places(
                 file.replace(target)
                 moved.append(target)
             pointer.replace(directory / pointer.name)
+            published = True
         return manifest
     except (OSError, ValueError, TypeError) as exc:
+        if published:
+            raise DataLoadError(
+                f"Place dataset was published but staging cleanup failed: {exc}"
+            ) from exc
         for target in moved:
             try:
                 target.unlink(missing_ok=True)

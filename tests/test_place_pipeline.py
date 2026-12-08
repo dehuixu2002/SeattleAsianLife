@@ -6,7 +6,9 @@ import pandas as pd
 import pytest
 
 from SeattleAsianLife.data_processing import clean_places, normalize_cuisine
+from SeattleAsianLife.models import DataLoadError
 from SeattleAsianLife.place_pipeline import process_candidates
+from SeattleAsianLife.place_snapshots import load_place_snapshot, publish_places
 
 
 @pytest.fixture
@@ -92,9 +94,9 @@ def test_unrelated_brand_and_explicit_cuisine_are_rejected(candidate, boundary):
     assert review["review_reason"].str.contains("unrelated").all()
 
 
-def test_curated_evidence_is_identifier_and_name_specific(candidate, boundary):
-    candidate["cuisine"] = None
-    rule = {
+@pytest.fixture
+def rule(candidate):
+    return {
         candidate["source_id"]: {
             "decision": "include",
             "expected_name": candidate["name"],
@@ -102,12 +104,69 @@ def test_curated_evidence_is_identifier_and_name_specific(candidate, boundary):
             "reason": "Synthetic cited evidence",
         }
     }
-    clean, _, _, audit = process_candidates([candidate], boundary, curated=rule)
-    assert len(clean) == 1 and pd.isna(clean.loc[0, "cuisine"])
-    assert "example.invalid" in audit[0]["classification_evidence"]
+
+
+@pytest.mark.parametrize("cuisine", [None, "italian"])
+def test_curated_include_reaches_published_snapshot(tmp_path, candidate, boundary, rule, cuisine):
+    candidate["cuisine"] = cuisine
+    clean, review, report, audit = process_candidates([candidate], boundary, curated=rule)
+    assert report["accepted_count"] == 1 and review.empty
+    manifest = publish_places(tmp_path, clean, review, report, candidates=audit)
+    loaded, _ = load_place_snapshot(tmp_path / "places.manifest.json")
+    assert loaded["source_id"].tolist() == [candidate["source_id"]]
+    if cuisine is None:
+        assert pd.isna(loaded.loc[0, "cuisine"])
+    else:
+        assert loaded.loc[0, "cuisine"] == cuisine
+    (audited,) = json.loads((tmp_path / manifest["artifacts"]["candidates"]["file"]).read_text())
+    assert (audited["classification_status"], audited["classification_reason"]) == (
+        "confirmed",
+        "curated_include",
+    )
+    assert "https://example.invalid/synthetic" in json.loads(audited["classification_evidence"])
+
+
+def test_curated_evidence_is_identifier_and_name_specific(candidate, boundary, rule):
     changed = {**candidate, "name": "Different synthetic venue"}
     clean, review, _, _ = process_candidates([changed], boundary, curated=rule)
     assert clean.empty and review.loc[0, "review_reason"] == "curation_name_mismatch"
+    other_id = {**candidate, "source_id": "osm:node/8", "cuisine": "italian"}
+    clean, review, _, _ = process_candidates([other_id], boundary, curated=rule)
+    assert clean.empty and review.loc[0, "review_reason"] == "explicit_unrelated_cuisine"
+
+
+@pytest.mark.parametrize("name", [None, "   ", 7])
+def test_curation_requires_nonblank_expected_name(candidate, boundary, rule, name):
+    entry = rule[candidate["source_id"]]
+    if name is None:
+        del entry["expected_name"]
+    else:
+        entry["expected_name"] = name
+    with pytest.raises(DataLoadError, match="expected_name"):
+        process_candidates([candidate], boundary, curated=rule)
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        ({"latitude": 47.8}, "outside_seattle"),
+        ({"price": -3}, "invalid_price"),
+        ({"cuisine": False}, "invalid_cuisine"),
+        ({"category": "unsupported"}, "unsupported_category"),
+        ({"osm_tags": {"access": "private"}}, "restricted_access"),
+        ({"osm_tags": {"disused": "yes"}}, "explicitly_inactive"),
+    ],
+)
+def test_curated_include_still_obeys_eligibility_checks(candidate, boundary, rule, change, reason):
+    clean, review, _, _ = process_candidates([{**candidate, **change}], boundary, curated=rule)
+    assert clean.empty and review.loc[0, "review_reason"] == reason
+
+
+def test_curated_exclude_overrides_asian_cuisine(candidate, boundary, rule):
+    rule[candidate["source_id"]]["decision"] = "exclude"
+    clean, review, _, audit = process_candidates([candidate], boundary, curated=rule)
+    assert clean.empty and review.loc[0, "review_reason"] == "curated_exclude"
+    assert audit[0]["classification_status"] == "rejected"
 
 
 @pytest.mark.parametrize(
