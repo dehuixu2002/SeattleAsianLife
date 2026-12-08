@@ -136,6 +136,6 @@ To open the guide with a published place snapshot, use:
 
 The guide verifies the snapshot before opening and uses the shared search filters.
 Inspection and nearby facility data are unavailable in snapshot mode.
-Without the flag, the guide uses the bundled demo data.
+When run from the project directory, `SAL` checks for a local UW or Seattle snapshot before using the bundled demo. Use `SAL --demo` to open the demo explicitly.
 
 This standalone Python and Leaflet guide is a prototype. TASK-D1 tracks the React UI and API integration.

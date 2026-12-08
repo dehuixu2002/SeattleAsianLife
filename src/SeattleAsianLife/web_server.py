@@ -71,18 +71,28 @@ def open_guide(url):
 def main():
     """Serve the generated guide on a free loopback port until interrupted."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--places-manifest", type=Path, help="Use a published place snapshot")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--places-manifest", type=Path, help="Use a published place snapshot")
+    source.add_argument("--demo", action="store_true", help="Use the bundled demonstration data")
     args = parser.parse_args()
+    snapshot = args.places_manifest
+    if snapshot is None and not args.demo:
+        for dataset in ("uw-places", "places"):
+            candidate = Path("data/processed") / dataset / "places.manifest.json"
+            if candidate.is_file():
+                snapshot = candidate
+                break
     manifest = None
-    if args.places_manifest is None:
+    if snapshot is None:
         places = load_places()
         catalog = pd.DataFrame(places, columns=PLACES_COLUMNS)
         print("Using bundled demo data.", flush=True)
     else:
         try:
-            catalog, manifest = load_place_snapshot(args.places_manifest)
+            catalog, manifest = load_place_snapshot(snapshot)
         except DataLoadError as exc:
             parser.error(str(exc))
+        print(f"Using published place snapshot: {snapshot} ({len(catalog)} places).", flush=True)
         places = json.loads(catalog.to_json(orient="records"))
         for place in places:
             place.update(inspections=[], match_status="unavailable", nearby=None)
