@@ -215,7 +215,9 @@ function showPlace(place, moveMap) {
     element("p", `${place.cuisine} · ${place.category} · ${priceLabel(place)}`),
     element("h3", "Sample food inspection history")
   );
-  if (place.inspections.length) {
+  if (place.match_status === "unavailable") {
+    details.append(element("p", "Inspection data is unavailable for this snapshot."));
+  } else if (place.inspections.length) {
     const history = document.createElement("ul");
     for (const record of place.inspections) {
       history.append(element("li", `${record.date} · ${record.result}`));
@@ -230,11 +232,11 @@ function showPlace(place, moveMap) {
     for (const [key, title] of [["transit_stops", "Transit"], ["bicycle_parking", "Bike parking"], ["car_parking", "Car parking"]]) {
       details.append(element("strong", title));
       const list = element("ul", "");
-      for (const item of place.nearby[key]) {
+      for (const item of place.nearby?.[key] ?? []) {
         const info = [item.name, Math.round(item.distance_m) + " m", item.parking_rate].filter(Boolean);
         list.append(element("li", info.join(" · ")));
       }
-      details.append(list.children.length ? list : element("p", "No nearby match in this sample."));
+      details.append(list.children.length ? list : element("p", place.nearby ? "No nearby match in this sample." : "Facility data is unavailable for this snapshot."));
     }
     const link = element("a", "View this point on OpenStreetMap");
     link.href = `https://www.openstreetmap.org/?mlat=${place.latitude}&mlon=${place.longitude}#map=17/${place.latitude}/${place.longitude}`;

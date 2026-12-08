@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import unicodedata
 from typing import cast
 
 import pandas as pd
@@ -29,11 +30,13 @@ def search_places(
     origin: tuple[float, float] | None = None,
     max_distance_m: float | None = None,
 ) -> SearchResult:
-    """Combine literal keyword, exact category/cuisine, budget and proximity filters.
+    """Combine literal keyword, exact category/token cuisine, budget and proximity filters.
 
-    A radius requires an origin. With an origin alone, unlocated places sort last.
-    Unknown prices are kept as None and excluded when max_price is supplied.
-    Without an origin, input order is preserved.
+    Multi-valued ``cuisine`` strings separated by semicolons match when any normalized
+    token equals the single normalized ``cuisine`` query token. A radius requires an
+    origin. With an origin alone, unlocated places sort last. Unknown prices are kept
+    as None and excluded when max_price is supplied. Without an origin, input order is
+    preserved.
     """
     result: SearchResult = {
         "status": "empty", "total_count": 0, "places": [], "distance_unit": DISTANCE_UNIT,
@@ -73,10 +76,16 @@ def search_places(
                 query, regex=False, na=False,
             )
         selected = selected[match]
-    for field, value in (("category", category_key), ("cuisine", cuisine)):
-        if value is not None:
-            actual = selected[field].astype("string").str.strip().str.casefold()
-            selected = selected[actual == value.strip().casefold()]
+    if category_key is not None:
+        actual = selected["category"].astype("string").str.strip().str.casefold()
+        selected = selected[actual == category_key]
+    if cuisine is not None:
+        cuisine_key = _normalize_cuisine_token(cuisine)
+        if not cuisine_key:
+            selected = selected.iloc[0:0]
+        else:
+            match = selected["cuisine"].map(lambda value: cuisine_key in _cuisine_tokens(value))
+            selected = selected[match.to_numpy(dtype=bool, na_value=False)]
     if max_price is not None:
         prices = pd.to_numeric(selected["price"], errors="coerce")
         selected = selected[prices.notna() & (prices >= 0) & (prices <= max_price)]
@@ -105,6 +114,23 @@ def search_places(
     if records:
         result.update(status="results", total_count=len(records))
     return result
+
+
+def _normalize_cuisine_token(value: str) -> str:
+    """Normalize a cuisine token with NFKC, casefolding, and collapsed whitespace."""
+    return " ".join(unicodedata.normalize("NFKC", value).casefold().split())
+
+
+def _cuisine_tokens(value: object) -> frozenset[str]:
+    """Extract non-empty normalized tokens from a semicolon-delimited cuisine value."""
+    if value is None or (pd.api.types.is_scalar(value) and pd.isna(value)):
+        return frozenset()
+    text = value if isinstance(value, str) else str(value)
+    return frozenset(
+        token
+        for part in text.split(";")
+        if (token := _normalize_cuisine_token(part))
+    )
 
 
 def _distance_key(place: PlaceSearchRecord) -> float:

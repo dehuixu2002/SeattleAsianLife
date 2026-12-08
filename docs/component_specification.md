@@ -121,7 +121,7 @@ Pandas (`>=2.2`) is the proposed library for the initial implementation. Our Tec
 **Responsibilities:**
 
 - Case-insensitive keyword matching across `name`, `cuisine`, `category`, `address`.
-- Filter by normalized category and cuisine.
+- Filter by normalized `category` and single normalized `cuisine` token (splitting stored semicolon-separated `cuisine` values such as `"chinese;noodles"` into complete normalized tokens while preserving `cuisine` as a nullable string).
 - Enforce `price.notna() & (price <= max_price)` so unknown prices (`pd.NA`) never satisfy budget filters.
 - Delegate distance computation to `geospatial.calculate_distance` (in meters), filtering `distance_m <= max_distance_m` and excluding unlocated rows when a radius filter is active.
 - Return `status="empty"` with `places=[]` when zero rows match, and `status="invalid_origin"` if `origin` fails `validate_coordinates`.

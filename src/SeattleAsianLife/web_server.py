@@ -1,5 +1,6 @@
 """Launch the local Seattle Asian Life guide in a browser."""
 
+import argparse
 import json
 import platform
 import shutil
@@ -14,7 +15,8 @@ from urllib.parse import parse_qs, urlsplit
 import pandas as pd
 
 from .guide_export import export_preview, load_places
-from .models import PLACES_COLUMNS
+from .models import PLACES_COLUMNS, DataLoadError
+from .place_snapshots import load_place_snapshot
 from .search import search_places
 
 
@@ -68,9 +70,22 @@ def open_guide(url):
 
 def main():
     """Serve the generated guide on a free loopback port until interrupted."""
-    with TemporaryDirectory() as directory:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--places-manifest", type=Path, help="Use a published place snapshot")
+    args = parser.parse_args()
+    if args.places_manifest is None:
         places = load_places()
         catalog = pd.DataFrame(places, columns=PLACES_COLUMNS)
+        print("Using bundled demo data.", flush=True)
+    else:
+        try:
+            catalog, _ = load_place_snapshot(args.places_manifest)
+        except DataLoadError as exc:
+            parser.error(str(exc))
+        places = json.loads(catalog.to_json(orient="records"))
+        for place in places:
+            place.update(inspections=[], match_status="unavailable", nearby=None)
+    with TemporaryDirectory() as directory:
         export_preview(Path(directory) / "index.html", places=places, live=True)
         handler = partial(GuideHandler, directory=directory, catalog=catalog)
         with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:

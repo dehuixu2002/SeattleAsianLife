@@ -70,12 +70,20 @@ python examples/acquire_transportation.py --source osm_bike  # optional OSM fall
 
 ## 3. Canonical DataFrame Dtypes, Units, JSON Safety & Parking Contract V2
 
+Workstream A now extracts evidence-reviewed Seattle places offline from the shared
+BBBike PBF. Production snapshots, source manifests and generated datasets remain
+local and gitignored; see [acquisition and reading](./place_data_processing.md) and
+[actual validation findings](./place_data_validation.md). Complete datasets publish
+through an atomic versioned manifest with checksum-verified artifacts. The nullable
+place schema is unchanged, and unknown numeric prices remain unavailable.
+
 All current schemas, Pandas nullable dtype dictionaries (`PLACES_DTYPES`, `KING_COUNTY_RAW_DTYPES`, `INSPECTIONS_DTYPES`, `MATCHES_DTYPES`, `FACILITIES_DTYPES`), `TypedDict` contracts, and validators live in `src/SeattleAsianLife/models.py`:
 
 - **Identifiers & codes preserve leading zeros:** `place_id`, `source_id`, `inspection_id`, `establishment_id`, `inspection_serial_num`, `zip_code`, `parcel_number`, and `route_ids` use Pandas nullable `"string"` dtype (never integer/float).
 - **Nullable numerics & dates:** `latitude`, `longitude`, `price`, `inspection_score`, `violation_points`, `match_score` use `"Float64"`; `capacity` uses `"Int64"`; `inspection_date` uses `"datetime64[ns]"` in cleaned DataFrames and ISO `YYYY-MM-DD` strings in `InspectionEvent`.
 - **Missing-value representation & strict JSON compliance:** `""` in CSV -> `pd.NA`/`pd.NaT` in Pandas DataFrames -> `None` (`null` in JSON) in `TypedDict` and planned FastAPI REST responses (`allow_nan=False`). In `NearbyFacilitiesResult` and `AccessibilitySummary`, invalid `destination` and invalid/non-finite `radius_m` return `None` (`null` in JSON) rather than `NaN`/`pd.NA` or fabricated numbers.
 - **Canonical distance unit:** **meters (`float`)** (`distance_m`, `radius_m`, `distance_unit = "meters"`); presentation conversions use `METERS_PER_KM = 1000.0` and `METERS_PER_MILE = 1609.344`.
+- **Place `cuisine` representation & matching semantics:** `PLACES_COLUMNS["cuisine"]` remains a single nullable `"string"` (`str | None` in `PlaceRecord`, never a JSON/Python list). Multiple OSM cuisine tags are preserved as semicolon-separated normalized tokens (e.g., `"chinese;noodles"`, `"japanese;sushi"`). `search_places(..., cuisine=...)` normalizes whitespace and case (`NFKC` + `casefold`) and matches complete semicolon-delimited tokens while keeping query filtering single-valued (not splitting the query parameter on `";"` and ignoring empty tokens / nulls).
 - **UI integration (`AccessibilitySummary["source_availability"]`):** Reports per-category status (`"available"`, `"empty"`, `"not_loaded"`, `"error"`), `record_count`, and `nearby_count` across `"transit"`, `"bicycle_parking"`, and `"car_parking"`. Availability is tracked **per category** rather than per sub-source (e.g., if `seattle_offstreet` garages load while `seattle_street` street parking fails or is absent, `car_parking` reports `"available"`/`"empty"`; planned `/api/v1/data-status` and manifest counts expose sub-source status separately).
 
 ### Proposed Parking Contract V2 Extension (Pending Team Approval)
