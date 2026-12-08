@@ -230,3 +230,31 @@ def test_duplicate_place_id_with_conflicting_match_rows_is_order_independent():
     assert forward["status"] == reversed_rows["status"] == "uncertain"
     assert forward["inspections"] == reversed_rows["inspections"] == []
     json.dumps(forward, allow_nan=False)
+
+
+def test_event_uses_known_closure_value_when_another_violation_row_omits_it():
+    inspections = _event_rows()
+    inspections.loc[0, "inspection_closed_business"] = "Yes"
+    inspections.loc[1, "inspection_closed_business"] = pd.NA
+
+    forward = get_latest_inspection("p1", inspections, _confirmed_match())
+    reversed_rows = get_latest_inspection(
+        "p1", inspections.iloc[::-1], _confirmed_match()
+    )
+
+    assert forward["latest_inspection"]["inspection_closed_business"] == "Yes"
+    assert reversed_rows["latest_inspection"]["inspection_closed_business"] == "Yes"
+    json.dumps(forward, allow_nan=False)
+    json.dumps(reversed_rows, allow_nan=False)
+
+
+def test_different_known_closure_values_still_withhold_the_event():
+    inspections = _event_rows()
+    inspections.loc[0, "inspection_closed_business"] = "Yes"
+    inspections.loc[1, "inspection_closed_business"] = "No"
+
+    history = get_inspection_history("p1", inspections, _confirmed_match())
+
+    assert history["status"] == "unavailable"
+    assert history["inspections"] == []
+    assert "conflicting source details" in history["message"]

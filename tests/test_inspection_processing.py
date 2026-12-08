@@ -154,3 +154,63 @@ def test_supported_formats_preserve_valid_rows_while_reviewing_bad_scores(tmp_pa
     assert pd.isna(clean.loc[2, "inspection_score"])
     assert len(review) == 4
     assert review.review_reason.tolist() == ["invalid numeric inspection value"] * 4
+
+
+def test_csv_with_only_required_columns_keeps_omitted_optional_numeric_values(tmp_path):
+    required = {
+        "name": "Optional Fields Cafe",
+        "inspection_date": "2026-01-01",
+        "address": "123 Pine St",
+        "inspection_result": "Satisfactory",
+        "business_id": "optional-fields",
+        "inspection_serial_num": "optional-serial",
+    }
+    source = tmp_path / "required-only.csv"
+    with source.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(required))
+        writer.writeheader()
+        writer.writerow(required)
+
+    raw, _ = load_inspections(source)
+    clean, review = clean_inspections(raw)
+
+    assert raw.loc[0, "inspection_score"] is pd.NA
+    assert raw.loc[0, "violation_points"] is pd.NA
+    assert len(clean) == 1
+    assert pd.isna(clean.loc[0, "inspection_score"])
+    assert pd.isna(clean.loc[0, "violation_points"])
+    assert review.empty
+
+
+def test_json_record_omitting_one_optional_numeric_field_stays_clean(tmp_path):
+    required = {
+        "name": "Optional Fields Cafe",
+        "inspection_date": "2026-01-01",
+        "address": "123 Pine St",
+        "inspection_result": "Satisfactory",
+        "business_id": "optional-fields",
+        "inspection_serial_num": "optional-serial",
+    }
+    records = [
+        {**required, "inspection_score": 8},
+        {
+            **required,
+            "name": "Scored Cafe",
+            "address": "125 Pine St",
+            "business_id": "scored-cafe",
+            "inspection_serial_num": "scored-serial",
+            "inspection_score": 7,
+            "violation_points": 3,
+        },
+    ]
+    source = tmp_path / "partial-record.json"
+    source.write_text(json.dumps(records), encoding="utf-8")
+
+    raw, _ = load_inspections(source)
+    clean, review = clean_inspections(raw)
+
+    assert raw.loc[0, "violation_points"] is pd.NA
+    assert len(clean) == 2
+    assert pd.isna(clean.loc[0, "violation_points"])
+    assert clean.loc[1, "violation_points"] == 3.0
+    assert review.empty

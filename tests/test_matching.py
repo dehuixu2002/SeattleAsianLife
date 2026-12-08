@@ -202,3 +202,61 @@ def test_shared_address_unit_evidence_matches_only_the_distinguishable_tenant():
     assert matches.loc["unit-101", "establishment_id"] == "tenant-101"
     assert matches.loc["no-unit", "match_status"] == "uncertain"
     assert pd.isna(matches.loc["no-unit", "establishment_id"])
+
+
+def test_unicode_name_differences_are_not_erased_during_matching():
+    places = pd.DataFrame(
+        [
+            {
+                "place_id": "different-chinese-name",
+                "name": "海棠 Cafe",
+                "address": "123 Pike St",
+                "city": "Seattle",
+                "zip_code": "98101",
+            }
+        ]
+    )
+    inspections = pd.DataFrame(
+        [
+            {
+                "establishment_id": "e_bamboo",
+                "business_name": "青竹 Cafe",
+                "address": "123 Pike St",
+                "city": "Seattle",
+                "zip_code": "98101",
+            }
+        ]
+    )
+
+    result = match_inspections(places, inspections).iloc[0]
+
+    assert result.match_status == "uncertain"
+    assert pd.isna(result.establishment_id)
+
+
+def test_unicode_only_names_can_be_confirmed_when_they_match_exactly():
+    places = pd.DataFrame(
+        [
+            {
+                "place_id": "same-chinese-name",
+                "name": "海棠",
+                "address": "123 Pike St",
+                "city": "Seattle",
+            }
+        ]
+    )
+    inspections = pd.DataFrame(
+        [
+            {
+                "establishment_id": "e_haitang",
+                "business_name": "海棠",
+                "address": "123 Pike St",
+                "city": "Seattle",
+            }
+        ]
+    )
+
+    result = match_inspections(places, inspections).iloc[0]
+
+    assert result.match_status == "confirmed"
+    assert result.establishment_id == "e_haitang"

@@ -14,8 +14,14 @@ from .models import MATCHES_COLUMNS, MATCHES_DTYPES, validate_required_columns
 def _normalize(value: object) -> str:
     if pd.isna(value):
         return ""
-    text = unicodedata.normalize("NFKD", str(value)).encode("ascii", "ignore").decode()
-    return re.sub(r"[^a-z0-9]+", " ", text.casefold()).strip()
+    text = unicodedata.normalize("NFKD", str(value)).casefold()
+    characters = []
+    for character in text:
+        if character.isalnum():
+            characters.append(character)
+        elif not unicodedata.category(character).startswith("M"):
+            characters.append(" ")
+    return re.sub(r"\s+", " ", "".join(characters)).strip()
 
 
 def _address(value: object) -> str:

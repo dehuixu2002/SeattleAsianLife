@@ -38,14 +38,25 @@ def _read_json_records(path: Path) -> pd.DataFrame:
             raise DataLoadError(f"Unable to read inspection JSON snapshot: {path}") from exc
     if isinstance(payload, dict):
         payload = payload.get("data", payload.get("results", payload))
-    if isinstance(payload, dict) and not any(
-        isinstance(value, (list, dict)) for value in payload.values()
+    if (
+        isinstance(payload, dict)
+        and any(column in payload for column in KING_COUNTY_RAW_COLUMNS)
+        and not any(isinstance(value, (list, dict)) for value in payload.values())
     ):
         payload = [payload]
     if isinstance(payload, list):
         # Keep JSON null distinct from explicit NaN/Infinity values. Inferred
         # float columns would collapse null and NaN before cleaning can review it.
-        return pd.DataFrame(payload, dtype=object)
+        records = []
+        for item in payload:
+            if isinstance(item, dict):
+                record = item.copy()
+                for column in KING_COUNTY_RAW_COLUMNS:
+                    record.setdefault(column, pd.NA)
+                records.append(record)
+            else:
+                records.append(item)
+        return pd.DataFrame(records, dtype=object)
     try:
         return pd.read_json(path, dtype=False)
     except (ValueError, OSError) as exc:
@@ -81,6 +92,9 @@ def load_inspections(source: str | Path) -> tuple[pd.DataFrame, SourceMetadata]:
     except (OSError, ValueError, TypeError) as exc:
         raise DataLoadError(f"Unable to read inspection snapshot: {path}") from exc
     validate_required_columns(frame, INSPECTIONS_REQUIRED_RAW_COLUMNS, "inspections")
+    for column in KING_COUNTY_RAW_COLUMNS:
+        if column not in frame.columns:
+            frame[column] = pd.Series(pd.NA, index=frame.index, dtype=object)
     for column, dtype in KING_COUNTY_RAW_DTYPES.items():
         if column in frame.columns and dtype == "string":
             frame[column] = frame[column].map(_text).astype("string")
@@ -139,7 +153,7 @@ def clean_inspections(raw_inspections: pd.DataFrame) -> tuple[pd.DataFrame, pd.D
     review_rows: list[dict[str, Any]] = []
     seen_rows: set[tuple[str | None, ...]] = set()
     id_counts: dict[str, int] = {}
-    for _, source_row in frame.iterrows():
+    for source_row in frame.to_dict(orient="records"):
         row = {column: _text(source_row.get(column)) for column in KING_COUNTY_RAW_COLUMNS}
         date = pd.to_datetime(row["inspection_date"], errors="coerce", utc=True)
         reason = None
@@ -163,7 +177,7 @@ def clean_inspections(raw_inspections: pd.DataFrame) -> tuple[pd.DataFrame, pd.D
         if not reason and row_key in seen_rows:
             reason = "duplicate inspection row"
         if reason:
-            review_rows.append({**source_row.to_dict(), "review_reason": reason})
+            review_rows.append({**source_row, "review_reason": reason})
             continue
         seen_rows.add(row_key)
         base_id = f"{establishment}__{serial}"

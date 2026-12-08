@@ -75,6 +75,14 @@ def _has_event_conflict(group: pd.DataFrame) -> bool:
     return False
 
 
+def _coalesced_event_value(group: pd.DataFrame, field: str) -> Any:
+    """Return the first stable, known value after event rows have been sorted."""
+    for value in group[field]:
+        if _canonical_event_value(value, field) is not None:
+            return value
+    return None
+
+
 def _events(rows: pd.DataFrame) -> tuple[list[InspectionEvent], bool]:
     events: list[InspectionEvent] = []
     serials = rows.inspection_serial_num.astype("string")
@@ -99,9 +107,14 @@ def _events(rows: pd.DataFrame) -> tuple[list[InspectionEvent], bool]:
             ordered[sort_columns].astype("string").fillna("").agg("\x1f".join, axis=1)
         )
         ordered = ordered.sort_values("_stable_sort", kind="stable")
-        first = ordered.iloc[0]
-        date = pd.to_datetime(first.inspection_date, errors="coerce")
-        source = _value(first.source)
+        event_values = {
+            field: _coalesced_event_value(ordered, field) for field in _EVENT_FIELDS
+        }
+        date = pd.to_datetime(event_values["inspection_date"], errors="coerce")
+        source = next(
+            (_value(value) for value in ordered.source if _value(value) is not None),
+            None,
+        )
         violations = [
             {
                 "violation_type": _value(row.violation_type),
@@ -114,11 +127,11 @@ def _events(rows: pd.DataFrame) -> tuple[list[InspectionEvent], bool]:
             # The event identity is establishment + source serial; row-level
             # generated IDs can change when violation rows are reordered.
             "inspection_id": f"{establishment}__{serial}",
-            "establishment_id": str(first.establishment_id),
+            "establishment_id": str(event_values["establishment_id"]),
             "inspection_serial_num": str(serial),
-            "business_name": str(first.business_name),
+            "business_name": str(event_values["business_name"] or ""),
             "inspection_date": date.strftime("%Y-%m-%d") if not pd.isna(date) else "",
-            "inspection_result": str(first.inspection_result),
+            "inspection_result": str(event_values["inspection_result"] or ""),
             "violations": violations,
             "source": str(SOURCE if source is None else source),
         }
@@ -131,7 +144,7 @@ def _events(rows: pd.DataFrame) -> tuple[list[InspectionEvent], bool]:
             "grade",
             "inspection_closed_business",
         ):
-            event[field] = _value(getattr(first, field))
+            event[field] = _value(event_values[field])
         events.append(event)
     events.sort(
         key=lambda event: (
