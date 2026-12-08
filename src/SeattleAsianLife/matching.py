@@ -14,12 +14,16 @@ from .models import MATCHES_COLUMNS, MATCHES_DTYPES, validate_required_columns
 def _normalize(value: object) -> str:
     if pd.isna(value):
         return ""
-    text = unicodedata.normalize("NFKD", str(value)).casefold()
+    # Compatibility normalization makes composed/decomposed spellings compare
+    # equally without discarding meaningful combining marks (for example,
+    # Japanese dakuten distinguishes か from が).
+    text = unicodedata.normalize("NFKC", str(value)).casefold()
+    text = unicodedata.normalize("NFKC", text)
     characters = []
     for character in text:
-        if character.isalnum():
+        if character.isalnum() or unicodedata.category(character).startswith("M"):
             characters.append(character)
-        elif not unicodedata.category(character).startswith("M"):
+        else:
             characters.append(" ")
     return re.sub(r"\s+", " ", "".join(characters)).strip()
 

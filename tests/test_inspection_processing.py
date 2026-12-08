@@ -214,3 +214,52 @@ def test_json_record_omitting_one_optional_numeric_field_stays_clean(tmp_path):
     assert pd.isna(clean.loc[0, "violation_points"])
     assert clean.loc[1, "violation_points"] == 3.0
     assert review.empty
+
+
+def test_json_snapshot_missing_required_column_is_rejected_before_padding(tmp_path):
+    record = {
+        "name": "Missing Serial Cafe",
+        "program_identifier": "program-missing-serial",
+        "inspection_date": "2026-01-01",
+        "classification": "Restaurant",
+        "address": "123 Pine St",
+        "city": "Seattle",
+        "zip_code": "98105",
+        "inspection_type": "Routine",
+        "inspection_result": "Satisfactory",
+        "business_id": "missing-serial",
+        # inspection_serial_num is required, but absent from the whole snapshot.
+    }
+    source = tmp_path / "missing-required-column.json"
+    source.write_text(json.dumps([record]), encoding="utf-8")
+
+    with pytest.raises(DataLoadError):
+        load_inspections(source)
+
+
+def test_json_row_missing_required_value_is_reviewed_when_column_exists(tmp_path):
+    first = {
+        "name": "Missing Serial Cafe",
+        "inspection_date": "2026-01-01",
+        "address": "123 Pine St",
+        "inspection_result": "Satisfactory",
+        "business_id": "missing-serial",
+        # This row omits the value, but another row supplies the required column.
+    }
+    second = {
+        **first,
+        "name": "Valid Serial Cafe",
+        "address": "125 Pine St",
+        "business_id": "valid-serial",
+        "inspection_serial_num": "serial-2",
+    }
+    source = tmp_path / "row-missing-required-value.json"
+    source.write_text(json.dumps([first, second]), encoding="utf-8")
+
+    raw, _ = load_inspections(source)
+    clean, review = clean_inspections(raw)
+
+    assert len(clean) == 1
+    assert clean.iloc[0].inspection_serial_num == "serial-2"
+    assert len(review) == 1
+    assert review.iloc[0].review_reason == "missing required field"

@@ -52,7 +52,11 @@ def _read_json_records(path: Path) -> pd.DataFrame:
             if isinstance(item, dict):
                 record = item.copy()
                 for column in KING_COUNTY_RAW_COLUMNS:
-                    record.setdefault(column, pd.NA)
+                    # Optional omissions are valid nulls. Do not synthesize
+                    # required keys: schema validation must see whether the
+                    # snapshot actually supplied each required column.
+                    if column not in INSPECTIONS_REQUIRED_RAW_COLUMNS:
+                        record.setdefault(column, pd.NA)
                 records.append(record)
             else:
                 records.append(item)

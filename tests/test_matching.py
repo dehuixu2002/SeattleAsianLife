@@ -260,3 +260,59 @@ def test_unicode_only_names_can_be_confirmed_when_they_match_exactly():
 
     assert result.match_status == "confirmed"
     assert result.establishment_id == "e_haitang"
+
+
+def test_japanese_voicing_marks_distinguish_business_names():
+    places = pd.DataFrame(
+        [
+            {
+                "place_id": "place-kanko",
+                "name": "かんこ Cafe",
+                "address": "123 Pike St",
+                "city": "Seattle",
+            }
+        ]
+    )
+    inspections = pd.DataFrame(
+        [
+            {
+                "establishment_id": "e-ganko",
+                "business_name": "がんこ Cafe",
+                "address": "123 Pike St",
+                "city": "Seattle",
+            }
+        ]
+    )
+
+    result = match_inspections(places, inspections).iloc[0]
+
+    assert result.match_status == "uncertain"
+    assert pd.isna(result.establishment_id)
+
+
+def test_composed_and_decomposed_japanese_names_match():
+    places = pd.DataFrame(
+        [
+            {
+                "place_id": "place-composed",
+                "name": "がんこ Cafe",
+                "address": "123 Pike St",
+                "city": "Seattle",
+            }
+        ]
+    )
+    inspections = pd.DataFrame(
+        [
+            {
+                "establishment_id": "e-ganko",
+                "business_name": "か\u3099んこ Cafe",
+                "address": "123 Pike St",
+                "city": "Seattle",
+            }
+        ]
+    )
+
+    result = match_inspections(places, inspections).iloc[0]
+
+    assert result.match_status == "confirmed"
+    assert result.establishment_id == "e-ganko"
