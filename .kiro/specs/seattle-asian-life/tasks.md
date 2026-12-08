@@ -127,6 +127,10 @@ inspection entity matching and search implementation remain with their owners.
 
 **Proposed Owner:** David Xu (`dehuixu2002`)
 
+The local API starter exposes the v1 routes and runs against canonical fixtures. Production
+snapshot and inspection integrations, plus evidence-backed Parking V2 fields, remain open.
+[API startup and data handoff](../../../docs/api_development.md)
+
 - [ ] **TASK-API-01 — Implement FastAPI Endpoints, Pydantic Validation & Startup Snapshot Cache**
   - **Related Requirements:** REQ-API-01, REQ-E-01
   - **Files:** `src/SeattleAsianLife/api/app.py`, `src/SeattleAsianLife/api/dependencies.py`, `src/SeattleAsianLife/api/schemas.py`, `pyproject.toml`
