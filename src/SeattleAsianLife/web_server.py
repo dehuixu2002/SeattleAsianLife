@@ -13,7 +13,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pandas as pd
 
-from .discovery import export_preview, load_places
+from .guide_export import export_preview, load_places
 from .models import PLACES_COLUMNS
 from .search import search_places
 

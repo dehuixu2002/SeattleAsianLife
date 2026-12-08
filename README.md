@@ -114,7 +114,7 @@ Use Python 3.10 or newer. From the repository root, install the package and expo
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e .
-python -m SeattleAsianLife.discovery uw-discovery.html
+python -m SeattleAsianLife.guide_export uw-discovery.html
 ```
 
 The packaged demo uses copies of the team's cleaned place, inspection, and match CSVs
@@ -124,4 +124,4 @@ Open `uw-discovery.html` to browse the snapshot or run `SAL` for live filtering.
 
 ### Open the local website
 
-After installation, run `SAL`. To run directly from the repository in Ubuntu without installing, use `PYTHONPATH=src python3 -m SeattleAsianLife.app`. The command opens your browser and prints the local address. Press Ctrl+C in the terminal to stop the server.
+After installation, run `SAL`. To run directly from the repository in Ubuntu without installing, use `PYTHONPATH=src python3 -m SeattleAsianLife.web_server`. The command opens your browser and prints the local address. Press Ctrl+C in the terminal to stop the server.

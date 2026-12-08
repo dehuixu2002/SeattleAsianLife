@@ -47,7 +47,8 @@ def load_places():
 
 def export_preview(output, *, places=None, live=False):
     """Write the self-contained demo page, with online map assets loaded by the browser."""
-    template = files(__package__).joinpath("demo", "preview.html").read_text(encoding="utf-8")
+    template_path = files(__package__).joinpath("demo", "uw_discovery_guide.html")
+    template = template_path.read_text(encoding="utf-8")
     data = json.dumps(
         load_places() if places is None else places, ensure_ascii=False,
     ).replace("<", r"\u003c")
