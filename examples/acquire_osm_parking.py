@@ -1,0 +1,57 @@
+"""Acquire BBBike Seattle OSM PBF parking features offline and resolve against SDOT."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+from SeattleAsianLife.models import DataLoadError
+from SeattleAsianLife.osm_places import DEFAULT_PBF
+from SeattleAsianLife.parking_enrichment import extract_osm_parking, resolve_offstreet_parking
+from SeattleAsianLife.transportation_data import load_transportation_snapshot
+
+
+def main() -> None:
+    """Extract Seattle OSM parking offline and optionally resolve against an SDOT snapshot."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--pbf", type=Path, default=DEFAULT_PBF)
+    parser.add_argument("--download", action="store_true")
+    parser.add_argument("--expected-sha256")
+    parser.add_argument("--sdot-manifest", type=Path)
+    parser.add_argument("--output-dir", type=Path, default=Path("data/processed/parking"))
+    args = parser.parse_args()
+
+    try:
+        osm_records, source_meta = extract_osm_parking(
+            args.pbf,
+            download=args.download,
+            expected_sha256=args.expected_sha256,
+        )
+        args.output_dir.mkdir(parents=True, exist_ok=True)
+        serializable = [
+            {key: value for key, value in row.items() if key != "_polygon"}
+            for row in osm_records
+        ]
+        (args.output_dir / "osm_parking_raw.json").write_text(
+            json.dumps(serializable, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        summary = {
+            "osm_record_count": len(osm_records),
+            "source_manifest": source_meta,
+        }
+        if args.sdot_manifest is not None:
+            sdot_raw, _ = load_transportation_snapshot(args.sdot_manifest, "seattle_offstreet")
+            clean_df, review_df = resolve_offstreet_parking(sdot_raw, osm_records)
+            clean_df.to_csv(args.output_dir / "offstreet_parking_v2.csv", index=False)
+            review_df.to_csv(args.output_dir / "offstreet_parking_review.csv", index=False)
+            summary["resolved_clean_count"] = len(clean_df)
+            summary["resolved_review_count"] = len(review_df)
+        print(json.dumps(summary, indent=2))
+    except DataLoadError as exc:
+        parser.exit(1, str(exc) + "\n")
+
+
+if __name__ == "__main__":
+    main()

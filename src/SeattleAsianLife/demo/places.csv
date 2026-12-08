@@ -1,0 +1,8 @@
+place_id,name,category,cuisine,address,city,zip_code,latitude,longitude,price,website,opening_hours,source,source_id,updated_at
+sal_osm_node_900001,SYNTHETIC: U-District Noodle House,restaurant,chinese,4120 University Way NE,Seattle,98105,47.6578,-122.3131,15.0,https://example.invalid/noodle,Mo-Su 11:00-21:30,OpenStreetMap,osm:node/900001,2026-11-20T00:00:00Z
+sal_osm_node_900002,SYNTHETIC: Ave Matcha Cafe,cafe,japanese,4512 University Way NE,Seattle,98105,47.6615,-122.3131,,https://example.invalid/matcha,Mo-Fr 08:00-19:00,OpenStreetMap,osm:node/900002,2026-11-20T00:00:00Z
+sal_osm_node_900003,SYNTHETIC: Campus Asian Market,grocery,asian,4205 Brooklyn Ave NE,Seattle,98105,47.6584,-122.3144,,https://example.invalid/market,Mo-Su 09:00-21:00,OpenStreetMap,osm:node/900003,2026-11-20T00:00:00Z
+sal_osm_node_900004,SYNTHETIC: Emerald Tea Pavilion,cultural,chinese,1300 S King St,Seattle,98144,,,,https://example.invalid/pavilion,Tu-Su 10:00-17:00,OpenStreetMap,osm:node/900004,2026-11-20T00:00:00Z
+sal_osm_node_900005,SYNTHETIC: New Opening Dumpling Bar,restaurant,chinese,4310 University Way NE,Seattle,98105,47.6596,-122.3131,18.0,,,OpenStreetMap,osm:node/900005,2026-11-20T00:00:00Z
+sal_osm_node_900006,SYNTHETIC: Harbor Dim Sum,restaurant,chinese,610 S Weller St,Seattle,98104,47.5975,-122.3258,24.0,https://example.invalid/dimsum,We-Su 10:00-15:00,OpenStreetMap,osm:node/900006,2026-11-20T00:00:00Z
+sal_osm_node_900007,SYNTHETIC: Northgate Pho Kitchen,restaurant,vietnamese,10505 Meridian Ave N,Seattle,98133,47.7085,-122.3235,16.0,https://example.invalid/pho,Mo-Su 11:00-21:00,OpenStreetMap,osm:node/900007,2026-11-20T00:00:00Z

@@ -53,3 +53,10 @@ jobs:
 
       - name: Run tests with coverage
         run: python -m pytest --cov=SeattleAsianLife --cov-report=term-missing
+
+      - name: Run browser regressions
+        if: matrix.python-version == '3.12'
+        run: |
+          python -m pip install ".[browser]"
+          python -m playwright install --with-deps chromium
+          python -m pytest tests/browser

@@ -132,3 +132,46 @@ Software code in this repository is licensed under the MIT License; upstream dat
 ## License
 
 This project's source code is licensed under the MIT License — see [LICENSE](./LICENSE). Third-party datasets follow their respective terms above.
+
+## UW discovery prototype
+
+Use Python 3.10 or newer. From the repository root, install the package and export the browser demo.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+python -m SeattleAsianLife.guide_export uw-discovery.html
+```
+
+The packaged demo uses copies of the team's cleaned place, inspection, and match CSVs
+from `tests/fixtures`. Records are synthetic. Confirmed establishment matches link
+inspection histories to places. Unknown prices and coordinates remain unavailable.
+Open `uw-discovery.html` to browse the snapshot or run `SAL` for live filtering.
+
+### Open the local website
+
+After installation, run `SAL`. To run directly from the repository in Ubuntu without installing, use `PYTHONPATH=src python3 -m SeattleAsianLife.web_server`. The command opens your browser and prints the local address. Press Ctrl+C in the terminal to stop the server.
+
+To open the guide with a published place snapshot, use:
+
+```bash
+./SAL --places-manifest data/processed/places/places.manifest.json
+```
+
+The guide verifies the snapshot before opening and uses the shared search filters.
+Inspection and nearby facility data are unavailable in snapshot mode.
+When run from the project directory, `SAL` checks for a local UW or Seattle snapshot before using the bundled demo. Use `SAL --demo` to open the demo explicitly.
+
+This standalone Python and Leaflet guide is a prototype. TASK-D1 tracks the React UI and API integration.
+
+To run the browser regressions locally:
+
+```bash
+python -m pip install -e '.[dev,browser]'
+python -m playwright install chromium
+python -m pytest tests/browser
+```
+
+The browser tests use synthetic fixture data. They download the same version of
+Leaflet used by the guide and block map tile requests during the tests.
