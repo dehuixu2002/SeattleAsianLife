@@ -132,12 +132,8 @@ def map_osm_parking_type(parking_tag: Any) -> str:
 
 
 def map_osm_access_status(access_tag: Any, motorcar_tag: Any = None) -> str:
-    """Map OSM ``access`` / ``motorcar`` tags; unset tags remain ``unknown``."""
-    for raw in (access_tag, motorcar_tag):
-        key = _norm(raw)
-        if key in _OSM_ACCESS_MAP:
-            return _OSM_ACCESS_MAP[key]
-    return "unknown"
+    """Prefer the car-specific OSM access tag when it is present."""
+    return _OSM_ACCESS_MAP.get(_norm(motorcar_tag) or _norm(access_tag), "unknown")
 
 
 def map_osm_pricing_status(fee_tag: Any) -> str:
@@ -468,13 +464,20 @@ def resolve_offstreet_parking(
         if not osm.get("source_id") or coords is None:
             review_rows.append({**osm, "review_reason": "invalid_osm_identity_or_coordinates"})
             continue
+        tags = osm.get("osm_tags")
+        motorcar = _text(osm.get("motorcar"))
+        if motorcar is None and isinstance(tags, dict):
+            motorcar = _text(tags.get("motorcar"))
+        access = map_osm_access_status(osm.get("access"), motorcar)
+        if motorcar is None:
+            access = osm.get("access_status") or access
         item = {
             **osm,
             "_idx": idx,
             "latitude": coords[0],
             "longitude": coords[1],
             "facility_type": osm.get("facility_type") or map_osm_parking_type(osm.get("parking")),
-            "access_status": osm.get("access_status") or map_osm_access_status(osm.get("access")),
+            "access_status": access,
             "pricing_status": osm.get("pricing_status") or map_osm_pricing_status(osm.get("fee")),
             "capacity": _parse_capacity(osm.get("capacity")),
         }

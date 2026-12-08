@@ -100,6 +100,30 @@ def test_address_match_enriches_unknown_sdot_and_preserves_provenance():
     assert provenance["osm_id"] == "osm:way/1289748774"
 
 
+@pytest.mark.parametrize("raw_shape", ["flat", "extracted"])
+def test_motorcar_restriction_excludes_matched_public_parking(raw_shape):
+    location = {
+        "name": "University Garage", "address": "4259 Roosevelt Way NE",
+        "latitude": 47.6594, "longitude": -122.3176,
+        "facility_type": "parking_garage",
+    }
+    tags = {"access": "yes", "motorcar": "no"}
+    osm = {**location, "source_id": "osm:way/123"}
+    if raw_shape == "flat":
+        osm.update(tags)
+    else:
+        osm.update(access_status="public", osm_tags=tags)
+
+    clean, review = resolve_offstreet_parking(
+        pd.DataFrame([{**location, "source_id": "42"}]), [osm],
+    )
+    assert clean.empty
+    assert review.loc[0, "access_status"] == "prohibited"
+    assert review.loc[0, "review_reason"] == "excluded_private_or_prohibited"
+    assert map_osm_access_status("yes", "no") == "prohibited"
+    assert map_osm_access_status("yes", "destination") == "unknown"
+
+
 def test_operator_only_similarity_is_rejected():
     sdot = pd.DataFrame(
         [
