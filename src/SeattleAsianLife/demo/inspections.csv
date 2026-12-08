@@ -1,5 +1,7 @@
-name,address,date,result
-Demo Noodle House,Demo location near University Way NE,2026-09-14,Routine inspection completed
-Demo Noodle House,Demo location near University Way NE,2026-04-20,Follow-up requested
-Demo Seoul Bowl,Demo location near Brooklyn Ave NE,2026-08-07,Routine inspection completed
-Demo Bento Kitchen,Demo location near NE 45th St,2026-07-11,Routine inspection completed
+inspection_id,establishment_id,inspection_serial_num,business_name,address,city,zip_code,inspection_date,inspection_type,inspection_result,inspection_score,grade,inspection_closed_business,violation_type,violation_description,violation_points,source
+PFE-SYN-1001__PFE-SER-2026-01__0,PFE-SYN-1001,PFE-SER-2026-01,SYNTHETIC: U-DISTRICT NOODLE HOUSE,4120 UNIVERSITY WAY NE,SEATTLE,98105,2026-08-14,Routine Inspection/Field Review,Satisfactory,10.0,Good,No,RED,2120 - Synthetic cold holding temperature note,5.0,Public Health - Seattle & King County
+PFE-SYN-1001__PFE-SER-2026-01__1,PFE-SYN-1001,PFE-SER-2026-01,SYNTHETIC: U-DISTRICT NOODLE HOUSE,4120 UNIVERSITY WAY NE,SEATTLE,98105,2026-08-14,Routine Inspection/Field Review,Satisfactory,10.0,Good,No,BLUE,3400 - Synthetic non-food contact surface note,5.0,Public Health - Seattle & King County
+PFE-SYN-1001__PFE-SER-2025-09__0,PFE-SYN-1001,PFE-SER-2025-09,SYNTHETIC: U-DISTRICT NOODLE HOUSE,4120 UNIVERSITY WAY NE,SEATTLE,98105,2025-11-03,Routine Inspection/Field Review,Satisfactory,0.0,Excellent,No,,,0.0,Public Health - Seattle & King County
+PFE-SYN-1002__PFE-SER-2026-02__0,PFE-SYN-1002,PFE-SER-2026-02,SYNTHETIC: AVE MATCHA CAFE,4512 UNIVERSITY WAY NE,SEATTLE,98105,2026-05-19,Routine Inspection/Field Review,Satisfactory,0.0,Excellent,No,,,0.0,Public Health - Seattle & King County
+PFE-SYN-1006__PFE-SER-2026-06__0,PFE-SYN-1006,PFE-SER-2026-06,SYNTHETIC: HARBOR DIM SUM EXPRESS,612 S WELLER ST,SEATTLE,98104,2026-04-10,Routine Inspection/Field Review,Unsatisfactory,15.0,Okay,No,RED,1720 - Synthetic handwashing facility note,15.0,Public Health - Seattle & King County
+PFE-SYN-9999__PFE-SER-2026-99__0,PFE-SYN-9999,PFE-SER-2026-99,SYNTHETIC: UNMATCHED BISTRO,9990 LAKE CITY WAY NE,SEATTLE,98115,2026-07-01,Routine Inspection/Field Review,Satisfactory,0.0,Excellent,No,,,0.0,Public Health - Seattle & King County

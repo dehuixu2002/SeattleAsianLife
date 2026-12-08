@@ -117,9 +117,10 @@ python -m pip install -e .
 python -m SeattleAsianLife.discovery uw-discovery.html
 ```
 
-Open `uw-discovery.html` in your browser. Try Chinese cuisine and a $15 budget, then select the result to see the unmatched-inspection state. Clear the budget to compare two branches with the same name and different inspection histories.
-
-The sample listings, prices, and inspections are fictional. The package joins the two included CSV files by normalized name and address during export. The page filters the resulting listings in the browser. The interactive map loads Leaflet and OpenStreetMap online.
+The packaged demo uses copies of the team's cleaned place, inspection, and match CSVs
+from `tests/fixtures`. Records are synthetic. Confirmed establishment matches link
+inspection histories to places. Unknown prices and coordinates remain unavailable.
+Open `uw-discovery.html` to browse the snapshot or run `SAL` for live filtering.
 
 ### Open the local website
 

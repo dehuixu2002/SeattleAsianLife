@@ -1,5 +1,6 @@
 """Launch the local Seattle Asian Life guide in a browser."""
 
+import json
 import platform
 import shutil
 import subprocess
@@ -9,7 +10,53 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from .discovery import export_preview
+from urllib.parse import parse_qs, urlsplit
+
+import pandas as pd
+
+from .discovery import export_preview, load_places
+from .models import PLACES_COLUMNS
+from .search import search_places
+
+
+class GuideHandler(SimpleHTTPRequestHandler):
+    """Serve the guide and route filters to the shared place-search module."""
+
+    def __init__(self, *args, catalog, **kwargs):
+        self.catalog = catalog
+        super().__init__(*args, **kwargs)
+
+    def do_GET(self):
+        request = urlsplit(self.path)
+        if request.path != "/api/search":
+            return super().do_GET()
+        filters = dict(parse_qs(request.query))
+        try:
+            origin = (47.6553, -122.3035)
+            if "lat" in filters or "lon" in filters:
+                if not {"lat", "lon"} <= filters.keys():
+                    self.send_error(400, "Both origin coordinates are required")
+                    return
+                origin = (float(filters["lat"][0]), float(filters["lon"][0]))
+            result = search_places(
+                self.catalog,
+                keyword=filters.get("keyword", [None])[0],
+                cuisine=filters.get("cuisine", [None])[0],
+                category=filters.get("category", [None])[0],
+                max_price=float(filters["budget"][0]) if "budget" in filters else None,
+                origin=origin,
+                max_distance_m=float(filters["radius"][0]) if "radius" in filters else None,
+            )
+        except ValueError:
+            self.send_error(400, "Invalid numeric filter")
+            return
+        body = json.dumps(result, allow_nan=False).encode()
+        self.send_response(200 if result["status"] in ("results", "empty") else 400)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
 
 
 def open_guide(url):
@@ -23,8 +70,10 @@ def open_guide(url):
 def main():
     """Serve the generated guide on a free loopback port until interrupted."""
     with TemporaryDirectory() as directory:
-        export_preview(Path(directory) / "index.html")
-        handler = partial(SimpleHTTPRequestHandler, directory=directory)
+        places = load_places()
+        catalog = pd.DataFrame(places, columns=PLACES_COLUMNS)
+        export_preview(Path(directory) / "index.html", places=places, live=True)
+        handler = partial(GuideHandler, directory=directory, catalog=catalog)
         with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
             url = f"http://localhost:{server.server_port}/"
             print(f"Seattle Asian Life: {url}\nPress Ctrl+C to stop.", flush=True)

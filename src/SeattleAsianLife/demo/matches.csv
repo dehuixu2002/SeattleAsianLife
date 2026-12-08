@@ -1,0 +1,8 @@
+place_id,establishment_id,match_status,match_method,match_score
+sal_osm_node_900001,PFE-SYN-1001,confirmed,exact_name_address,1.0
+sal_osm_node_900002,PFE-SYN-1002,confirmed,exact_name_address,1.0
+sal_osm_node_900003,,unmatched,none,0.0
+sal_osm_node_900004,,unmatched,none,0.0
+sal_osm_node_900005,,unmatched,none,0.0
+sal_osm_node_900006,PFE-SYN-1006,uncertain,partial_name_zip,0.68
+sal_osm_node_900007,,unmatched,none,0.0
