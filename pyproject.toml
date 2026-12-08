@@ -24,6 +24,7 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
+browser = ["playwright>=1.50"]
 osm = ["osmium>=4.0", "shapely>=2.0"]
 dev = [
     "pytest>=8.0",

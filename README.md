@@ -139,3 +139,14 @@ Inspection and nearby facility data are unavailable in snapshot mode.
 When run from the project directory, `SAL` checks for a local UW or Seattle snapshot before using the bundled demo. Use `SAL --demo` to open the demo explicitly.
 
 This standalone Python and Leaflet guide is a prototype. TASK-D1 tracks the React UI and API integration.
+
+To run the browser regressions locally:
+
+```bash
+python -m pip install -e '.[dev,browser]'
+python -m playwright install chromium
+python -m pytest tests/browser
+```
+
+The browser tests use synthetic fixture data. They download the same version of
+Leaflet used by the guide and block map tile requests during the tests.
