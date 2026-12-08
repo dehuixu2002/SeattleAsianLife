@@ -217,15 +217,17 @@ def create_app(snapshot_loader: Callable[[], SnapshotStore] = load_snapshots) ->
 
         if len(eligible_parking) != len(result["car_parking"]):
             result["car_parking"] = eligible_parking
+            if eligible_parking:
+                parking_message = None
+            elif query.include_unverified_parking:
+                parking_message = "No eligible nearby car parking matches the current filters."
+            else:
+                parking_message = "Unverified or legacy parking requires opt-in."
             if parking := result.get("source_availability", {}).get("car_parking"):
                 parking.update(
                     status="available" if eligible_parking else "empty",
                     nearby_count=len(eligible_parking),
-                    message=(
-                        None
-                        if eligible_parking
-                        else "Unverified or legacy parking requires opt-in."
-                    ),
+                    message=parking_message,
                 )
             if not (result["transit_stops"] or result["bicycle_parking"] or eligible_parking):
                 result.update(status="empty", message="No eligible nearby facilities.")

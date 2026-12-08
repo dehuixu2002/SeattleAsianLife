@@ -97,7 +97,7 @@ def _load_inspections(store: SnapshotStore, records: str, links: str) -> None:
     )
 
 
-def _facility_dataset(source: str, facility_type: str) -> DatasetKey | None:
+def _facility_dataset(source: str, facility_type: str) -> str | None:
     source = source.strip().casefold()
     if source == "king county metro":
         return "metro_gtfs"
@@ -107,8 +107,7 @@ def _facility_dataset(source: str, facility_type: str) -> DatasetKey | None:
         return SEATTLE_FACILITY_DATASETS.get(facility_type)
     if source == "openstreetmap":
         if facility_type == "bicycle_rack":
-            # The Seattle bike dataset slot also covers the OSM rack fallback.
-            return "seattle_bike"
+            return "osm_bike"
         if facility_type in SEATTLE_FACILITY_DATASETS:
             return "osm_parking"
     return None
@@ -141,6 +140,29 @@ def _load_facilities(store: SnapshotStore, path: str) -> None:
             store.datasets[key] = Dataset(
                 source_key=key, label=DATASET_LABELS[key], status="loaded",
                 record_count=counts[key],
+            )
+    if osm_bike_count := counts["osm_bike"]:
+        noun = "record" if osm_bike_count == 1 else "records"
+        if counts["seattle_bike"]:
+            store.datasets["seattle_bike"] = Dataset(
+                source_key="seattle_bike",
+                label=DATASET_LABELS["seattle_bike"],
+                status="loaded",
+                record_count=counts["seattle_bike"],
+                note=(
+                    f"OpenStreetMap bicycle rack fallback also loaded "
+                    f"({osm_bike_count} {noun})."
+                ),
+            )
+        else:
+            store.datasets["seattle_bike"] = Dataset(
+                source_key="seattle_bike",
+                label=DATASET_LABELS["seattle_bike"],
+                status="not_loaded",
+                note=(
+                    f"Seattle bike parking is not loaded; {osm_bike_count} "
+                    f"OpenStreetMap bicycle rack fallback {noun} loaded."
+                ),
             )
 
 

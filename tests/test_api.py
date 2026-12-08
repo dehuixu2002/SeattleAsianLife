@@ -193,7 +193,7 @@ def test_facility_snapshot_reports_dataset_status(monkeypatch, tmp_path, missing
     path = tmp_path / "missing.csv" if missing_csv else FIXTURES / "sample_facilities.csv"
     monkeypatch.setenv("SEATTLEASIANLIFE_FACILITIES_CSV", str(path))
     counts = {
-        "metro_gtfs": 1, "sound_transit_gtfs": 1, "seattle_bike": 1,
+        "metro_gtfs": 1, "sound_transit_gtfs": 1,
         "seattle_offstreet": 2, "seattle_street": 1,
     }
     with TestClient(create_app()) as http:
@@ -201,7 +201,7 @@ def test_facility_snapshot_reports_dataset_status(monkeypatch, tmp_path, missing
         sources = {source["source_key"]: source for source in data["sources"]}
         access = http.get(f"{API}/places/{PLACE_ID}/accessibility").json()
         if missing_csv:
-            for key in (*counts, "osm_parking"):
+            for key in (*counts, "seattle_bike", "osm_parking"):
                 assert sources[key]["status"] == "error"
                 assert sources[key]["record_count"] is None
             assert access["source_availability"]["transit"]["status"] == "error"
@@ -209,9 +209,68 @@ def test_facility_snapshot_reports_dataset_status(monkeypatch, tmp_path, missing
             for key, count in counts.items():
                 assert sources[key]["status"] == "loaded"
                 assert sources[key]["record_count"] == count
+            assert sources["seattle_bike"]["status"] == "not_loaded"
+            assert sources["seattle_bike"]["record_count"] is None
+            assert "OpenStreetMap" in (sources["seattle_bike"]["note"] or "")
             assert sources["osm_parking"]["status"] == "not_loaded"
             assert len(access["transit_stops"]) == 2
             assert len(access["bicycle_parking"]) == 1
+
+
+@pytest.mark.parametrize("include_sdot_bike", [False, True])
+def test_osm_bike_racks_do_not_mark_seattle_bike_loaded(monkeypatch, tmp_path, include_sdot_bike):
+    monkeypatch.delenv("SEATTLEASIANLIFE_PLACES_MANIFEST", raising=False)
+    monkeypatch.setenv("SEATTLEASIANLIFE_PLACES_CSV", str(FIXTURES / "sample_places_clean.csv"))
+    rows = [
+        {
+            "facility_id": "fac_osm_bike_901",
+            "facility_type": "bicycle_rack",
+            "name": "OSM Bike Rack",
+            "latitude": 47.6580,
+            "longitude": -122.3130,
+            "address": "4125 University Way NE",
+            "capacity": 8,
+            "source": "OpenStreetMap",
+            "source_id": "osm:901",
+            "updated_at": "2026-11-20T00:00:00Z",
+        }
+    ]
+    if include_sdot_bike:
+        rows.append(
+            {
+                "facility_id": "fac_sea_bike_902",
+                "facility_type": "bicycle_rack",
+                "name": "SDOT Bike Rack",
+                "latitude": 47.6581,
+                "longitude": -122.3131,
+                "address": "4127 University Way NE",
+                "capacity": 6,
+                "source": "City of Seattle / SDOT",
+                "source_id": "sea:902",
+                "updated_at": "2026-11-20T00:00:00Z",
+            }
+        )
+    import pandas as pd
+
+    from SeattleAsianLife.models import FACILITIES_COLUMNS
+
+    facilities_csv = tmp_path / "facilities_bike.csv"
+    pd.DataFrame(rows, columns=FACILITIES_COLUMNS).to_csv(facilities_csv, index=False)
+    monkeypatch.setenv("SEATTLEASIANLIFE_FACILITIES_CSV", str(facilities_csv))
+
+    with TestClient(create_app()) as http:
+        data = http.get(f"{API}/data-status").json()
+        sources = {source["source_key"]: source for source in data["sources"]}
+        bike_status = sources["seattle_bike"]
+        if include_sdot_bike:
+            assert bike_status["status"] == "loaded"
+            assert bike_status["record_count"] == 1
+        else:
+            assert bike_status["status"] == "not_loaded"
+            assert bike_status["record_count"] is None
+        assert "OpenStreetMap" in (bike_status["note"] or "")
+        access = http.get(f"{API}/places/{PLACE_ID}/accessibility").json()
+        assert len(access["bicycle_parking"]) == (2 if include_sdot_bike else 1)
 
 
 def test_api_exposes_response_schemas(client):
@@ -316,3 +375,29 @@ def test_accessibility_nan_radius_and_cors_headers(client):
     cors_resp = client.get(f"{API}/health", headers={"Origin": "http://127.0.0.1:5173"})
     assert cors_resp.status_code == 200
     assert cors_resp.headers.get("access-control-allow-origin") == "http://127.0.0.1:5173"
+
+
+def test_real_inspections_csv_integration_with_api(monkeypatch):
+    monkeypatch.delenv("SEATTLEASIANLIFE_PLACES_MANIFEST", raising=False)
+    monkeypatch.setenv("SEATTLEASIANLIFE_PLACES_CSV", str(FIXTURES / "sample_places_clean.csv"))
+    monkeypatch.setenv("SEATTLEASIANLIFE_FACILITIES_CSV", str(FIXTURES / "sample_facilities.csv"))
+    monkeypatch.setenv(
+        "SEATTLEASIANLIFE_INSPECTIONS_CSV", str(FIXTURES / "sample_inspections_clean.csv")
+    )
+    monkeypatch.setenv("SEATTLEASIANLIFE_MATCHES_CSV", str(FIXTURES / "sample_matches.csv"))
+
+    with TestClient(create_app()) as http:
+        sources = {s["source_key"]: s for s in http.get(f"{API}/data-status").json()["sources"]}
+        assert sources["inspections"]["status"] == "loaded"
+        assert sources["inspections"]["record_count"] == 6
+
+        confirmed = http.get(f"{API}/places/{PLACE_ID}/inspections")
+        assert confirmed.status_code == 200
+        assert confirmed.json()["status"] == "available"
+        assert confirmed.json()["match_status"] == "confirmed"
+        assert len(confirmed.json()["inspections"]) >= 1
+
+        uncertain = http.get(f"{API}/places/sal_osm_node_900006/inspections")
+        assert uncertain.status_code == 200
+        assert uncertain.json()["status"] == "uncertain"
+        assert uncertain.json()["match_status"] == "uncertain"
