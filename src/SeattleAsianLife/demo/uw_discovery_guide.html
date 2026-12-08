@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seattle Asian Life · UW Discovery</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{font-family:system-ui,sans-serif;color:#1b2921;background:#f5f5ee;--green:#24563d;--line:#dce1d3}
+*{box-sizing:border-box}body{margin:0}header{background:#183d2c;color:#fff;padding:42px max(24px,calc((100vw - 1180px)/2))}
+header p{margin:0;color:#c8dfcd}h1{font:clamp(38px,6vw,67px)/1 Georgia,serif;margin:8px 0 12px}
+main{max-width:1228px;margin:auto;padding:24px}.notice{margin:0 0 20px;color:#59482b;background:#f5ebd2;padding:12px 16px;border-radius:8px}
+.filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin-bottom:20px}label{font-size:.85rem;font-weight:650}
+input,select{display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);background:white;border-radius:8px;font:inherit;color:inherit}
+.layout{display:grid;grid-template-columns:minmax(240px,1fr) minmax(0,2fr);gap:20px}.layout p{margin-top:0}
+#map{height:370px;background:#e2e9dc;border-radius:12px;overflow:hidden}#map>p{padding:16px}
+#results{display:grid;gap:8px}.place{display:block;text-align:left;padding:14px;width:100%;border:1px solid var(--line);border-radius:10px;background:#fff;color:inherit;font:inherit;cursor:pointer}
+.place[aria-pressed="true"]{border-color:var(--green);background:#e9f1e8}.place strong,.place small{display:block}.place small{margin-top:5px;color:#44574a}
+#details{background:white;border:1px solid var(--line);padding:16px 20px;border-radius:12px;margin-top:12px}
+h2{margin:0 0 8px;font-size:1.2rem}h3{font-size:1rem;margin-bottom:7px}a{color:var(--green)}li{margin-bottom:5px}
+@media(max-width:680px){.layout{grid-template-columns:1fr}.filters{grid-template-columns:1fr 1fr}.filters label:first-child{grid-column:1/-1}#map{height:290px}}
+
+:root{--ink:#32223d;--purple:#553377;--line:#dfd3e4;color:var(--ink);background:#f8f4f8;--green:var(--purple)}
+header{position:relative;isolation:isolate;overflow:hidden;min-height:218px;padding-top:48px;background:linear-gradient(112deg,#342046,#523068 64%,#694678);border-bottom:5px solid #d7ad72}
+header p{color:#eadde9}header p:first-child{font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:#f1d29e}
+h1{font-weight:500;letter-spacing:-.045em}header h1,header p{position:relative;z-index:1;width:fit-content}
+.postcard{position:absolute;bottom:0;right:max(2%,calc((100vw - 1190px)/2));width:min(44%,560px);z-index:-1}
+.notice{background:#f1eaf3;color:#57455f;border-left:3px solid #a180b1}
+.filters,#details{background:#fff;border:1px solid var(--line);border-radius:15px;box-shadow:0 4px 16px #41264a09}
+.filters{padding:17px}.filters label{color:#503660}
+#count{font-weight:700;color:#583a6b}
+.place{border-radius:12px;padding:15px 18px}.place:hover{border-color:#a180b1}
+.place[aria-pressed="true"]{background:#efe5f6;border-color:#865fa1;box-shadow:inset 4px 0 #67417f}
+.place small{color:#615368}.place strong{font-size:1rem}
+#map{background:#ece4ef;border:1px solid #cdbbd5;border-radius:15px}
+#details{border-top:3px solid #a780b9}#details h2{font:600 1.55rem Georgia,serif}
+:focus-visible{outline:3px solid #8258a4;outline-offset:2px}
+@media(max-width:680px){header{padding:28px 24px 120px;min-height:0}.postcard{width:285px;right:10px}.filters{padding:12px}}
+#origin-controls{padding:10px 0;color:#503660}
+#origin-controls button{background:white;color:#503660;border:1px solid #a180b1;border-radius:8px;padding:7px 10px;margin:3px;cursor:pointer}
+#map.picking{cursor:crosshair}
+
+[hidden]{display:none!important}
+header{min-height:0;height:96px;padding:12px max(20px,4vw)}
+header h1{font-size:clamp(26px,4vw,38px);margin:3px 0}header p{font-size:13px}
+.postcard{width:220px;right:4vw}
+main.explorer{position:relative;max-width:none;padding:0;height:calc(100vh - 96px);height:calc(100dvh - 96px);isolation:isolate}
+#map{width:100%;height:100%;border:0;border-radius:0;z-index:0}
+#origin-controls,.dock,#count{position:absolute;z-index:2}
+#origin-controls{top:14px;left:58px;max-width:calc(100% - 75px);background:#fff;padding:6px 9px;border-radius:12px;box-shadow:0 3px 16px #321a4430}
+#origin-controls span{font-size:.8rem;padding:0 6px}
+#origin-controls #pick-origin,.dock nav button{background:#51326d;color:white;font-weight:650;border:0}
+.dock{bottom:29px;max-width:calc(100% - 24px)}
+.dock.left{left:14px;width:340px}.dock.right{right:14px;width:300px;text-align:right}
+.dock nav{display:flex;gap:7px}.right nav{justify-content:flex-end}
+.dock button{font:inherit;cursor:pointer}.dock nav button{border-radius:20px;padding:10px 16px;box-shadow:0 2px 10px #38204433}
+.sheet{background:white;border:1px solid var(--line);border-radius:15px;overflow:auto;max-height:50vh;text-align:left;padding:0 14px 14px;box-shadow:0 6px 24px #38204430;margin-bottom:8px}
+.sheet-head{position:sticky;top:0;background:white;padding:12px 0;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);margin-bottom:10px}
+.sheet-head h2{font-size:1.12rem;margin:0}.sheet-head button{background:#f2ebf6;border:0;border-radius:8px;padding:6px 9px;color:#503660}
+.filters{display:grid;grid-template-columns:1fr;gap:9px;margin:0;padding:0;border:0;box-shadow:none}.filters label{grid-column:auto!important}
+.filters input,.filters select{margin-top:2px;padding:7px}
+#details{border:0;box-shadow:none;padding:0;margin:0}#details summary{cursor:pointer;font-weight:650;padding:8px 0}
+#count{top:70px;left:58px;background:white;color:#503660;border-radius:12px;padding:3px 9px;font-size:.8rem;margin:0;pointer-events:none}
+@media(max-width:700px){header{height:78px;padding:8px 14px}.postcard{width:106px;right:8px}
+main.explorer{height:calc(100dvh - 78px)}.dock.left,.dock.right{width:auto}
+.sheet{position:fixed;bottom:72px;left:10px;right:10px;max-height:45dvh}
+#origin-controls span{display:block}#count{top:100px}.dock nav button{padding:9px 12px}}
+</style>
+</head>
+<body>
+<header><p>UW Seattle · University District</p><h1>Seattle Asian Life</h1><p>Explore places near campus · <!-- CATALOG_LABEL --></p><svg class="postcard" viewBox="0 0 560 205" aria-hidden="true" focusable="false">
+<defs><pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#cfb0e9"/></pattern></defs>
+<circle cx="298" cy="83" r="66" fill="#edc88a"/><circle cx="298" cy="83" r="59" fill="url(#dots)"/>
+<path d="m5 148 80-48 26 13 78-62 58 45 28-11 83 48 53-32 85 47" fill="#9772ad"/>
+<path d="m158 76 31-25 27 21-21-6-6 6-8-8z" fill="#f6e4dc"/>
+<path d="M0 158h75v-22h14v-16h18v38h17v-37h22v37h33v-18h20v18h27v-22h18v22h77v-28h29v28h18v-52h23v52h16v-35h28v35h30v-23h22v23h73v38H0z" fill="#64477e"/>
+<g stroke="#30203e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<path d="m272 166 13-99h7l15 99h-6l-12-60-10 60z" fill="#d4b6df"/>
+<path d="m265 62 22-9 2-26 2 26 23 9-9 8h-30z" fill="#eed7a2"/>
+<path d="M263 63q26 6 52 0m-38 9h25" fill="none"/>
+<path d="M1 173q130-9 257 0t300-1" fill="none" stroke="#c7a3d5"/>
+</g>
+<g transform="translate(50 107) rotate(-7 48 44)" stroke="#382244" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+<path d="m57 34 40-51m-29 53 43-46" stroke="#f4ce91" stroke-width="4"/>
+<path d="M3 38q7 43 50 45 37-2 46-45z" fill="#e9a4a9"/><ellipse cx="51" cy="38" rx="48" ry="9" fill="#f8d899"/>
+<path d="M21 39q9-12 17-4t18 0 18 0m-61 15q36 15 76 0" fill="none"/>
+<path d="M24 17q-7-7 0-15m14 13q-8-7-1-15" fill="none" stroke="#ffe8c7"/>
+</g>
+<g transform="translate(400 125) rotate(4)" stroke="#eed6aa" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" fill="none">
+<circle cx="0" cy="37" r="20"/><circle cx="76" cy="37" r="20"/><path d="m0 37 22-32 17 32H0l19-28 42-2-22 30m37 0L58-6h12m-50 12-4-9m-9 0h16"/>
+</g></svg></header>
+<main class="explorer">
+<div id="map" aria-label="Destination map"><p>Map unavailable. Use View results to browse places.</p></div>
+<div id="origin-controls" hidden>
+<button type="button" id="pick-origin">Choose your starting point</button>
+<span id="origin-status" role="status">Default: UW campus</span>
+<button type="button" id="reset-origin" hidden>Use UW campus</button>
+</div>
+<div class="dock left">
+<section id="results-panel" class="sheet" hidden><div class="sheet-head"><h2>Places</h2><button data-close="results-panel">Hide results</button></div><button id="fit-results" type="button" hidden>Show results on map</button><div id="results"></div></section>
+<section id="detail-panel" class="sheet" hidden><div class="sheet-head"><h2>Place details</h2><button data-close="detail-panel">Hide details</button></div><div id="details"></div></section>
+<nav aria-label="Browse places"><button data-target="results-panel">View results</button><button data-target="detail-panel" hidden>Details</button></nav>
+</div>
+<div class="dock right">
+<section id="filters-panel" class="sheet" hidden><div class="sheet-head"><h2>Search filters</h2><button data-close="filters-panel">Hide filters</button></div>
+<div class="filters"><label>Search places<input id="query" type="search" placeholder="Try noodles or University Way"></label>
+<label>Cuisine<select id="cuisine"><option value="">All cuisines</option></select></label>
+<label class="online-filter" hidden>Place type<select id="category"><option value="">All types</option><option value="restaurant">Restaurant</option><option value="cafe">Café</option><option value="grocery">Grocery</option><option value="cultural">Cultural</option></select></label>
+<label class="online-filter" hidden>Distance from starting point<select id="radius"><option value="">Any distance</option><option value="1000">Within 1 km</option><option value="1500">Within 1.5 km</option></select></label>
+<label>Budget per person<select id="budget"><option value="">Any price</option><option value="10">$10 or less</option><option value="15">$15 or less</option><option value="20">$20 or less</option></select></label></div></section>
+<nav aria-label="Filter places"><button data-target="filters-panel">Filters</button></nav></div>
+<p id="count" role="status"></p>
+</main>
+<template id="inspection-disclaimer"><p><!-- INSPECTION_DISCLAIMER --></p></template>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const liveSearch = /* LIVE_SEARCH */ false;
+const places = /* PLACE_DATA */;
+const casefoldOverrides = /* CASEFOLD_OVERRIDES */ {};
+const query = document.querySelector("#query");
+const cuisine = document.querySelector("#cuisine");
+const budget = document.querySelector("#budget");
+const results = document.querySelector("#results");
+const details = document.querySelector("#details");
+const campus = [47.6553, -122.3035];
+let origin = campus;
+const fitResults = document.querySelector("#fit-results");
+let visibleCoordinates = [];
+fitResults.onclick = () => {
+  if (!map || !visibleCoordinates.length) return;
+  map.fitBounds(visibleCoordinates, {padding: [40, 40], maxZoom: 16});
+};
+const mapElement = document.querySelector("#map");
+let map, markers;
+if (window.L) {
+  mapElement.replaceChildren();
+  map = L.map(mapElement, {scrollWheelZoom: true, dragging: true}).setView(campus, 15);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+  }).addTo(map);
+  markers = L.layerGroup().addTo(map);
+}
+const sheets = [...document.querySelectorAll(".sheet")];
+const compact = window.matchMedia("(max-width:700px)");
+let selected = null;
+let picking = false;
+function panel(id, open) {
+  const target = document.getElementById(id);
+  for (const sheet of sheets) {
+    if (sheet === target) sheet.hidden = !open;
+    else if (open && (compact.matches || sheet.parentElement === target.parentElement)) sheet.hidden = true;
+    const toggle = document.querySelector('[data-target="' + sheet.id + '"]');
+    toggle.setAttribute("aria-controls", sheet.id);
+    toggle.setAttribute("aria-expanded", String(!sheet.hidden));
+  }
+}
+for (const button of document.querySelectorAll("[data-target]")) {
+  button.setAttribute("aria-expanded", "false");
+  button.onclick = () => panel(button.dataset.target, document.getElementById(button.dataset.target).hidden);
+}
+for (const button of document.querySelectorAll("[data-close]")) {
+  button.onclick = () => {
+    panel(button.dataset.close, false);
+    document.querySelector('[data-target="' + button.dataset.close + '"]').focus();
+  };
+}
+compact.addEventListener("change", () => {
+  if (compact.matches) for (const sheet of sheets) panel(sheet.id, false);
+});
+if (liveSearch && map) {
+  document.querySelector("#origin-controls").hidden = false;
+  const status = document.querySelector("#origin-status");
+  const pick = document.querySelector("#pick-origin");
+  const dot = L.circleMarker(origin, {radius: 8, color: "#fff", weight: 3,
+    fillColor: "#723694", fillOpacity: 1, interactive: false}).addTo(map);
+  let chosen = false;
+  function setPicking(active) {
+    picking = active;
+    mapElement.classList.toggle("picking", active);
+    pick.textContent = active ? "Cancel" : (chosen ? "Change starting point" : "Choose your starting point");
+    status.textContent = active ? "Click a starting point on the map." :
+      "Starting point: " + (origin === campus ? "UW campus" : origin.map(n => n.toFixed(4)).join(", "));
+  }
+  function selectOrigin(coords, fit = false) {
+    chosen = true;
+    origin = coords;
+    document.querySelector("#reset-origin").hidden = coords === campus;
+    panel("filters-panel", true);
+    dot.setLatLng(coords);
+    setPicking(false);
+    if (coords === campus) map.setView(campus, 15);
+    render(fit);
+  }
+  pick.addEventListener("click", () => {
+    if (!picking) for (const sheet of sheets) panel(sheet.id, false);
+    setPicking(!picking);
+  });
+  map.on("click", event => {
+    if (picking) selectOrigin([event.latlng.lat, event.latlng.wrap().lng]);
+  });
+  document.querySelector("#reset-origin").addEventListener("click", () => selectOrigin(campus, true));
+}
+function casefold(value) {
+  return Array.from(value ?? "", character => casefoldOverrides[character] ?? character.toLowerCase()).join("");
+}
+function cuisineTokens(value) {
+  return (value ?? "").split(";").map(token =>
+    casefold(token.normalize("NFKC")).trim().replace(/\s+/g, " ")
+  ).filter(Boolean);
+}
+for (const name of [...new Set(places.flatMap(place => cuisineTokens(place.cuisine)))].sort()) {
+  cuisine.add(new Option(name, name));
+}
+function element(tag, value) {
+  const node = document.createElement(tag);
+  node.textContent = value;
+  return node;
+}
+function located(place) {
+  return Number.isFinite(place.latitude) && Number.isFinite(place.longitude);
+}
+function priceLabel(place) {
+  return place.price === null ? "Price unavailable" : "$" + place.price + " per person";
+}
+let searchDistances = new Map();
+function updateDetailDistance(place) {
+  const distance = searchDistances.get(place?.place_id);
+  const label = details.querySelector("[data-distance]");
+  if (!label) return;
+  label.hidden = !Number.isFinite(distance);
+  label.textContent = label.hidden ? "" :
+    `${Math.round(distance)} m from starting point · straight-line distance`;
+}
+function showPlace(place, moveMap) {
+  selected = place;
+  document.querySelector('[data-target="detail-panel"]').hidden = false;
+  panel("detail-panel", true);
+  details.replaceChildren(
+    element("h2", place.name),
+    element("p", place.address),
+    element("p", `${place.cuisine ?? "Cuisine unavailable"} · ${place.category} · ${priceLabel(place)}`)
+  );
+  const distance = element("p", "");
+  distance.dataset.distance = "";
+  details.append(distance);
+  updateDetailDistance(place);
+  details.append(element("h3", place.match_status === "unavailable" ?
+    "Food inspection history" : "Sample food inspection history"));
+  if (place.match_status === "unavailable") {
+    details.append(element("p", "Inspection data is unavailable for this snapshot."));
+  } else if (place.inspections.length) {
+    const template = document.querySelector("#inspection-disclaimer");
+    details.append(template.content.cloneNode(true));
+    const history = document.createElement("ul");
+    for (const record of place.inspections) {
+      const outcome = record.conflicting ? "Conflicting results withheld" :
+        (record.result ?? "Outcome unavailable");
+      const source = record.sources.length ? ` · Source: ${record.sources.join(", ")}` : "";
+      history.append(element("li", `${record.date} · ${outcome}${source}`));
+    }
+    details.append(history);
+  } else {
+    details.append(element("p", place.match_status === "uncertain" ? "Inspection match awaiting confirmation." : "No matching inspection record in the sample data."));
+  }
+  details.append(element("h3", "Getting there"));
+  if (!place.nearby) {
+    details.append(element("p", "Transit and parking data are not included in this snapshot."));
+  } else {
+    details.append(element("p", "Sample facilities within 500 m of this place."));
+    details.append(element("p", "Sample facilities · straight-line distances"));
+    for (const [key, title] of [["transit_stops", "Transit"], ["bicycle_parking", "Bike parking"], ["car_parking", "Car parking"]]) {
+      details.append(element("strong", title));
+      const categoryStatus = place.nearby.source_availability?.[key === "transit_stops" ? "transit" : key];
+      if (categoryStatus?.status === "error" || categoryStatus?.status === "not_loaded") {
+        details.append(element("p", categoryStatus.message ?? "Facility source unavailable."));
+        continue;
+      }
+      const list = element("ul", "");
+      for (const item of place.nearby[key] ?? []) {
+        const info = [item.name, Math.round(item.distance_m) + " m", item.parking_rate,
+          key === "car_parking" ? (item.restrictions ?
+            `Public access unverified · Restrictions: ${item.restrictions}` : "Public access unverified") : null,
+        ].filter(Boolean);
+        list.append(element("li", info.join(" · ")));
+      }
+      details.append(list.children.length ? list : element("p", "No nearby match in this sample."));
+    }
+  }
+  if (located(place)) {
+    const link = element("a", "View this point on OpenStreetMap");
+    link.href = `https://www.openstreetmap.org/?mlat=${place.latitude}&mlon=${place.longitude}#map=17/${place.latitude}/${place.longitude}`;
+    link.target = "_blank";
+    link.rel = "noopener";
+    details.append(link);
+  } else {
+    details.append(element("p", "Coordinates unavailable for this place."));
+  }
+  for (const heading of [...details.querySelectorAll("h3")]) {
+    const section = document.createElement("details");
+    section.append(element("summary", heading.textContent));
+    while (heading.nextElementSibling && !["H3", "A"].includes(heading.nextElementSibling.tagName)) {
+      section.append(heading.nextElementSibling);
+    }
+    heading.replaceWith(section);
+  }
+  for (const button of results.children) {
+    button.setAttribute("aria-pressed", String(places[Number(button.dataset.index)] === place));
+  }
+  if (map && moveMap && located(place)) map.panTo([place.latitude, place.longitude]);
+}
+let requestNumber = 0;
+async function render(fit = false) {
+  const sequence = ++requestNumber;
+  const term = query.value.trim();
+  let matches;
+  if (liveSearch) {
+    const params = new URLSearchParams({ lat: origin[0], lon: origin[1], keyword: term, cuisine: cuisine.value, budget: budget.value,
+      category: document.querySelector("#category").value, radius: document.querySelector("#radius").value });
+    try {
+      const response = await fetch("/api/search?" + params);
+      if (!response.ok) throw new Error("Search unavailable");
+      const data = await response.json();
+      if (sequence !== requestNumber) return;
+      const byId = new Map(places.map(place => [place.place_id, place]));
+      searchDistances = new Map(data.places.map(record => [record.place_id, record.distance_m]));
+      updateDetailDistance(selected);
+      matches = data.places.map(record => byId.get(record.place_id));
+    } catch {
+      if (sequence !== requestNumber) return;
+      results.replaceChildren();
+      details.replaceChildren();
+      selected = null;
+      visibleCoordinates = [];
+      fitResults.hidden = true;
+      panel("detail-panel", false);
+      document.querySelector('[data-target="detail-panel"]').hidden = true;
+      document.querySelector('[data-target="results-panel"]').textContent = "View results";
+      if (markers) markers.clearLayers();
+      document.querySelector("#count").textContent = "Search unavailable. Check that SAL is running.";
+      return;
+    }
+  } else matches = places.filter(place =>
+    (!term || [place.name, place.address, place.cuisine, place.category]
+      .some(field => casefold(field).includes(casefold(term))))
+    && (!cuisine.value || cuisineTokens(place.cuisine).includes(cuisine.value))
+    && (!budget.value || (place.price !== null && place.price <= Number(budget.value)))
+  );
+  visibleCoordinates = matches.filter(located).map(place => [place.latitude, place.longitude]);
+  fitResults.hidden = !map || !visibleCoordinates.length;
+  if (fit === true) fitResults.click();
+  document.querySelector("#count").textContent = `${matches.length} ${matches.length === 1 ? "place" : "places"} found`;
+  results.replaceChildren();
+  if (markers) markers.clearLayers();
+  for (const place of matches) {
+    const button = document.createElement("button");
+    button.className = "place";
+    button.type = "button";
+    button.dataset.index = places.indexOf(place);
+    button.append(element("strong", place.name), element("small", `${place.cuisine ?? "Cuisine unavailable"} · ${place.category} · ${priceLabel(place)}`), element("small", place.address));
+    button.addEventListener("click", () => showPlace(place, true));
+    results.append(button);
+    if (markers && located(place)) {
+      L.marker([place.latitude, place.longitude], { title: place.name, alt: place.name, bubblingMouseEvents: false }).addTo(markers)
+        .on("click", () => picking ? map.fire("click", {latlng: L.latLng(place.latitude, place.longitude)}) : showPlace(place, false));
+    }
+  }
+  document.querySelector('[data-target="results-panel"]').textContent = "View results (" + matches.length + ")";
+  if (!matches.length) results.append(element("p", "No matches. Try a wider radius or budget."));
+  if (!matches.includes(selected)) {
+    selected = null;
+    details.replaceChildren();
+    panel("detail-panel", false);
+    document.querySelector('[data-target="detail-panel"]').hidden = true;
+  }
+
+}
+if (liveSearch) {
+  for (const label of document.querySelectorAll(".online-filter")) {
+    label.hidden = false;
+    label.querySelector("select").addEventListener("change", render);
+  }
+}
+query.addEventListener("input", render);
+cuisine.addEventListener("change", render);
+budget.addEventListener("change", render);
+render();
+</script>
+</body>
+</html>

@@ -24,6 +24,7 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
+browser = ["playwright>=1.50"]
 osm = ["osmium>=4.0", "shapely>=2.0"]
 dev = [
     "pytest>=8.0",
@@ -53,3 +54,10 @@ select = ["E", "F", "I", "W"]
 [project.urls]
 Homepage = "https://github.com/dehuixu2002/SeattleAsianLife"
 Issues = "https://github.com/dehuixu2002/SeattleAsianLife/issues"
+
+[tool.setuptools.package-data]
+SeattleAsianLife = ["demo/*.csv", "demo/*.html"]
+
+[project.scripts]
+SAL = "SeattleAsianLife.web_server:main"
+seattle-asian-life = "SeattleAsianLife.web_server:main"
