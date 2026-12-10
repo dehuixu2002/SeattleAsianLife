@@ -2,6 +2,7 @@ import json
 
 from SeattleAsianLife.guide_export import export_preview
 
+
 def test_export_preview_smoke(tmp_path):
     """
     author: xinyz62
