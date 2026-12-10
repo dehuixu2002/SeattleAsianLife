@@ -145,4 +145,5 @@ def test_hw3_pattern_larger_radius_is_monotone_superset(
 
     assert small_ids.issubset(large_ids)
     assert len(small_res["facilities"]) <= len(large_res["facilities"])
+    assert all(row["distance_m"] <= small_radius_m for row in small_res["facilities"])
     assert all(row["distance_m"] <= large_radius_m for row in large_res["facilities"])
