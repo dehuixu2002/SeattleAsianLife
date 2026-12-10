@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from SeattleAsianLife.guide_export import export_preview
 
 
@@ -28,9 +30,9 @@ def test_export_preview_one_shot(tmp_path):
     shops = [{"name": "Test Cafe", "latitude": 10, "longitude": -10}]
     export_preview(path, places=shops)
     html = path.read_text(encoding="utf-8")
-    assert '"name": "Test Cafe"' in html
-    assert '"latitude": 10,' in html
-    assert '"longitude": -10}' in html
+    line = html.split("const places = ", 1)[1].splitlines()[0]
+    saved = json.loads(line.removesuffix(";"))  # Parse JSON instead of matching text.
+    assert saved == shops  # Compare the full shop record.
 
 
 def test_export_preview_edge(tmp_path):
@@ -46,7 +48,8 @@ def test_export_preview_edge(tmp_path):
     assert "const places = [];" in html
 
 
-def test_export_preview_pattern(tmp_path):
+@pytest.mark.parametrize("n", [1, 2, 3])  # Run each count separately.
+def test_export_preview_pattern(tmp_path, n):
     """
     author: xinyz62
     reviewer: dehuixu2002
@@ -55,9 +58,8 @@ def test_export_preview_pattern(tmp_path):
     # In pattern test, we check that the page contains the same number of shops as the input.
     path = tmp_path / "guide.html"
     shops = [{"name": "Cafe A"}, {"name": "Cafe B"}, {"name": "Cafe C"}]
-    for n in [1, 2, 3]:
-        export_preview(path, places=shops[:n])
-        html = path.read_text(encoding="utf-8")
-        line = html.split("const places = ", 1)[1].splitlines()[0]
-        saved = json.loads(line.removesuffix(";"))
-        assert len(saved) == n
+    export_preview(path, places=shops[:n])
+    html = path.read_text(encoding="utf-8")
+    line = html.split("const places = ", 1)[1].splitlines()[0]
+    saved = json.loads(line.removesuffix(";"))
+    assert len(saved) == n
