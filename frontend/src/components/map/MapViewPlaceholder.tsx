@@ -13,6 +13,21 @@ function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
+function enableKeyboardMarker(marker: L.CircleMarker, label: string) {
+  const element = marker.getElement();
+  if (!(element instanceof SVGElement)) return;
+  element.setAttribute("tabindex", "0");
+  element.setAttribute("role", "button");
+  element.setAttribute("aria-label", label);
+  element.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      event.stopPropagation();
+      marker.fire("click");
+    }
+  });
+}
+
 /**
  * Interactive Leaflet map panel styled after Johnson's UW Discovery explorer,
  * supporting click-on-map origin picking, fit-to-results, and synchronized popups.
@@ -23,8 +38,6 @@ export function MapViewPlaceholder({
   selectedFacilityId,
   accessibilityState,
   visibleFacilities,
-  parkingVisibility,
-  activeMode,
   originCoords,
   onSelectPlace,
   onSelectFacility,
@@ -34,6 +47,7 @@ export function MapViewPlaceholder({
   const mapRef = useRef<L.Map | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
   const [pickingOrigin, setPickingOrigin] = useState(false);
+  const [basemapUnavailable, setBasemapUnavailable] = useState(false);
 
   const pickingRef = useRef(pickingOrigin);
   pickingRef.current = pickingOrigin;
@@ -55,12 +69,6 @@ export function MapViewPlaceholder({
       ) ?? [],
     [searchResult],
   );
-
-  const firstNearby =
-    visibleFacilities.carParking[0] ??
-    visibleFacilities.transit[0] ??
-    visibleFacilities.bicycleParking[0] ??
-    null;
 
   const fitResultsOnMap = () => {
     const map = mapRef.current;
@@ -93,10 +101,15 @@ export function MapViewPlaceholder({
       zoom: 12,
       scrollWheelZoom: true,
     });
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: "&copy; OpenStreetMap contributors",
+    let loadedTile = false;
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       maxZoom: 19,
-    }).addTo(map);
+    })
+      .on("loading", () => { loadedTile = false; })
+      .on("tileload", () => { loadedTile = true; })
+      .on("load", () => setBasemapUnavailable(!loadedTile))
+      .addTo(map);
 
     map.on("click", (event: L.LeafletMouseEvent) => {
       if (pickingRef.current && onSelectOriginRef.current) {
@@ -119,11 +132,23 @@ export function MapViewPlaceholder({
   }, []);
 
   useEffect(() => {
+    if (!pickingOrigin) return;
+    const cancel = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPickingOrigin(false);
+    };
+    window.addEventListener("keydown", cancel);
+    return () => window.removeEventListener("keydown", cancel);
+  }, [pickingOrigin]);
+
+  useEffect(() => {
     const map = mapRef.current;
     const group = layerGroupRef.current;
     if (!map || !group) {
       return;
     }
+    const openPopup = group.getLayers().find(
+      (layer): layer is L.CircleMarker => layer instanceof L.CircleMarker && layer.isPopupOpen(),
+    )?.options.className;
     group.clearLayers();
 
     if (originCoords) {
@@ -140,16 +165,11 @@ export function MapViewPlaceholder({
         .addTo(group);
     }
 
-    const bounds = L.latLngBounds([]);
-    let selectedCoords: [number, number] | null = null;
-
     for (const place of mappablePlaces) {
       const lat = place.latitude as number;
       const lon = place.longitude as number;
       const isSelected = place.place_id === selectedPlaceId;
-      bounds.extend([lat, lon]);
       if (isSelected) {
-        selectedCoords = [lat, lon];
         const radius = accessibilityState.data?.radius_m ?? 500;
         L.circle([lat, lon], {
           radius,
@@ -157,10 +177,13 @@ export function MapViewPlaceholder({
           weight: 1.5,
           fillColor: "#865fa1",
           fillOpacity: 0.09,
+          interactive: false,
         }).addTo(group);
       }
 
       const marker = L.circleMarker([lat, lon], {
+        className: `sal-place-pin-${place.place_id}`,
+        bubblingMouseEvents: false,
         radius: isSelected ? 10 : 6,
         color: isSelected ? "#991b1b" : "#553377",
         fillColor: isSelected ? "#ef4444" : "#865fa1",
@@ -186,6 +209,8 @@ export function MapViewPlaceholder({
         onSelectPlaceRef.current(place.place_id);
       });
       marker.addTo(group);
+      enableKeyboardMarker(marker, `Place on map: ${place.name}`);
+      if (marker.options.className === openPopup && isSelected) marker.openPopup();
     }
 
     const addFacilityMarkers = (
@@ -196,6 +221,8 @@ export function MapViewPlaceholder({
         const isSelected = facility.facility_id === selectedFacilityId;
         const fillColor = colorFor(facility);
         const marker = L.circleMarker([facility.latitude, facility.longitude], {
+          className: `sal-facility-pin-${facility.facility_id}`,
+          bubblingMouseEvents: false,
           radius: isSelected ? 8 : 5,
           color: isSelected ? "#0f172a" : "#ffffff",
           fillColor,
@@ -215,8 +242,17 @@ export function MapViewPlaceholder({
           .filter(Boolean)
           .join("");
         marker.bindPopup(popup);
-        marker.on("click", () => onSelectFacilityRef.current(facility.facility_id));
+        marker.on("click", () => {
+          if (pickingRef.current && onSelectOriginRef.current) {
+            setPickingOrigin(false);
+            onSelectOriginRef.current(facility.latitude, facility.longitude);
+            return;
+          }
+          onSelectFacilityRef.current(facility.facility_id);
+        });
         marker.addTo(group);
+        enableKeyboardMarker(marker, `Facility on map: ${facility.name}`);
+        if (marker.options.className === openPopup && isSelected) marker.openPopup();
       }
     };
 
@@ -229,11 +265,6 @@ export function MapViewPlaceholder({
       return "#64748b";
     });
 
-    if (selectedCoords) {
-      map.setView(selectedCoords, Math.max(map.getZoom(), 15));
-    } else if (bounds.isValid()) {
-      map.fitBounds(bounds, { padding: [24, 24], maxZoom: 14 });
-    }
   }, [
     mappablePlaces,
     selectedPlaceId,
@@ -243,10 +274,28 @@ export function MapViewPlaceholder({
     visibleFacilities,
   ]);
 
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const selected = mappablePlaces.find((place) => place.place_id === selectedPlaceId);
+    if (selected && selected.latitude != null && selected.longitude != null) {
+      map.setView([selected.latitude, selected.longitude], Math.max(map.getZoom(), 15), {
+        animate: false,
+      });
+      return;
+    }
+    const bounds = L.latLngBounds(
+      mappablePlaces.map((place) => [place.latitude as number, place.longitude as number]),
+    );
+    if (bounds.isValid()) {
+      map.fitBounds(bounds, { padding: [24, 24], maxZoom: 14, animate: false });
+    }
+  }, [mappablePlaces, selectedPlaceId]);
+
   return (
     <section
-      className="sal-panel sal-panel--placeholder"
-      aria-label="Map panel placeholder"
+      className="sal-panel sal-map-panel"
+      aria-label="Seattle discovery map"
     >
       <div className="sal-map-toolbar">
         <h2>Interactive Seattle Map</h2>
@@ -257,7 +306,7 @@ export function MapViewPlaceholder({
               className={pickingOrigin ? "sal-btn sal-btn--primary" : "sal-btn"}
               onClick={() => setPickingOrigin((prev) => !prev)}
             >
-              {pickingOrigin ? "Cancel picking (click map)" : "Choose starting point on map"}
+              {pickingOrigin ? "Cancel picking" : "Choose starting point on map"}
             </button>
           ) : null}
           {mappablePlaces.length > 0 ? (
@@ -269,13 +318,16 @@ export function MapViewPlaceholder({
       </div>
       {pickingOrigin ? (
         <p className="sal-muted" role="status">
-          Click anywhere on the map to set your custom starting point.
+          Click the map to set your starting point. Press Escape to cancel.
         </p>
       ) : null}
       <div
         ref={mapContainerRef}
         className={pickingOrigin ? "sal-map-canvas sal-map-canvas--picking" : "sal-map-canvas"}
       />
+      {basemapUnavailable ? (
+        <p className="sal-map-warning" role="status">Map tiles unavailable. Pins and results are still available.</p>
+      ) : null}
       <div className="sal-map-legend" aria-label="Map marker legend">
         {originCoords ? (
           <span className="sal-legend-item">
@@ -312,39 +364,11 @@ export function MapViewPlaceholder({
           Unverified parking
         </span>
       </div>
-      <p className="sal-muted">
+      <p className="sal-visually-hidden">
         Mappable places: {mappablePlaces.length} · Selected place:{" "}
         <code>{selectedPlaceId ?? "none"}</code> · Selected facility:{" "}
-        <code>{selectedFacilityId ?? "none"}</code> · Mode:{" "}
-        <code>{activeMode || "all"}</code>
+        <code>{selectedFacilityId ?? "none"}</code>
       </p>
-      <p className="sal-muted">
-        Active layers: Transit/Bike=
-        {String(parkingVisibility.showTransitAndBike)}, PublicParking=
-        {String(parkingVisibility.showPublicPermissive)}, RestrictedParking=
-        {String(parkingVisibility.showRestrictedCustomer)}, UnverifiedParking=
-        {String(parkingVisibility.showUnverified)}
-      </p>
-      <div className="sal-actions">
-        {mappablePlaces[0] ? (
-          <button
-            type="button"
-            className="sal-btn"
-            onClick={() => onSelectPlace(mappablePlaces[0]!.place_id)}
-          >
-            Select First Mappable Place
-          </button>
-        ) : null}
-        {firstNearby ? (
-          <button
-            type="button"
-            className="sal-btn"
-            onClick={() => onSelectFacility(firstNearby.facility_id)}
-          >
-            Select First Facility ({firstNearby.facility_type})
-          </button>
-        ) : null}
-      </div>
     </section>
   );
 }

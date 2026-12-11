@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from SeattleAsianLife.models import INSPECTION_DISCLAIMER
+from SeattleAsianLife.place_snapshots import sha256_file
 
 pytest.importorskip("httpx", reason="install .[api,dev] for HTTP contract tests")
 pytest.importorskip("fastapi", reason="install .[api,dev] for HTTP contract tests")
@@ -86,7 +87,7 @@ def test_search_detail_inspections_and_accessibility_contract(client):
     assert history.json()["inspections"] == [latest]
     assert history.json()["match_status"] == "confirmed"
     assert history.json()["disclaimer"] == INSPECTION_DISCLAIMER
-    assert history.json()["latest_inspection"] is None
+    assert history.json()["latest_inspection"] == latest
     assert latest["inspection_score"] is None
 
     access = client.get(f"{path}/accessibility")
@@ -201,6 +202,7 @@ def test_facility_snapshot_reports_dataset_status(monkeypatch, tmp_path, missing
         sources = {source["source_key"]: source for source in data["sources"]}
         access = http.get(f"{API}/places/{PLACE_ID}/accessibility").json()
         if missing_csv:
+            assert http.get(f"{API}/health").json()["status"] == "degraded"
             for key in (*counts, "seattle_bike", "osm_parking"):
                 assert sources[key]["status"] == "error"
                 assert sources[key]["record_count"] is None
@@ -271,6 +273,32 @@ def test_osm_bike_racks_do_not_mark_seattle_bike_loaded(monkeypatch, tmp_path, i
         assert "OpenStreetMap" in (bike_status["note"] or "")
         access = http.get(f"{API}/places/{PLACE_ID}/accessibility").json()
         assert len(access["bicycle_parking"]) == (2 if include_sdot_bike else 1)
+
+
+def test_bundle_metadata_requires_matching_artifacts(monkeypatch, tmp_path):
+    files = {
+        "facilities.csv": ("FACILITIES", "sample_facilities.csv"),
+        "inspections.csv": ("INSPECTIONS", "sample_inspections_clean.csv"),
+        "matches.csv": ("MATCHES", "sample_matches.csv"),
+    }
+    hashes = {}
+    for key, (variable, filename) in files.items():
+        path = FIXTURES / filename
+        monkeypatch.setenv(f"SEATTLEASIANLIFE_{variable}_CSV", str(path))
+        hashes[key] = sha256_file(path)
+    report = tmp_path / "report.json"
+    monkeypatch.setenv("SEATTLEASIANLIFE_DATA_REPORT", str(report))
+    metadata = {
+        "sha256": hashes,
+        "transportation": {"metro_gtfs": {"retrieved_at": "2026-12-01T23:03:56Z"}},
+        "inspections": {"latest_event_date": "2026-08-14"},
+    }
+    report.write_text(json.dumps(metadata))
+    assert load_snapshots().datasets["metro_gtfs"].retrieved_at == "2026-12-01T23:03:56Z"
+    hashes["facilities.csv"] = "mismatched"
+    report.write_text(json.dumps(metadata))
+    dataset = load_snapshots().datasets["metro_gtfs"]
+    assert dataset.status == "loaded" and dataset.retrieved_at is None
 
 
 def test_api_exposes_response_schemas(client):

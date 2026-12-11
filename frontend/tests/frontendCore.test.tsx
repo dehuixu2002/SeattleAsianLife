@@ -42,7 +42,7 @@ describe("Workstream H frontend-core search and selection coordination", () => {
     await user.click(noodleButton);
 
     await waitFor(() => {
-      expect(screen.getByLabelText("Map panel placeholder")).toHaveTextContent(
+      expect(screen.getByLabelText("Seattle discovery map")).toHaveTextContent(
         "Selected place: sal_osm_node_900001",
       );
     });
@@ -59,7 +59,7 @@ describe("Workstream H frontend-core search and selection coordination", () => {
     await user.click(screen.getByRole("button", { name: "Search" }));
 
     await waitFor(() => {
-      expect(screen.getByLabelText("Map panel placeholder")).toHaveTextContent("Selected place: none");
+      expect(screen.getByLabelText("Seattle discovery map")).toHaveTextContent("Selected place: none");
     });
   });
 });

@@ -21,9 +21,12 @@ from .models import (
     FACILITIES_COLUMNS,
     FACILITIES_REQUIRED_COLUMNS,
     FACILITY_TYPES,
+    PARKING_ACCESS_STATUSES,
+    PARKING_PRICING_STATUSES,
     PARKING_V2_COLUMNS,
     PARKING_V2_DTYPES,
     PARKING_V2_FACILITY_TYPES,
+    PARKING_VERIFICATION_STATUSES,
     DataLoadError,
     SourceMetadata,
     validate_required_columns,
@@ -32,6 +35,11 @@ from .models import (
 _V2_PARKING_COLUMNS: tuple[str, ...] = tuple(
     col for col in PARKING_V2_COLUMNS if col not in FACILITIES_COLUMNS
 )
+_PARKING_STATUS_VALUES = {
+    "access_status": (PARKING_ACCESS_STATUSES, "unknown"),
+    "verification_status": (PARKING_VERIFICATION_STATUSES, "unverified"),
+    "pricing_status": (PARKING_PRICING_STATUSES, "unknown"),
+}
 
 _SEATTLE_GIS = "https://services.arcgis.com/ZOyb2t4B0UYuYNYH/ArcGIS/rest/services"
 SNAPSHOT_URLS = {
@@ -520,6 +528,11 @@ def clean_transportation_facilities(
         else:
             record["latitude"], record["longitude"] = coordinates
             record["capacity"] = parsed_capacity
+            invalid_statuses = []
+            for key, (statuses, fallback) in _PARKING_STATUS_VALUES.items():
+                if key in record and record[key] is not None and record[key] not in statuses:
+                    record[key] = fallback
+                    invalid_statuses.append(key)
             clean.append(record)
             seen_ids.add(facility_id)
             seen_source_ids.add(identity)
@@ -529,6 +542,8 @@ def clean_transportation_facilities(
                 "invalid capacity" if _text(row["capacity"]) is not None
                 and record["capacity"] is None else None
             )
+            if invalid_statuses:
+                reason = "invalid parking status: " + ", ".join(invalid_statuses)
         if reason:
             if offstreet_loc_key is not None and reason == "unknown facility type":
                 seen_unclassified_locations.add(offstreet_loc_key)

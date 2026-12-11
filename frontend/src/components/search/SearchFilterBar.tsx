@@ -322,6 +322,7 @@ export function SearchFilterBar({
             inputMode="decimal"
             name="max_price"
             placeholder="Any"
+            aria-describedby="sal-price-coverage"
             aria-invalid={priceError !== null}
             value={priceText}
             onChange={(event) => handlePriceChange(event.target.value)}
@@ -332,6 +333,9 @@ export function SearchFilterBar({
             </span>
           ) : null}
         </label>
+        <p id="sal-price-coverage" className="sal-search-note">
+          A budget excludes places without a listed price.
+        </p>
 
         <label className="sal-field">
           <span>Travel mode</span>

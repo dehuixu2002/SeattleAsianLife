@@ -41,6 +41,7 @@ describe("App shell integration", () => {
     await user.click(screen.getByRole("button", { name: "Previous page" }));
     expect(search.mock.lastCall?.[0]).toMatchObject({ offset: 0, limit: 50, keyword: "" });
     await screen.findByRole("button", { name: /Test place 0 / });
+    expect(screen.getByLabelText("Seattle discovery map")).toHaveTextContent(place.place_id);
     await user.click(screen.getByRole("button", { name: "Next page" }));
     await screen.findByRole("button", { name: /U-District Noodle House/ });
     await user.click(screen.getByRole("button", { name: "Search" }));

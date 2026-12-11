@@ -1,9 +1,12 @@
 """Load a local snapshot store once at application startup."""
 
+import json
+import logging
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from os import environ
+from pathlib import Path
 
 import pandas as pd
 
@@ -19,13 +22,15 @@ from SeattleAsianLife.models import (
     InspectionSummary,
     validate_required_columns,
 )
-from SeattleAsianLife.place_snapshots import load_place_snapshot
+from SeattleAsianLife.place_snapshots import load_place_snapshot, sha256_file
 from SeattleAsianLife.transportation_data import (
     clean_transportation_facilities,
     load_transportation_facilities,
 )
 
 from .schemas import Dataset, DatasetKey
+
+_LOGGER = logging.getLogger(__name__)
 
 DATASET_LABELS: dict[DatasetKey, str] = {
     "places": "Places",
@@ -166,6 +171,40 @@ def _load_facilities(store: SnapshotStore, path: str) -> None:
             )
 
 
+def _apply_bundle_metadata(store: SnapshotStore, report_path: str) -> None:
+    """Use the audit report only when it describes the configured snapshot files."""
+    try:
+        report = json.loads(Path(report_path).read_text(encoding="utf-8"))
+        configured = {
+            "facilities.csv": environ.get("SEATTLEASIANLIFE_FACILITIES_CSV"),
+            "inspections.csv": environ.get("SEATTLEASIANLIFE_INSPECTIONS_CSV"),
+            "matches.csv": environ.get("SEATTLEASIANLIFE_MATCHES_CSV"),
+        }
+        if not all(
+            path and sha256_file(path) == report["sha256"][name]
+            for name, path in configured.items()
+        ):
+            raise ValueError("bundle artifact checksum does not match")
+        sources = report["transportation"]
+        updates = {
+            key: Dataset.model_validate({
+                **store.datasets[key].model_dump(), "retrieved_at": sources[key]["retrieved_at"],
+            })
+            for key in FACILITY_DATASET_KEYS
+            if key in sources and key in store.datasets and store.datasets[key].status == "loaded"
+        }
+        inspections = store.datasets.get("inspections")
+        last_event = report["inspections"].get("latest_event_date")
+        if inspections and inspections.status == "loaded" and isinstance(last_event, str):
+            updates["inspections"] = inspections.model_copy(update={
+                "note": f"Latest inspection date in this snapshot: {last_event}.",
+            })
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        _LOGGER.warning("Ignoring live snapshot metadata (%s).", type(exc).__name__)
+        return
+    store.datasets.update(updates)
+
+
 def load_snapshots() -> SnapshotStore:
     """Read configured canonical local files without downloading data."""
     store = SnapshotStore()
@@ -220,4 +259,6 @@ def load_snapshots() -> SnapshotStore:
                 source_key="inspections", label=DATASET_LABELS["inspections"], status="error",
                 note="The canonical inspection or match snapshot failed to load.",
             )
+    if report_path := environ.get("SEATTLEASIANLIFE_DATA_REPORT"):
+        _apply_bundle_metadata(store, report_path)
     return store

@@ -27,6 +27,7 @@ export function App({ apiClient }: AppProps) {
   );
 
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
+  const [paging, setPaging] = useState(false);
   const [selectedFacilityId, setSelectedFacilityId] = useState<string | null>(
     null,
   );
@@ -40,7 +41,7 @@ export function App({ apiClient }: AppProps) {
 
   const completedSearch = searchState.status === "success" &&
     (searchState.data?.status === "results" || searchState.data?.status === "empty");
-  const placeExcluded = completedSearch && selectedPlaceId !== null &&
+  const placeExcluded = completedSearch && !paging && selectedPlaceId !== null &&
     !searchState.data?.places.some((place) => place.place_id === selectedPlaceId);
   const activePlaceId = placeExcluded ? null : selectedPlaceId;
 
@@ -87,6 +88,7 @@ export function App({ apiClient }: AppProps) {
   };
 
   const handleReset = () => {
+    setPaging(false);
     setSelectedPlaceId(null);
     setSelectedFacilityId(null);
     setAccessibilityParams({});
@@ -95,6 +97,7 @@ export function App({ apiClient }: AppProps) {
   };
 
   const handleSelectOrigin = (lat: number, lon: number) => {
+    setPaging(false);
     const nextParams = { ...params, origin_lat: lat, origin_lon: lon, offset: 0 };
     setParams(nextParams);
     void runSearch(nextParams);
@@ -169,39 +172,44 @@ export function App({ apiClient }: AppProps) {
         onRefreshStatus={() => void refreshDataStatus()}
       />
 
-      <SearchFilterBar
-        params={params}
-        accessibilityParams={accessibilityParams}
-        isLoading={searchState.status === "loading"}
-        parkingVisibility={parkingVisibility}
-        onParamsChange={setParams}
-        onAccessibilityParamsChange={setAccessibilityParams}
-        onParkingVisibilityChange={setParkingVisibility}
-        onSubmit={() => void runSearch()}
-        onReset={handleReset}
-      />
-
       <main className="sal-layout">
-        <SearchResultsList
-          searchState={searchState}
+        <MapViewPlaceholder
+          searchResult={searchState.data}
           selectedPlaceId={activePlaceId}
+          selectedFacilityId={activeFacilityId}
+          accessibilityState={accessibilityState}
+          visibleFacilities={visibleFacilities}
+          parkingVisibility={parkingVisibility}
+          activeMode={accessibilityParams.mode ?? ""}
+          originCoords={originCoords}
           onSelectPlace={handleSelectPlace}
-          onPageChange={goToPage}
+          onSelectFacility={handleSelectFacility}
+          onSelectOrigin={handleSelectOrigin}
         />
-
-        <div className="sal-stack">
-          <MapViewPlaceholder
-            searchResult={searchState.data}
-            selectedPlaceId={activePlaceId}
-            selectedFacilityId={activeFacilityId}
-            accessibilityState={accessibilityState}
-            visibleFacilities={visibleFacilities}
+        <div className="sal-stack sal-explorer-sidebar">
+          <SearchFilterBar
+            params={params}
+            accessibilityParams={accessibilityParams}
+            isLoading={searchState.status === "loading"}
             parkingVisibility={parkingVisibility}
-            activeMode={accessibilityParams.mode ?? ""}
-            originCoords={originCoords}
+            onParamsChange={setParams}
+            onAccessibilityParamsChange={setAccessibilityParams}
+            onParkingVisibilityChange={setParkingVisibility}
+            onSubmit={() => {
+              setPaging(false);
+              void runSearch();
+            }}
+            onReset={handleReset}
+          />
+
+          <SearchResultsList
+            searchState={searchState}
+            selectedPlaceId={activePlaceId}
             onSelectPlace={handleSelectPlace}
-            onSelectFacility={handleSelectFacility}
-            onSelectOrigin={handleSelectOrigin}
+            onPageChange={(offset) => {
+              setPaging(true);
+              goToPage(offset);
+            }}
           />
 
           <PlaceDetailPlaceholder

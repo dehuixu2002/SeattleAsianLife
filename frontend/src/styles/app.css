@@ -27,9 +27,9 @@ body {
 }
 
 .sal-shell {
-  max-width: 1320px;
+  max-width: 1700px;
   margin: 0 auto;
-  padding: 1rem 1.25rem 2rem;
+  padding: 0.75rem 1rem 2rem;
 }
 
 .sal-header {
@@ -149,6 +149,13 @@ body {
   background: #ffffff;
 }
 
+.sal-search-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
 .sal-actions {
   display: flex;
   gap: 0.5rem;
@@ -172,14 +179,42 @@ body {
 
 .sal-layout {
   display: grid;
-  grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
-  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 400px);
+  align-items: start;
+  gap: 0.85rem;
 }
 
-@media (max-width: 900px) {
-  .sal-layout {
-    grid-template-columns: 1fr;
-  }
+.sal-map-panel {
+  position: sticky;
+  top: 0.75rem;
+}
+
+.sal-explorer-sidebar {
+  min-width: 0;
+}
+
+.sal-explorer-sidebar .sal-search-bar {
+  margin: 0;
+}
+
+.sal-explorer-sidebar .sal-scroll-list {
+  max-height: min(48dvh, 30rem);
+}
+
+.sal-map-warning {
+  margin: 0.35rem 0;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.sal-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .sal-panel {
@@ -207,18 +242,40 @@ body {
 
 .sal-map-canvas {
   width: 100%;
-  height: 430px;
+  height: clamp(430px, calc(100dvh - 236px), 850px);
   border-radius: 10px;
   border: 1px solid #cdbbd5;
   background: var(--surface-muted);
   margin: 0.6rem 0;
   z-index: 1;
+  overflow: hidden;
+  isolation: isolate;
+  contain: paint;
 }
 
 .sal-map-canvas--picking {
   cursor: crosshair;
 }
 
+.sal-map-canvas .leaflet-interactive[tabindex]:focus-visible {
+  stroke: #191021;
+  stroke-width: 4;
+  outline: none;
+}
+
+@media (max-width: 850px) {
+  .sal-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sal-map-panel {
+    position: static;
+  }
+
+  .sal-map-canvas {
+    height: clamp(290px, 54dvh, 550px);
+  }
+}
 .sal-map-legend {
   display: flex;
   flex-wrap: wrap;

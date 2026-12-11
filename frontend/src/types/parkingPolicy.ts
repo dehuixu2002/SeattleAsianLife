@@ -5,7 +5,8 @@ type ParkingGroup = "public" | "restricted" | "unverified";
 export function parkingGroup(facility: NearbyFacilityRecord): ParkingGroup | null {
   const { access_status: access, verification_status: verification } = facility;
   if (access === "private" || access === "prohibited") return null;
-  if (!access || access === "unknown" || !verification ||
+  if (facility.facility_type === "offstreet_parking_unknown" ||
+    !access || access === "unknown" || !verification ||
     verification === "unverified" || verification === "conflict_flagged") return "unverified";
   return access === "customers" || access === "permit" ? "restricted" : "public";
 }

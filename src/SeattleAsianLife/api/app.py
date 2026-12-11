@@ -198,6 +198,7 @@ def create_app(snapshot_loader: Callable[[], SnapshotStore] = load_snapshots) ->
         inspection = store.inspections.latest(place_id) if store.inspections else (
             _missing_inspection(place_id)
         )
+        inspection = {key: value for key, value in inspection.items() if key != "error_detail"}
         return {
             "place": place, "inspection_summary": inspection,
             "missing_fields": [key for key in _DETAIL_FIELDS if place.get(key) is None],
@@ -210,7 +211,10 @@ def create_app(snapshot_loader: Callable[[], SnapshotStore] = load_snapshots) ->
     def inspections(place_id: str, store: Store) -> dict:
         _lookup_place(store, place_id)
         if store.inspections:
-            return dict(store.inspections.history(place_id))
+            history = dict(store.inspections.history(place_id))
+            history.pop("error_detail", None)
+            events = history["inspections"]
+            return {**history, "latest_inspection": events[0] if events else None}
         return {**_missing_inspection(place_id), "inspections": []}
 
     @application.get(
@@ -242,7 +246,8 @@ def create_app(snapshot_loader: Callable[[], SnapshotStore] = load_snapshots) ->
             if not query.include_restricted_parking and access in ("customers", "permit"):
                 continue
             is_unverified = (
-                not access
+                facility["facility_type"] == "offstreet_parking_unknown"
+                or not access
                 or access == "unknown"
                 or not verification
                 or verification in ("unverified", "conflict_flagged")
@@ -280,8 +285,10 @@ def create_app(snapshot_loader: Callable[[], SnapshotStore] = load_snapshots) ->
 
     @application.get("/api/v1/health", response_model=Health)
     def health(store: Store) -> Health:
+        source_error = any(dataset.status == "error" for dataset in store.datasets.values())
         return Health(
-            status="degraded" if store.places is None else "ok", package_version=__version__,
+            status="degraded" if store.places is None or source_error else "ok",
+            package_version=__version__,
         )
 
     @application.get("/api/v1/data-status", response_model=DataStatus)

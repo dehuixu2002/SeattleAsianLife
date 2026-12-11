@@ -19,6 +19,7 @@ from SeattleAsianLife.parking_enrichment import (
     map_osm_pricing_status,
     resolve_offstreet_parking,
 )
+from SeattleAsianLife.transportation_data import clean_transportation_facilities
 
 
 def test_parking_v2_contracts_and_non_inference_defaults():
@@ -101,13 +102,14 @@ def test_address_match_enriches_unknown_sdot_and_preserves_provenance():
 
 
 @pytest.mark.parametrize("raw_shape", ["flat", "extracted"])
-def test_motorcar_restriction_excludes_matched_public_parking(raw_shape):
+@pytest.mark.parametrize("restriction", ["motorcar", "motor_vehicle", "vehicle"])
+def test_motorcar_restriction_excludes_matched_public_parking(raw_shape, restriction):
     location = {
         "name": "University Garage", "address": "4259 Roosevelt Way NE",
         "latitude": 47.6594, "longitude": -122.3176,
         "facility_type": "parking_garage",
     }
-    tags = {"access": "yes", "motorcar": "no"}
+    tags = {"access": "yes", restriction: "no"}
     osm = {**location, "source_id": "osm:way/123"}
     if raw_shape == "flat":
         osm.update(tags)
@@ -122,6 +124,37 @@ def test_motorcar_restriction_excludes_matched_public_parking(raw_shape):
     assert review.loc[0, "review_reason"] == "excluded_private_or_prohibited"
     assert map_osm_access_status("yes", "no") == "prohibited"
     assert map_osm_access_status("yes", "destination") == "unknown"
+    assert map_osm_access_status("private", "yes", motor_vehicle_tag="no") == "public"
+
+
+@pytest.mark.parametrize("unknown_first", [True, False])
+def test_sdot_location_deduplication_retains_classified_parking(unknown_first):
+    location = {
+        "name": "University Garage", "address": "4259 Roosevelt Way NE",
+        "latitude": 47.6594, "longitude": -122.3176,
+    }
+    unknown = {**location, "source_id": "41"}
+    garage = {**location, "source_id": "42", "facility_type": "parking_garage"}
+    records = [unknown, garage] if unknown_first else [garage, unknown]
+    clean, review = resolve_offstreet_parking(pd.DataFrame(records), [])
+    assert clean["facility_type"].tolist() == ["parking_garage"]
+    assert review["source_id"].tolist() == ["41"]
+    assert review["review_reason"].tolist() == ["duplicate_sdot_location"]
+
+
+def test_unknown_v2_statuses_cannot_turn_into_public_parking():
+    raw = pd.DataFrame([{
+        "facility_id": "test:1", "source_id": "1", "source": "OpenStreetMap",
+        "name": "Garage", "facility_type": "parking_garage",
+        "latitude": 47.6594, "longitude": -122.3176,
+        "access_status": "publc", "verification_status": "unverifed", "pricing_status": "no",
+    }])
+    clean, review = clean_transportation_facilities(raw, include_parking_v2=True)
+    assert clean.loc[0, "access_status"] == "unknown"
+    assert clean.loc[0, "verification_status"] == "unverified"
+    assert clean.loc[0, "pricing_status"] == "unknown"
+    assert filter_recommended_parking(clean).empty
+    assert review.loc[0, "review_reason"].startswith("invalid parking status")
 
 
 def test_operator_only_similarity_is_rejected():

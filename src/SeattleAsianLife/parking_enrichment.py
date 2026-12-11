@@ -155,9 +155,13 @@ def map_osm_parking_type(parking_tag: Any) -> str:
     return _OSM_PARKING_TYPE_MAP.get(key, "offstreet_parking_unknown")
 
 
-def map_osm_access_status(access_tag: Any, motorcar_tag: Any = None) -> str:
-    """Prefer the car-specific OSM access tag when it is present."""
-    return _OSM_ACCESS_MAP.get(_norm(motorcar_tag) or _norm(access_tag), "unknown")
+def map_osm_access_status(
+    access_tag: Any, motorcar_tag: Any = None, *,
+    motor_vehicle_tag: Any = None, vehicle_tag: Any = None,
+) -> str:
+    """Use the most specific tag applicable to cars, even when its value is unknown."""
+    tag = _first_text(motorcar_tag, motor_vehicle_tag, vehicle_tag, access_tag)
+    return _OSM_ACCESS_MAP.get(_norm(tag), "unknown")
 
 
 def map_osm_pricing_status(fee_tag: Any) -> str:
@@ -242,7 +246,10 @@ def extract_osm_parking(
                 "latitude": point.y if point is not None else None,
                 "longitude": point.x if point is not None else None,
                 "facility_type": map_osm_parking_type(tags.get("parking")),
-                "access_status": map_osm_access_status(tags.get("access"), tags.get("motorcar")),
+                "access_status": map_osm_access_status(
+                    tags.get("access"), tags.get("motorcar"),
+                    motor_vehicle_tag=tags.get("motor_vehicle"), vehicle_tag=tags.get("vehicle"),
+                ),
                 "pricing_status": map_osm_pricing_status(tags.get("fee")),
                 "capacity": _parse_capacity(tags.get("capacity")),
                 "operating_hours": _text(tags.get("opening_hours")),
@@ -466,7 +473,11 @@ def resolve_offstreet_parking(
     valid_sdot: list[dict[str, Any]] = []
     seen_sdot_ids: set[str] = set()
     seen_sdot_loc: set[tuple[str, str, float, float]] = set()
-    for sdot in sdot_rows:
+    # A classified row must reserve the ID and location before its unclassified duplicate.
+    preferred_order = sorted(
+        sdot_rows, key=lambda row: row["facility_type"] == "offstreet_parking_unknown",
+    )
+    for sdot in preferred_order:
         coords = _coordinate_pair((sdot.get("latitude"), sdot.get("longitude")))
         if not sdot.get("source_id") or not sdot.get("name") or coords is None:
             review_rows.append({**sdot, "review_reason": "invalid_sdot_identity_or_coordinates"})
@@ -504,12 +515,16 @@ def resolve_offstreet_parking(
             review_rows.append(_clean_review_record(osm, "duplicate_osm_id"))
             continue
         seen_osm_ids.add(source_id)
-        tags = osm.get("osm_tags")
-        motorcar = _text(osm.get("motorcar"))
-        if motorcar is None and isinstance(tags, dict):
-            motorcar = _text(tags.get("motorcar"))
-        access = map_osm_access_status(osm.get("access"), motorcar)
-        if motorcar is None:
+        embedded_tags = osm.get("osm_tags")
+        tags = embedded_tags if isinstance(embedded_tags, dict) else {}
+        motorcar = _first_text(osm.get("motorcar"), tags.get("motorcar"))
+        motor_vehicle = _first_text(osm.get("motor_vehicle"), tags.get("motor_vehicle"))
+        vehicle = _first_text(osm.get("vehicle"), tags.get("vehicle"))
+        general = _first_text(osm.get("access"), tags.get("access"))
+        access = map_osm_access_status(
+            general, motorcar, motor_vehicle_tag=motor_vehicle, vehicle_tag=vehicle,
+        )
+        if all(tag is None for tag in (general, motorcar, motor_vehicle, vehicle)):
             access = _text(osm.get("access_status")) or access
         item = {
             **osm,
@@ -597,6 +612,19 @@ def resolve_offstreet_parking(
                 "type": "1:N",
                 "osm_ids": [valid_osm[oi]["source_id"] for oi, _ in links],
             }
+            restricted_ids = [
+                valid_osm[oi]["source_id"] for oi, _ in links
+                if valid_osm[oi]["access_status"] in {"private", "prohibited"}
+            ]
+            if restricted_ids:
+                conflicts["restricted_candidates"] = restricted_ids
+                review_rows.append({
+                    **sdot,
+                    "source_provenance": json.dumps(provenance, sort_keys=True),
+                    "conflict_details": json.dumps(conflicts, sort_keys=True),
+                    "review_reason": "conflict_flagged",
+                })
+                continue
             verification = "conflict_flagged"
 
         if access in {"private", "prohibited"}:
