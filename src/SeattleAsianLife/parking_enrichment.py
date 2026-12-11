@@ -104,7 +104,9 @@ def _extract_lot_numbers(value: Any) -> set[str]:
     text = _norm(value)
     if not text:
         return set()
-    return set(re.findall(r"\b(?:lot|stall|site|wx|wu)?\s*(\d+[a-z]?)\b", text))
+    return set(
+        re.findall(r"\b(?:lot|stall|site|wx|wu)?\s*(\d+[a-z]?)\b(?!\s*(?:hours?|hrs?)\b)", text)
+    )
 
 
 def _first_text(*values: Any) -> str | None:
@@ -458,6 +460,7 @@ def resolve_offstreet_parking(
     review_rows: list[dict[str, Any]] = []
 
     valid_sdot: list[dict[str, Any]] = []
+    seen_sdot_ids: set[str] = set()
     seen_sdot_loc: set[tuple[str, str, float, float]] = set()
     for sdot in sdot_rows:
         coords = _coordinate_pair((sdot.get("latitude"), sdot.get("longitude")))
@@ -466,6 +469,9 @@ def resolve_offstreet_parking(
             continue
         if sdot.get("capacity") == 0:
             review_rows.append({**sdot, "review_reason": "zero_capacity_non_facility"})
+            continue
+        if sdot["source_id"] in seen_sdot_ids:
+            review_rows.append({**sdot, "review_reason": "duplicate_sdot_id"})
             continue
         loc_key = (
             _norm(sdot["name"]),
@@ -476,17 +482,24 @@ def resolve_offstreet_parking(
         if sdot.get("address") and loc_key in seen_sdot_loc:
             review_rows.append({**sdot, "review_reason": "duplicate_sdot_location"})
             continue
+        seen_sdot_ids.add(sdot["source_id"])
         if sdot.get("address"):
             seen_sdot_loc.add(loc_key)
         sdot["latitude"], sdot["longitude"] = coords
         valid_sdot.append(sdot)
 
     valid_osm: list[dict[str, Any]] = []
+    seen_osm_ids: set[str] = set()
     for idx, osm in enumerate(osm_list):
         coords = _coordinate_pair((osm.get("latitude"), osm.get("longitude")))
-        if not _text(osm.get("source_id")) or coords is None:
+        source_id = _text(osm.get("source_id"))
+        if not source_id or coords is None:
             review_rows.append(_clean_review_record(osm, "invalid_osm_identity_or_coordinates"))
             continue
+        if source_id in seen_osm_ids:
+            review_rows.append(_clean_review_record(osm, "duplicate_osm_id"))
+            continue
+        seen_osm_ids.add(source_id)
         tags = osm.get("osm_tags")
         motorcar = _text(osm.get("motorcar"))
         if motorcar is None and isinstance(tags, dict):

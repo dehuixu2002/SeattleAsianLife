@@ -6,9 +6,11 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+from SeattleAsianLife.data_processing import clean_places
 from SeattleAsianLife.guide_export import export_preview
 from SeattleAsianLife.inspection_processing import clean_inspections
 from SeattleAsianLife.inspections import get_inspection_history
+from SeattleAsianLife.matching import match_inspections
 from SeattleAsianLife.models import (
     INSPECTIONS_COLUMNS,
     KING_COUNTY_RAW_COLUMNS,
@@ -16,7 +18,7 @@ from SeattleAsianLife.models import (
     PARKING_V2_COLUMNS,
     PLACES_COLUMNS,
 )
-from SeattleAsianLife.parking_enrichment import resolve_offstreet_parking
+from SeattleAsianLife.parking_enrichment import _extract_lot_numbers, resolve_offstreet_parking
 from SeattleAsianLife.place_classification import classify_destination
 from SeattleAsianLife.transportation_data import (
     clean_transportation_facilities,
@@ -423,3 +425,110 @@ def test_clean_inspections_strips_float_zip_code_suffix():
     clean, review = clean_inspections(raw)
     assert review.empty
     assert clean.loc[0, "zip_code"] == "98105"
+
+
+def test_clean_places_detects_pairwise_coordinate_conflict_beyond_first_row():
+    base = {
+        "name": "Duplicate Cafe",
+        "category": "cafe",
+        "cuisine": "japanese",
+        "source": "OpenStreetMap",
+        "source_id": "osm:node/555",
+    }
+    raw = pd.DataFrame(
+        [
+            {**base, "latitude": 47.6500, "longitude": -122.3100},
+            {**base, "latitude": 47.65035, "longitude": -122.3100},  # ~39m north
+            {**base, "latitude": 47.64965, "longitude": -122.3100},  # ~39m south (~78m apart)
+        ]
+    )
+    clean, review = clean_places(raw)
+    assert clean.empty
+    assert len(review) == 3
+    assert review["review_reason"].eq("conflicting_source_records:coordinates").all()
+
+
+def test_extract_lot_numbers_skips_hours_and_deduplicates_duplicate_source_ids():
+    assert _extract_lot_numbers("24 Hour Lot 5") == {"5"}
+
+    sdot = pd.DataFrame(
+        [
+            {
+                "source_id": "dup-1",
+                "name": "Lot Alpha",
+                "latitude": 47.61,
+                "longitude": -122.33,
+                "capacity": 10,
+            },
+            {
+                "source_id": "dup-1",
+                "name": "Lot Alpha",
+                "latitude": 47.61,
+                "longitude": -122.33,
+                "capacity": 10,
+            },
+        ]
+    )
+    osm = [
+        {
+            "source_id": "osm:way/dup",
+            "name": "OSM Garage",
+            "latitude": 47.62,
+            "longitude": -122.34,
+            "access": "yes",
+        },
+        {
+            "source_id": "osm:way/dup",
+            "name": "OSM Garage",
+            "latitude": 47.62,
+            "longitude": -122.34,
+            "access": "yes",
+        },
+    ]
+    clean, review = resolve_offstreet_parking(sdot, osm)
+    assert len(clean) == 2
+    assert set(review["review_reason"]) == {"duplicate_sdot_id", "duplicate_osm_id"}
+
+
+def test_matching_normalizes_directional_abbreviations_and_token_candidates():
+    places = pd.DataFrame(
+        [
+            {
+                "place_id": "p_dir",
+                "name": "Ave Bistro",
+                "address": "4120 University Way NE",
+                "city": "Seattle",
+                "zip_code": "98105",
+            },
+            {
+                "place_id": "p_tok",
+                "name": "Pho House Seattle",
+                "address": "999 Pine St",
+                "city": "Seattle",
+                "zip_code": "98101",
+            },
+        ]
+    )
+    inspections = pd.DataFrame(
+        [
+            {
+                "establishment_id": "e_dir",
+                "business_name": "Ave Bistro",
+                "address": "4120 University Way Northeast",
+                "city": "Seattle",
+                "zip_code": "98105",
+            },
+            {
+                "establishment_id": "e_tok",
+                "business_name": "Pho House",
+                "address": "100 Main St",
+                "city": "Seattle",
+                "zip_code": "98104",
+            },
+        ]
+    )
+    matched = match_inspections(places, inspections).set_index("place_id")
+    assert matched.loc["p_dir", "match_status"] == "confirmed"
+    assert matched.loc["p_dir", "establishment_id"] == "e_dir"
+    assert matched.loc["p_tok", "match_status"] == "uncertain"
+    assert matched.loc["p_tok", "match_method"] == "partial_name_or_address"

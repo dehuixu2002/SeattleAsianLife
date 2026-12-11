@@ -1,6 +1,7 @@
 """Optional offline OSM extraction using the shared BBBike Seattle source."""
 
 import json
+import re
 import tempfile
 from datetime import datetime, timezone
 from http.client import HTTPException
@@ -174,9 +175,12 @@ def extract_places(path: str | Path) -> tuple[list[dict], dict, dict]:
             street = " ".join(
                 tags[key] for key in ("addr:housenumber", "addr:street") if tags.get(key)
             )
-            address = tags.get("addr:full") or street
-            if tags.get("addr:unit"):
-                address = (address + " unit " + tags["addr:unit"]).strip()
+            address = (tags.get("addr:full") or street).strip()
+            unit = (tags.get("addr:unit") or "").strip()
+            if address and unit:
+                unit_pattern = rf"(?:\b(?:unit|apt|suite|ste)\b|#)\s*{re.escape(unit)}\b"
+                if not re.search(unit_pattern, address, re.IGNORECASE):
+                    address = f"{address} unit {unit}"
             row = {
                 "name": tags.get("name"),
                 "category": category,
