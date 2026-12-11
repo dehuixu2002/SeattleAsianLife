@@ -19,12 +19,18 @@ import pandas as pd
 from .geospatial import _coordinate_pair, calculate_distance
 from .models import (
     FACILITIES_COLUMNS,
-    FACILITIES_DTYPES,
     FACILITIES_REQUIRED_COLUMNS,
     FACILITY_TYPES,
+    PARKING_V2_COLUMNS,
+    PARKING_V2_DTYPES,
+    PARKING_V2_FACILITY_TYPES,
     DataLoadError,
     SourceMetadata,
     validate_required_columns,
+)
+
+_V2_PARKING_COLUMNS: tuple[str, ...] = tuple(
+    col for col in PARKING_V2_COLUMNS if col not in FACILITIES_COLUMNS
 )
 
 _SEATTLE_GIS = "https://services.arcgis.com/ZOyb2t4B0UYuYNYH/ArcGIS/rest/services"
@@ -142,7 +148,13 @@ def load_transportation_facilities(
             with path.open(encoding="utf-8-sig") as snapshot:
                 payload = json.load(snapshot)
             rows = _read_osm(payload) if kind == "osm_bike" else _read_seattle(payload, kind)
-            raw = pd.DataFrame(rows, columns=FACILITIES_COLUMNS, dtype=object)
+            raw_cols = (
+                (*FACILITIES_COLUMNS, "sdot_buslic_id")
+                if kind == "seattle_offstreet"
+                and any(row.get("sdot_buslic_id") is not None for row in rows)
+                else FACILITIES_COLUMNS
+            )
+            raw = pd.DataFrame(rows, columns=raw_cols, dtype=object)
             file_format = "json" if kind == "osm_bike" else "geojson"
         retrieved_at = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).isoformat()
     except (OSError, ValueError, TypeError, AttributeError, KeyError, BadZipFile, csv.Error) as exc:
@@ -321,7 +333,9 @@ def _read_seattle(payload: dict, kind: str) -> list[dict[str, Any]]:
         geometry = feature.get("geometry") or {}
         values = geometry.get("coordinates") or []
         coords = _geojson_pair(values) if geometry.get("type") == "Point" else None
-        source_id = props.get("OBJECTID", feature.get("id"))
+        source_id = props.get("OBJECTID")
+        if source_id is None:
+            source_id = feature.get("id")
         if kind == "seattle_offstreet":
             if str(props.get("OUTOFSERV", "")).strip().upper() in ("Y", "YES", "TRUE", "1"):
                 continue
@@ -332,6 +346,7 @@ def _read_seattle(payload: dict, kind: str) -> list[dict[str, Any]]:
                 or _text(props.get("DEA_FACILITY_NAME"))
                 or _text(props.get("OP_NAME"))
             )
+            buslic_id = _text(props.get("BUSLIC_ID") or props.get("BUSLIC_LOCATION_ID"))
             optional = {
                 "address": props.get("DEA_FACILITY_ADDRESS"), "capacity": props.get("DEA_STALLS"),
                 "parking_rate": _labeled_fields(props, (
@@ -341,6 +356,7 @@ def _read_seattle(payload: dict, kind: str) -> list[dict[str, Any]]:
                 "operating_hours": _labeled_fields(props, (
                     ("HRS_MONFRI", "Mon–Fri"), ("HRS_SAT", "Sat"), ("HRS_SUN", "Sun"),
                 )),
+                **({"sdot_buslic_id": buslic_id} if buslic_id is not None else {}),
             }
         elif kind == "seattle_street":
             category = _text(props.get("PARKING_CATEGORY"))
@@ -409,6 +425,8 @@ def _norm_key_text(value: str | None) -> str:
 
 def clean_transportation_facilities(
     raw_facilities: pd.DataFrame,
+    *,
+    include_parking_v2: bool = False,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Return typed facilities and review rows without mutating the source frame.
 
@@ -418,21 +436,30 @@ def clean_transportation_facilities(
     business-license rows and exact duplicate off-street entries in review output.
     """
     validate_required_columns(raw_facilities, FACILITIES_REQUIRED_COLUMNS, "transportation")
+    v2_cols = (
+        tuple(col for col in _V2_PARKING_COLUMNS if col in raw_facilities.columns)
+        if include_parking_v2
+        else ()
+    )
+    output_columns = (*FACILITIES_COLUMNS, *v2_cols)
+    output_dtypes = {col: PARKING_V2_DTYPES[col] for col in output_columns}
+    allowed_types = PARKING_V2_FACILITY_TYPES if include_parking_v2 else FACILITY_TYPES
+
     clean, flagged = [], []
     seen_ids: set[str] = set()
     seen_source_ids: set[tuple[str, str]] = set()
     seen_offstreet_locations: set[tuple[str, str, str, float, float]] = set()
     seen_unclassified_locations: set[tuple[str, str, str, float, float]] = set()
-    for row in raw_facilities.reindex(columns=FACILITIES_COLUMNS).to_dict("records"):
+    for row in raw_facilities.reindex(columns=output_columns).to_dict("records"):
         record = {
-            key: _text(value) if FACILITIES_DTYPES[key] == "string" else value
+            key: _text(value) if output_dtypes[key] == "string" else value
             for key, value in row.items()
         }
         coordinates = _coordinate_pair((record["latitude"], record["longitude"]))
         identity = (record["source"], record["source_id"])
         facility_id = record["facility_id"]
         parsed_capacity = _capacity(row["capacity"])
-        known_type = record["facility_type"] in FACILITY_TYPES
+        known_type = record["facility_type"] in allowed_types
         # A row kept only for review cannot reserve a location in the clean dataset.
         seen_locations = seen_offstreet_locations if known_type else seen_unclassified_locations
         offstreet_loc_key = None
@@ -480,6 +507,6 @@ def clean_transportation_facilities(
                 seen_unclassified_locations.add(offstreet_loc_key)
             flagged.append({**row, "review_reason": reason})
     # Build from object records to keep integers exact until casting to nullable Int64.
-    valid = pd.DataFrame(clean, columns=FACILITIES_COLUMNS, dtype=object).astype(FACILITIES_DTYPES)
-    review = pd.DataFrame(flagged, columns=(*FACILITIES_COLUMNS, "review_reason"))
+    valid = pd.DataFrame(clean, columns=output_columns, dtype=object).astype(output_dtypes)
+    review = pd.DataFrame(flagged, columns=(*output_columns, "review_reason"))
     return valid, review

@@ -1,0 +1,399 @@
+"""Regression tests for P0/P1 data pipeline, Parking V2, and API fixes."""
+
+import json
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from SeattleAsianLife.guide_export import export_preview
+from SeattleAsianLife.inspections import get_inspection_history
+from SeattleAsianLife.models import (
+    INSPECTIONS_COLUMNS,
+    MATCHES_COLUMNS,
+    PARKING_V2_COLUMNS,
+    PLACES_COLUMNS,
+)
+from SeattleAsianLife.parking_enrichment import resolve_offstreet_parking
+from SeattleAsianLife.place_classification import classify_destination
+from SeattleAsianLife.transportation_data import (
+    clean_transportation_facilities,
+    load_transportation_facilities,
+)
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+@pytest.mark.parametrize(
+    "cuisine",
+    ["bubble tea", "asian fusion", "korean bbq", "banh mi"],
+)
+def test_classify_destination_accepts_space_delimited_asian_cuisines(cuisine):
+    result = classify_destination(
+        {
+            "name": "SYNTHETIC: Tea House",
+            "category": "cafe",
+            "cuisine": cuisine,
+            "source_id": "osm:node/101",
+            "osm_tags": {},
+        }
+    )
+    assert result["status"] == "confirmed"
+    assert result["reason"] == "asian_cuisine_tag"
+    assert result["evidence"] == [f"cuisine={cuisine}"]
+
+
+def test_classify_destination_rejects_space_delimited_unrelated_cuisine():
+    result = classify_destination(
+        {
+            "name": "SYNTHETIC: Grill",
+            "category": "restaurant",
+            "cuisine": "steak house",
+            "source_id": "osm:node/102",
+            "osm_tags": {},
+        }
+    )
+    assert result["status"] == "rejected"
+    assert result["reason"] == "explicit_unrelated_cuisine"
+
+
+def test_operator_phrase_stopwords_do_not_cause_false_parking_matches():
+    sdot = pd.DataFrame(
+        [
+            {
+                "source_id": "10",
+                "name": "U-Park Garage",
+                "address": "100 Pine St",
+                "latitude": 47.6090,
+                "longitude": -122.3390,
+                "facility_type": None,
+                "capacity": 30,
+            },
+            {
+                "source_id": "11",
+                "name": "SP+ Parking",
+                "address": "300 Union St",
+                "latitude": 47.6080,
+                "longitude": -122.3380,
+                "facility_type": None,
+                "capacity": 25,
+            },
+        ]
+    )
+    osm = [
+        {
+            "source_id": "osm:way/10",
+            "name": "U Park Lot",
+            "address": "200 Pike St",
+            "latitude": 47.6091,
+            "longitude": -122.3390,
+            "parking": "surface",
+            "access": "yes",
+        },
+        {
+            "source_id": "osm:way/11",
+            "name": "SP Plus Garage",
+            "address": "400 Seneca St",
+            "latitude": 47.6081,
+            "longitude": -122.3380,
+            "parking": "multi-storey",
+            "access": "yes",
+        },
+    ]
+    clean, _ = resolve_offstreet_parking(sdot, osm)
+    assert len(clean) == 4
+    assert all(
+        pd.isna(json.loads(val).get("osm_id"))
+        for val in clean.loc[clean["source"] == "City of Seattle / SDOT", "source_provenance"]
+    )
+
+
+def test_resolve_offstreet_parking_handles_pd_na_and_strips_internal_review_keys():
+    sdot = pd.DataFrame(
+        [
+            {
+                "source_id": pd.NA,
+                "OBJECTID": "201",
+                "BUSLIC_ID": pd.NA,
+                "name": "Nullable String Lot",
+                "FAC_NAME": pd.NA,
+                "address": pd.NA,
+                "DEA_FACILITY_ADDRESS": "4200 Brooklyn Ave NE",
+                "latitude": 47.6580,
+                "longitude": -122.3140,
+                "facility_type": pd.NA,
+                "FAC_TYPE": pd.NA,
+                "OUTOFSERV": pd.NA,
+                "capacity": 20,
+            }
+        ]
+    ).astype(
+        {
+            "source_id": "string",
+            "OBJECTID": "string",
+            "BUSLIC_ID": "string",
+            "name": "string",
+            "FAC_NAME": "string",
+            "address": "string",
+            "DEA_FACILITY_ADDRESS": "string",
+            "facility_type": "string",
+            "FAC_TYPE": "string",
+            "OUTOFSERV": "string",
+        }
+    )
+    osm = pd.DataFrame(
+        [
+            {
+                "source_id": "osm:way/77",
+                "name": pd.NA,
+                "latitude": 47.6500,
+                "longitude": -122.3100,
+                "access": "private",
+                "access_status": pd.NA,
+                "facility_type": pd.NA,
+                "pricing_status": pd.NA,
+                "osm_tags": {"access": "private"},
+                "_polygon": object(),
+            }
+        ]
+    ).astype(
+        {
+            "source_id": "string",
+            "name": "string",
+            "access": "string",
+            "access_status": "string",
+            "facility_type": "string",
+            "pricing_status": "string",
+        }
+    )
+
+    clean, review = resolve_offstreet_parking(sdot, osm)
+    assert len(clean) == 1
+    assert clean.loc[0, "facility_type"] == "offstreet_parking_unknown"
+    assert "_polygon" not in review.columns
+    assert "_idx" not in review.columns
+    assert review.loc[0, "review_reason"] == "excluded_private_or_prohibited"
+    assert json.loads(review.loc[0, "osm_tags"]) == {"access": "private"}
+
+
+def test_seattle_offstreet_preserves_buslic_id_into_parking_v2(tmp_path):
+    geojson_path = tmp_path / "seattle_offstreet.geojson"
+    geojson_path.write_text(
+        json.dumps(
+            {
+                "type": "FeatureCollection",
+                "features": [
+                    {
+                        "type": "Feature",
+                        "geometry": {"type": "Point", "coordinates": [-122.3122, 47.6602]},
+                        "properties": {
+                            "OBJECTID": 268104,
+                            "BUSLIC_ID": "BL-777",
+                            "FAC_TYPE": None,
+                            "DEA_FACILITY_NAME": "University Lot",
+                            "DEA_FACILITY_ADDRESS": "4315 15th Ave NE",
+                            "DEA_STALLS": 45,
+                        },
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    raw, _ = load_transportation_facilities(geojson_path, "seattle_offstreet")
+    clean, _ = resolve_offstreet_parking(raw, [])
+    provenance = json.loads(clean.loc[0, "source_provenance"])
+    assert provenance["sdot_buslic_id"] == "BL-777"
+
+    v1_clean, v1_review = clean_transportation_facilities(raw)
+    assert v1_clean.empty
+    assert len(v1_review) == 1
+
+
+def test_api_serves_parking_v2_and_handles_na_place_ids_and_cors(monkeypatch, tmp_path):
+    pytest.importorskip("httpx")
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+
+    from SeattleAsianLife.api.app import create_app
+
+    places_df = pd.read_csv(FIXTURES / "sample_places_clean.csv", dtype="string")
+    places_df.loc[len(places_df)] = {col: pd.NA for col in PLACES_COLUMNS}
+    places_csv = tmp_path / "places_with_na.csv"
+    places_df.to_csv(places_csv, index=False)
+
+    sdot_raw = pd.DataFrame(
+        [
+            {
+                "source_id": "301",
+                "BUSLIC_ID": "BL-301",
+                "name": "Verified Garage",
+                "address": "4200 Brooklyn Ave NE",
+                "latitude": 47.6579,
+                "longitude": -122.3131,
+                "facility_type": "parking_garage",
+                "capacity": 50,
+            },
+            {
+                "source_id": "302",
+                "BUSLIC_ID": "BL-302",
+                "name": "Brooklyn Surface Annex",
+                "address": "4210 Brooklyn Ave NE",
+                "latitude": 47.6585,
+                "longitude": -122.3138,
+                "facility_type": None,
+                "capacity": 20,
+            },
+        ]
+    )
+    osm_raw = [
+        {
+            "source_id": "osm:way/301",
+            "name": "Verified Garage",
+            "address": "4200 Brooklyn Ave NE",
+            "latitude": 47.65791,
+            "longitude": -122.31311,
+            "parking": "multi-storey",
+            "access": "yes",
+            "fee": "yes",
+            "capacity": 50,
+        }
+    ]
+    v2_clean, _ = resolve_offstreet_parking(sdot_raw, osm_raw)
+    transit_row = {
+        col: None for col in PARKING_V2_COLUMNS
+    }
+    transit_row.update(
+        {
+            "facility_id": "metro_gtfs:1",
+            "facility_type": "bus_stop",
+            "name": "15th Ave Stop",
+            "latitude": 47.65785,
+            "longitude": -122.31315,
+            "source": "King County Metro",
+            "source_id": "1",
+        }
+    )
+    facilities_v2 = pd.concat(
+        [v2_clean, pd.DataFrame([transit_row], columns=PARKING_V2_COLUMNS)],
+        ignore_index=True,
+    )
+    facilities_csv = tmp_path / "facilities_v2.csv"
+    facilities_v2.to_csv(facilities_csv, index=False)
+
+    monkeypatch.delenv("SEATTLEASIANLIFE_PLACES_MANIFEST", raising=False)
+    monkeypatch.setenv("SEATTLEASIANLIFE_PLACES_CSV", str(places_csv))
+    monkeypatch.setenv("SEATTLEASIANLIFE_FACILITIES_CSV", str(facilities_csv))
+    monkeypatch.delenv("SEATTLEASIANLIFE_INSPECTIONS_CSV", raising=False)
+    monkeypatch.delenv("SEATTLEASIANLIFE_MATCHES_CSV", raising=False)
+
+    with TestClient(create_app()) as http:
+        assert http.get("/api/v1/places/not-a-place").status_code == 404
+
+        cors = http.get("/api/v1/health", headers={"Origin": "http://127.0.0.1:4173"})
+        assert cors.headers.get("access-control-allow-origin") == "http://127.0.0.1:4173"
+
+        status = {s["source_key"]: s for s in http.get("/api/v1/data-status").json()["sources"]}
+        assert status["seattle_offstreet"]["status"] == "loaded"
+        assert status["seattle_offstreet"]["record_count"] == 2
+
+        default_acc = http.get("/api/v1/places/sal_osm_node_900001/accessibility").json()
+        assert len(default_acc["car_parking"]) == 1
+        verified = default_acc["car_parking"][0]
+        assert verified["verification_status"] == "cross_source_matched"
+        assert verified["access_status"] == "public"
+        assert verified["source_provenance"]["sdot_buslic_id"] == "BL-301"
+
+        all_acc = http.get(
+            "/api/v1/places/sal_osm_node_900001/accessibility",
+            params={"include_unverified_parking": True},
+        ).json()
+        assert {f["facility_type"] for f in all_acc["car_parking"]} == {
+            "parking_garage",
+            "offstreet_parking_unknown",
+        }
+
+
+def test_api_strips_stale_static_notice_when_car_parking_filtered_empty(monkeypatch, tmp_path):
+    pytest.importorskip("httpx")
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+
+    from SeattleAsianLife.api.app import create_app
+
+    facilities = pd.read_csv(FIXTURES / "sample_facilities.csv", dtype="string")
+    no_bike = facilities[facilities["facility_type"] != "bicycle_rack"]
+    csv_path = tmp_path / "facilities_no_bike.csv"
+    no_bike.to_csv(csv_path, index=False)
+
+    monkeypatch.delenv("SEATTLEASIANLIFE_PLACES_MANIFEST", raising=False)
+    monkeypatch.setenv("SEATTLEASIANLIFE_PLACES_CSV", str(FIXTURES / "sample_places_clean.csv"))
+    monkeypatch.setenv("SEATTLEASIANLIFE_FACILITIES_CSV", str(csv_path))
+
+    with TestClient(create_app()) as http:
+        res = http.get("/api/v1/places/sal_osm_node_900001/accessibility").json()
+        assert res["status"] == "available"
+        assert res["car_parking"] == []
+        assert "Parking capacity and rates" not in (res.get("message") or "")
+
+
+def test_inspections_strips_establishment_ids_and_rejects_blank_id():
+    inspections = pd.DataFrame(
+        [
+            {
+                "inspection_id": "e1__s1__0",
+                "establishment_id": " e1 ",
+                "inspection_serial_num": "s1",
+                "business_name": "Noodle Shop",
+                "address": "100 Main St",
+                "city": "Seattle",
+                "zip_code": "98105",
+                "inspection_date": pd.Timestamp("2026-06-01"),
+                "inspection_type": "Routine",
+                "inspection_score": 0.0,
+                "inspection_result": "Satisfactory",
+                "grade": "Excellent",
+                "inspection_closed_business": "No",
+                "violation_type": None,
+                "violation_description": None,
+                "violation_points": 0.0,
+                "source": "Public Health - Seattle & King County",
+            }
+        ],
+        columns=INSPECTIONS_COLUMNS,
+    )
+    matches = pd.DataFrame(
+        [
+            {
+                "place_id": "p1",
+                "establishment_id": "e1",
+                "match_status": "confirmed",
+                "match_method": "exact_name_address_city",
+                "match_score": 1.0,
+            },
+            {
+                "place_id": "p_blank",
+                "establishment_id": "   ",
+                "match_status": "confirmed",
+                "match_method": "exact_name_address_city",
+                "match_score": 1.0,
+            },
+        ],
+        columns=MATCHES_COLUMNS,
+    )
+
+    found = get_inspection_history("p1", inspections, matches)
+    assert found["status"] == "available"
+    assert len(found["inspections"]) == 1
+
+    blank = get_inspection_history("p_blank", inspections, matches)
+    assert blank["status"] == "unavailable"
+    assert blank["match_status"] == "unmatched"
+
+
+def test_export_preview_rejects_nan_values(tmp_path):
+    with pytest.raises(ValueError):
+        export_preview(
+            tmp_path / "bad.html",
+            places=[{"name": "Bad Place", "latitude": float("nan"), "longitude": -122.3}],
+        )

@@ -20,19 +20,20 @@ from .models import (
 )
 from .osm_places import DEFAULT_PBF, ensure_pbf
 
+_OPERATOR_PHRASES = (
+    "diamond parking",
+    "republic parking",
+    "laz parking",
+    "u park",
+    "sp plus",
+)
 _OPERATOR_STOPWORDS = {
     "diamond",
-    "diamond parking",
-    "u park",
-    "u-park",
     "upark",
     "impark",
     "republic",
-    "republic parking",
-    "sp+",
-    "sp plus",
+    "sp",
     "laz",
-    "laz parking",
     "parking",
     "lot",
     "garage",
@@ -106,9 +107,28 @@ def _extract_lot_numbers(value: Any) -> set[str]:
     return set(re.findall(r"\b(?:lot|stall|site|wx|wu)?\s*(\d+[a-z]?)\b", text))
 
 
+def _first_text(*values: Any) -> str | None:
+    for value in values:
+        text = _text(value)
+        if text is not None:
+            return text
+    return None
+
+
 def _strip_operator_words(value: Any) -> str:
-    tokens = [tok for tok in _norm(value).split() if tok not in _OPERATOR_STOPWORDS]
+    text = _norm(value)
+    for phrase in _OPERATOR_PHRASES:
+        text = re.sub(rf"\b{re.escape(phrase)}\b", " ", text)
+    tokens = [tok for tok in text.split() if tok not in _OPERATOR_STOPWORDS]
     return " ".join(tokens)
+
+
+def _clean_review_record(record: dict[str, Any], reason: str) -> dict[str, Any]:
+    cleaned = {key: value for key, value in record.items() if key not in {"_idx", "_polygon"}}
+    if isinstance(cleaned.get("osm_tags"), dict):
+        cleaned["osm_tags"] = json.dumps(cleaned["osm_tags"], sort_keys=True)
+    cleaned["review_reason"] = reason
+    return cleaned
 
 
 def _parse_capacity(value: Any) -> int | None:
@@ -372,11 +392,11 @@ def _is_candidate_match(sdot: dict[str, Any], osm: dict[str, Any]) -> str | None
 def _normalize_sdot_input(sdot_raw: pd.DataFrame) -> list[dict[str, Any]]:
     rows = []
     for row in sdot_raw.to_dict("records"):
-        if str(row.get("OUTOFSERV", "")).strip().upper() in {"Y", "YES", "TRUE", "1"}:
+        if (_text(row.get("OUTOFSERV")) or "").upper() in {"Y", "YES", "TRUE", "1"}:
             continue
-        source_id = _text(row.get("source_id") or row.get("OBJECTID"))
-        buslic_id = _text(row.get("BUSLIC_ID") or row.get("sdot_buslic_id"))
-        raw_type = _text(row.get("facility_type") or row.get("FAC_TYPE"))
+        source_id = _first_text(row.get("source_id"), row.get("OBJECTID"))
+        buslic_id = _first_text(row.get("BUSLIC_ID"), row.get("sdot_buslic_id"))
+        raw_type = _first_text(row.get("facility_type"), row.get("FAC_TYPE"))
         ftype = (
             raw_type
             if raw_type in {"car_parking_lot", "parking_garage", "offstreet_parking_unknown"}
@@ -393,10 +413,13 @@ def _normalize_sdot_input(sdot_raw: pd.DataFrame) -> list[dict[str, Any]]:
                 or (f"seattle_offstreet:{source_id}" if source_id else None),
                 "source_id": source_id,
                 "sdot_buslic_id": buslic_id,
-                "name": _text(
-                    row.get("name") or row.get("FAC_NAME") or row.get("DEA_FACILITY_NAME")
+                "name": _first_text(
+                    row.get("name"),
+                    row.get("FAC_NAME"),
+                    row.get("DEA_FACILITY_NAME"),
+                    row.get("OP_NAME"),
                 ),
-                "address": _text(row.get("address") or row.get("DEA_FACILITY_ADDRESS")),
+                "address": _first_text(row.get("address"), row.get("DEA_FACILITY_ADDRESS")),
                 "latitude": row.get("latitude"),
                 "longitude": row.get("longitude"),
                 "facility_type": ftype,
@@ -461,8 +484,8 @@ def resolve_offstreet_parking(
     valid_osm: list[dict[str, Any]] = []
     for idx, osm in enumerate(osm_list):
         coords = _coordinate_pair((osm.get("latitude"), osm.get("longitude")))
-        if not osm.get("source_id") or coords is None:
-            review_rows.append({**osm, "review_reason": "invalid_osm_identity_or_coordinates"})
+        if not _text(osm.get("source_id")) or coords is None:
+            review_rows.append(_clean_review_record(osm, "invalid_osm_identity_or_coordinates"))
             continue
         tags = osm.get("osm_tags")
         motorcar = _text(osm.get("motorcar"))
@@ -470,15 +493,17 @@ def resolve_offstreet_parking(
             motorcar = _text(tags.get("motorcar"))
         access = map_osm_access_status(osm.get("access"), motorcar)
         if motorcar is None:
-            access = osm.get("access_status") or access
+            access = _text(osm.get("access_status")) or access
         item = {
             **osm,
             "_idx": idx,
             "latitude": coords[0],
             "longitude": coords[1],
-            "facility_type": osm.get("facility_type") or map_osm_parking_type(osm.get("parking")),
+            "facility_type": _text(osm.get("facility_type"))
+            or map_osm_parking_type(osm.get("parking")),
             "access_status": access,
-            "pricing_status": osm.get("pricing_status") or map_osm_pricing_status(osm.get("fee")),
+            "pricing_status": _text(osm.get("pricing_status"))
+            or map_osm_pricing_status(osm.get("fee")),
             "capacity": _parse_capacity(osm.get("capacity")),
         }
         valid_osm.append(item)
@@ -598,7 +623,7 @@ def resolve_offstreet_parking(
         if oi in matched_osm_indices:
             continue
         if osm["access_status"] in {"private", "prohibited"}:
-            review_rows.append({**osm, "review_reason": "excluded_private_or_prohibited"})
+            review_rows.append(_clean_review_record(osm, "excluded_private_or_prohibited"))
             continue
         provenance = {
             "osm_id": osm["source_id"],
@@ -614,7 +639,7 @@ def resolve_offstreet_parking(
             {
                 "facility_id": f"osm_parking:{osm['source_id']}",
                 "facility_type": osm["facility_type"],
-                "name": osm.get("name") or "OSM Parking",
+                "name": _text(osm.get("name")) or "OSM Parking",
                 "latitude": osm["latitude"],
                 "longitude": osm["longitude"],
                 "address": osm.get("address"),

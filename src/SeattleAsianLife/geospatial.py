@@ -14,13 +14,19 @@ from .models import (
     EARTH_RADIUS_M,
     FACILITIES_COLUMNS,
     FACILITIES_REQUIRED_COLUMNS,
-    FACILITY_TYPES,
+    PARKING_V2_COLUMNS,
+    PARKING_V2_FACILITY_TYPES,
     DataLoadError,
     FacilityType,
     NearbyFacilitiesResult,
     NearbyFacilityRecord,
+    ProposedFacilityType,
     validate_coordinates,
     validate_required_columns,
+)
+
+_V2_PARKING_COLUMNS: tuple[str, ...] = tuple(
+    col for col in PARKING_V2_COLUMNS if col not in FACILITIES_COLUMNS
 )
 
 __all__ = ["calculate_distance", "find_nearby_facilities", "validate_coordinates"]
@@ -87,7 +93,12 @@ def find_nearby_facilities(
     destination: tuple[float, float],
     facilities: pd.DataFrame | None,
     radius_m: float,
-    facility_type: FacilityType | tuple[FacilityType, ...] | None = None,
+    facility_type: (
+        FacilityType
+        | ProposedFacilityType
+        | tuple[FacilityType | ProposedFacilityType, ...]
+        | None
+    ) = None,
 ) -> NearbyFacilitiesResult:
     """Return valid facilities inside an inclusive radius with stable distance ordering.
 
@@ -111,7 +122,9 @@ def find_nearby_facilities(
     types = facility_type if isinstance(facility_type, tuple) else (facility_type,)
     if valid_radius is None or (
         facility_type is not None
-        and any(not isinstance(kind, str) or kind not in FACILITY_TYPES for kind in types)
+        and any(
+            not isinstance(kind, str) or kind not in PARKING_V2_FACILITY_TYPES for kind in types
+        )
     ):
         result.update(status="error", message="Expected a nonnegative radius and valid types.")
         return result
@@ -127,17 +140,21 @@ def find_nearby_facilities(
     selected = facilities if facility_type is None else facilities[
         facilities["facility_type"].isin(types)
     ]
+    extra_cols = tuple(col for col in _V2_PARKING_COLUMNS if col in selected.columns)
     nearby = result["facilities"]
     skipped = 0
-    for row in selected.reindex(columns=FACILITIES_COLUMNS).to_dict("records"):
+    for row in selected.reindex(columns=(*FACILITIES_COLUMNS, *extra_cols)).to_dict("records"):
         coords = _coordinate_pair((row["latitude"], row["longitude"]))
         kind = row["facility_type"]
         missing_identity = any(
             pd.isna(row[key]) or not str(row[key]).strip()
             for key in ("facility_id", "name", "source", "source_id")
         )
-        if coords is None or not isinstance(kind, str) or kind not in FACILITY_TYPES or (
-            missing_identity
+        if (
+            coords is None
+            or not isinstance(kind, str)
+            or kind not in PARKING_V2_FACILITY_TYPES
+            or missing_identity
         ):
             skipped += 1
             continue
