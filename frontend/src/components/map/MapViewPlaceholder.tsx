@@ -1,5 +1,5 @@
 import L from "leaflet";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { parkingGroup, type MapViewPlaceholderProps } from "../../types";
 
 const SEATTLE_CENTER: [number, number] = [47.6559, -122.3095];
@@ -14,7 +14,8 @@ function escapeHtml(value: string): string {
 }
 
 /**
- * Interactive Leaflet map panel synced with search results, selection, and mobility layers.
+ * Interactive Leaflet map panel styled after Johnson's UW Discovery explorer,
+ * supporting click-on-map origin picking, fit-to-results, and synchronized popups.
  */
 export function MapViewPlaceholder({
   searchResult,
@@ -24,16 +25,24 @@ export function MapViewPlaceholder({
   visibleFacilities,
   parkingVisibility,
   activeMode,
+  originCoords,
   onSelectPlace,
   onSelectFacility,
+  onSelectOrigin,
 }: MapViewPlaceholderProps) {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
+  const [pickingOrigin, setPickingOrigin] = useState(false);
+
+  const pickingRef = useRef(pickingOrigin);
+  pickingRef.current = pickingOrigin;
   const onSelectPlaceRef = useRef(onSelectPlace);
   onSelectPlaceRef.current = onSelectPlace;
   const onSelectFacilityRef = useRef(onSelectFacility);
   onSelectFacilityRef.current = onSelectFacility;
+  const onSelectOriginRef = useRef(onSelectOrigin);
+  onSelectOriginRef.current = onSelectOrigin;
 
   const mappablePlaces = useMemo(
     () =>
@@ -53,6 +62,22 @@ export function MapViewPlaceholder({
     visibleFacilities.bicycleParking[0] ??
     null;
 
+  const fitResultsOnMap = () => {
+    const map = mapRef.current;
+    if (!map || mappablePlaces.length === 0) {
+      return;
+    }
+    const bounds = L.latLngBounds(
+      mappablePlaces.map((p) => [p.latitude as number, p.longitude as number]),
+    );
+    if (originCoords) {
+      bounds.extend(originCoords);
+    }
+    if (bounds.isValid()) {
+      map.fitBounds(bounds, { padding: [28, 28], maxZoom: 15 });
+    }
+  };
+
   useEffect(() => {
     const container = mapContainerRef.current;
     if (
@@ -66,11 +91,20 @@ export function MapViewPlaceholder({
     const map = L.map(container, {
       center: SEATTLE_CENTER,
       zoom: 12,
+      scrollWheelZoom: true,
     });
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: "&copy; OpenStreetMap contributors",
       maxZoom: 19,
     }).addTo(map);
+
+    map.on("click", (event: L.LeafletMouseEvent) => {
+      if (pickingRef.current && onSelectOriginRef.current) {
+        const wrapped = event.latlng.wrap();
+        setPickingOrigin(false);
+        onSelectOriginRef.current(wrapped.lat, wrapped.lng);
+      }
+    });
 
     const group = L.layerGroup().addTo(map);
     mapRef.current = map;
@@ -92,6 +126,20 @@ export function MapViewPlaceholder({
     }
     group.clearLayers();
 
+    if (originCoords) {
+      L.circleMarker(originCoords, {
+        radius: 8,
+        color: "#ffffff",
+        weight: 3,
+        fillColor: "#723694",
+        fillOpacity: 1,
+      })
+        .bindPopup(
+          `<strong>Starting origin</strong><div>${originCoords[0].toFixed(4)}, ${originCoords[1].toFixed(4)}</div>`,
+        )
+        .addTo(group);
+    }
+
     const bounds = L.latLngBounds([]);
     let selectedCoords: [number, number] | null = null;
 
@@ -105,17 +153,17 @@ export function MapViewPlaceholder({
         const radius = accessibilityState.data?.radius_m ?? 500;
         L.circle([lat, lon], {
           radius,
-          color: "#0f766e",
+          color: "#553377",
           weight: 1.5,
-          fillColor: "#14b8a6",
-          fillOpacity: 0.08,
+          fillColor: "#865fa1",
+          fillOpacity: 0.09,
         }).addTo(group);
       }
 
       const marker = L.circleMarker([lat, lon], {
         radius: isSelected ? 10 : 6,
-        color: isSelected ? "#991b1b" : "#0f766e",
-        fillColor: isSelected ? "#ef4444" : "#14b8a6",
+        color: isSelected ? "#991b1b" : "#553377",
+        fillColor: isSelected ? "#ef4444" : "#865fa1",
         fillOpacity: 0.9,
         weight: isSelected ? 3 : 1.5,
       });
@@ -129,7 +177,14 @@ export function MapViewPlaceholder({
         .filter(Boolean)
         .join("");
       marker.bindPopup(details);
-      marker.on("click", () => onSelectPlaceRef.current(place.place_id));
+      marker.on("click", () => {
+        if (pickingRef.current && onSelectOriginRef.current) {
+          setPickingOrigin(false);
+          onSelectOriginRef.current(lat, lon);
+          return;
+        }
+        onSelectPlaceRef.current(place.place_id);
+      });
       marker.addTo(group);
     }
 
@@ -183,6 +238,7 @@ export function MapViewPlaceholder({
     mappablePlaces,
     selectedPlaceId,
     selectedFacilityId,
+    originCoords,
     accessibilityState.data?.radius_m,
     visibleFacilities,
   ]);
@@ -192,15 +248,47 @@ export function MapViewPlaceholder({
       className="sal-panel sal-panel--placeholder"
       aria-label="Map panel placeholder"
     >
-      <h2>Interactive Seattle Map</h2>
-      <div ref={mapContainerRef} className="sal-map-canvas" />
+      <div className="sal-map-toolbar">
+        <h2>Interactive Seattle Map</h2>
+        <div className="sal-actions">
+          {onSelectOrigin ? (
+            <button
+              type="button"
+              className={pickingOrigin ? "sal-btn sal-btn--primary" : "sal-btn"}
+              onClick={() => setPickingOrigin((prev) => !prev)}
+            >
+              {pickingOrigin ? "Cancel picking (click map)" : "Choose starting point on map"}
+            </button>
+          ) : null}
+          {mappablePlaces.length > 0 ? (
+            <button type="button" className="sal-btn" onClick={fitResultsOnMap}>
+              Show results on map
+            </button>
+          ) : null}
+        </div>
+      </div>
+      {pickingOrigin ? (
+        <p className="sal-muted" role="status">
+          Click anywhere on the map to set your custom starting point.
+        </p>
+      ) : null}
+      <div
+        ref={mapContainerRef}
+        className={pickingOrigin ? "sal-map-canvas sal-map-canvas--picking" : "sal-map-canvas"}
+      />
       <div className="sal-map-legend" aria-label="Map marker legend">
+        {originCoords ? (
+          <span className="sal-legend-item">
+            <span className="sal-legend-dot" style={{ background: "#723694" }} />
+            Origin ({originCoords[0].toFixed(4)}, {originCoords[1].toFixed(4)})
+          </span>
+        ) : null}
         <span className="sal-legend-item">
           <span className="sal-legend-dot" style={{ background: "#ef4444" }} />
           Selected place
         </span>
         <span className="sal-legend-item">
-          <span className="sal-legend-dot" style={{ background: "#14b8a6" }} />
+          <span className="sal-legend-dot" style={{ background: "#865fa1" }} />
           Places
         </span>
         <span className="sal-legend-item">

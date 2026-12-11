@@ -22,7 +22,7 @@ function selectedPresetId(lat?: number | null, lon?: number | null): string {
   const match = UW_ORIGIN_PRESETS.find(
     (preset) => Math.abs(preset.lat - lat) < 1e-6 && Math.abs(preset.lon - lon) < 1e-6,
   );
-  return match?.id ?? "";
+  return match?.id ?? "custom";
 }
 
 type ParseOutcome =
@@ -367,6 +367,13 @@ export function SearchFilterBar({
                 {preset.label}
               </option>
             ))}
+            {params.origin_lat != null &&
+            params.origin_lon != null &&
+            selectedPresetId(params.origin_lat, params.origin_lon) === "custom" ? (
+              <option value="custom">
+                Map point ({params.origin_lat.toFixed(4)}, {params.origin_lon.toFixed(4)})
+              </option>
+            ) : null}
           </select>
         </label>
 
