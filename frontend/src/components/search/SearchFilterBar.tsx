@@ -22,7 +22,7 @@ function selectedPresetId(lat?: number | null, lon?: number | null): string {
   const match = UW_ORIGIN_PRESETS.find(
     (preset) => Math.abs(preset.lat - lat) < 1e-6 && Math.abs(preset.lon - lon) < 1e-6,
   );
-  return match?.id ?? "";
+  return match?.id ?? "custom";
 }
 
 type ParseOutcome =
@@ -84,6 +84,12 @@ export function SearchFilterBar({
   const radiusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestAccessParamsRef = useRef(accessibilityParams);
   latestAccessParamsRef.current = accessibilityParams;
+  const latestPriceTextRef = useRef(priceText);
+  latestPriceTextRef.current = priceText;
+  const latestSearchRadiusTextRef = useRef(searchRadiusText);
+  latestSearchRadiusTextRef.current = searchRadiusText;
+  const latestRadiusTextRef = useRef(radiusText);
+  latestRadiusTextRef.current = radiusText;
 
   const clearRadiusTimer = () => {
     if (radiusTimerRef.current !== null) {
@@ -93,6 +99,51 @@ export function SearchFilterBar({
   };
 
   useEffect(() => clearRadiusTimer, []);
+
+  useEffect(() => {
+    const parsed = parseFiniteNonNegative(latestPriceTextRef.current, { errorMessage: "" });
+    if (parsed.ok && parsed.value === (params.max_price ?? null)) {
+      return;
+    }
+    setPriceText(
+      params.max_price != null && Number.isFinite(params.max_price)
+        ? String(params.max_price)
+        : "",
+    );
+    setPriceError(null);
+  }, [params.max_price]);
+
+  useEffect(() => {
+    const parsed = parseFiniteNonNegative(latestSearchRadiusTextRef.current, {
+      max: 50_000,
+      errorMessage: "",
+    });
+    if (parsed.ok && parsed.value === (params.max_distance_m ?? null)) {
+      return;
+    }
+    setSearchRadiusText(
+      params.max_distance_m != null && Number.isFinite(params.max_distance_m)
+        ? String(params.max_distance_m)
+        : "",
+    );
+    setSearchRadiusError(null);
+  }, [params.max_distance_m]);
+
+  useEffect(() => {
+    const parsed = parseFiniteNonNegative(latestRadiusTextRef.current, {
+      max: 5000,
+      errorMessage: "",
+    });
+    if (parsed.ok && parsed.value === (accessibilityParams.radius_m ?? null)) {
+      return;
+    }
+    setRadiusText(
+      accessibilityParams.radius_m != null && Number.isFinite(accessibilityParams.radius_m)
+        ? String(accessibilityParams.radius_m)
+        : "",
+    );
+    setRadiusError(null);
+  }, [accessibilityParams.radius_m]);
 
   const handlePriceChange = (raw: string) => {
     setPriceText(raw);
@@ -193,7 +244,7 @@ export function SearchFilterBar({
       aria-label="Place search filters"
       onSubmit={(event) => {
         event.preventDefault();
-        if (priceError || searchRadiusError || radiusError) {
+        if (priceError || searchRadiusError) {
           return;
         }
         if (radiusTimerRef.current !== null && !radiusError) {
@@ -316,6 +367,13 @@ export function SearchFilterBar({
                 {preset.label}
               </option>
             ))}
+            {params.origin_lat != null &&
+            params.origin_lon != null &&
+            selectedPresetId(params.origin_lat, params.origin_lon) === "custom" ? (
+              <option value="custom">
+                Map point ({params.origin_lat.toFixed(4)}, {params.origin_lon.toFixed(4)})
+              </option>
+            ) : null}
           </select>
         </label>
 
@@ -363,8 +421,7 @@ export function SearchFilterBar({
             disabled={
               isLoading ||
               priceError !== null ||
-              searchRadiusError !== null ||
-              radiusError !== null
+              searchRadiusError !== null
             }
           >
             {isLoading ? "Searching..." : "Search"}

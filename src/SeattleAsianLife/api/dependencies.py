@@ -116,7 +116,7 @@ def _facility_dataset(source: str, facility_type: str) -> str | None:
 def _load_facilities(store: SnapshotStore, path: str) -> None:
     try:
         raw, _ = load_transportation_facilities(path, "normalized_csv")
-        store.facilities, _ = clean_transportation_facilities(raw)
+        store.facilities, _ = clean_transportation_facilities(raw, include_parking_v2=True)
     except (DataLoadError, OSError, ValueError, OverflowError) as exc:
         store.source_availability = {
             key: "error" for key in ("transit", "bicycle_parking", "car_parking")

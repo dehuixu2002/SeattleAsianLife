@@ -1,18 +1,21 @@
 """FastAPI application entry point and v1 routes."""
 
+import json
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Annotated
 
 import pandas as pd
 from fastapi import Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError, ResponseValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from SeattleAsianLife import __version__
-from SeattleAsianLife.accessibility import get_destination_accessibility
+from SeattleAsianLife.accessibility import _STATIC_NOTICE, get_destination_accessibility
 from SeattleAsianLife.models import INSPECTION_DISCLAIMER, PlaceSearchRecord
 from SeattleAsianLife.search import search_places
 
@@ -66,12 +69,34 @@ def _places(store: SnapshotStore) -> pd.DataFrame:
 
 def _lookup_place(store: SnapshotStore, place_id: str) -> PlaceSearchRecord:
     places = _places(store)
-    result = search_places(places.loc[places["place_id"] == place_id])
+    result = search_places(places.loc[places["place_id"].eq(place_id).fillna(False)])
     if result["status"] == "error" or result["total_count"] > 1:
         raise _unloaded_places()
     if not result["places"]:
         raise ApiError(404, "PLACE_NOT_FOUND", "The requested place was not found.")
     return result["places"][0]
+
+
+def _decode_json_object(value: object) -> dict | None:
+    if value is None or isinstance(value, dict):
+        return value
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = json.loads(value)
+    except ValueError:
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
+def _normalize_facility_payload(facility: dict) -> dict:
+    if "source_provenance" not in facility and "conflict_details" not in facility:
+        return facility
+    normalized = dict(facility)
+    for json_field in ("source_provenance", "conflict_details"):
+        if json_field in normalized:
+            normalized[json_field] = _decode_json_object(normalized[json_field])
+    return normalized
 
 
 def _missing_inspection(place_id: str) -> dict:
@@ -100,7 +125,12 @@ def create_app(snapshot_loader: Callable[[], SnapshotStore] = load_snapshots) ->
     application = FastAPI(title="SeattleAsianLife", version="1.0.0", lifespan=lifespan)
     application.add_middleware(
         CORSMiddleware,
-        allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
+        allow_origins=[
+            "http://127.0.0.1:5173",
+            "http://localhost:5173",
+            "http://127.0.0.1:4173",
+            "http://localhost:4173",
+        ],
         allow_methods=["GET"],
         allow_headers=["Accept"],
     )
@@ -197,6 +227,12 @@ def create_app(snapshot_loader: Callable[[], SnapshotStore] = load_snapshots) ->
             place_id, (place.get("latitude"), place.get("longitude")), store.facilities,
             mode=query.mode, radius_m=query.radius_m, source_statuses=store.source_availability,
         )
+        result["transit_stops"] = [
+            _normalize_facility_payload(facility) for facility in result["transit_stops"]
+        ]
+        result["bicycle_parking"] = [
+            _normalize_facility_payload(facility) for facility in result["bicycle_parking"]
+        ]
         eligible_parking = []
         for facility in result["car_parking"]:
             access = facility.get("access_status")
@@ -213,10 +249,11 @@ def create_app(snapshot_loader: Callable[[], SnapshotStore] = load_snapshots) ->
             )
             if is_unverified and not query.include_unverified_parking:
                 continue
-            eligible_parking.append(facility)
+            eligible_parking.append(_normalize_facility_payload(facility))
 
-        if len(eligible_parking) != len(result["car_parking"]):
-            result["car_parking"] = eligible_parking
+        original_parking_count = len(result["car_parking"])
+        result["car_parking"] = eligible_parking
+        if len(eligible_parking) != original_parking_count:
             if eligible_parking:
                 parking_message = None
             elif query.include_unverified_parking:
@@ -231,6 +268,14 @@ def create_app(snapshot_loader: Callable[[], SnapshotStore] = load_snapshots) ->
                 )
             if not (result["transit_stops"] or result["bicycle_parking"] or eligible_parking):
                 result.update(status="empty", message="No eligible nearby facilities.")
+            elif not (result["bicycle_parking"] or eligible_parking) and isinstance(
+                result.get("message"), str
+            ):
+                cleaned = result["message"].replace(_STATIC_NOTICE, "").strip()
+                if cleaned:
+                    result["message"] = cleaned
+                else:
+                    result.pop("message", None)
         return dict(result)
 
     @application.get("/api/v1/health", response_model=Health)
@@ -251,6 +296,17 @@ def create_app(snapshot_loader: Callable[[], SnapshotStore] = load_snapshots) ->
             sources=sources, generated_at=datetime.now(timezone.utc).isoformat(),
             caveat="Snapshot metadata describes source data and may omit unknown timestamps.",
         )
+
+    dist_dir = Path(__file__).resolve().parents[3] / "frontend" / "dist"
+    index_file = dist_dir / "index.html"
+    if index_file.is_file():
+        assets_dir = dist_dir / "assets"
+        if assets_dir.is_dir():
+            application.mount("/assets", StaticFiles(directory=assets_dir), name="frontend-assets")
+
+        @application.get("/", include_in_schema=False)
+        def serve_spa_index() -> FileResponse:
+            return FileResponse(index_file)
 
     return application
 

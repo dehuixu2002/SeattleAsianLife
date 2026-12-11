@@ -90,7 +90,9 @@ def classify_destination(row: dict, curated: dict | None = None) -> dict:
             [override["reason"], override["reference_url"]],
         )
     tokens = set(cuisine.split(";")) - {""}
-    supported = sorted(tokens & _SPECIFIC)
+    supported = sorted(
+        token for token in tokens if token in _SPECIFIC or token.replace(" ", "_") in _SPECIFIC
+    )
     if supported:
         return result("confirmed", "asian_cuisine_tag", ["cuisine=" + value for value in supported])
     religion = normalize_text(tags.get("religion"))
@@ -99,7 +101,9 @@ def classify_destination(row: dict, curated: dict | None = None) -> dict:
     brand = normalize_text(tags.get("brand"))
     if brand in _UNRELATED_BRANDS:
         return result("rejected", "unrelated_chain_without_asian_evidence", ["brand=" + brand])
-    if tokens and tokens <= _UNRELATED:
+    if tokens and all(
+        token in _UNRELATED or token.replace(" ", "_") in _UNRELATED for token in tokens
+    ):
         return result(
             "rejected",
             "explicit_unrelated_cuisine",

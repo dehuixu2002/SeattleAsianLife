@@ -78,7 +78,7 @@ export function SearchResultsList({
           {result.message ?? "No places matched your filters."}
         </p>
       ) : (
-        <ul className="sal-list">
+        <ul className="sal-list sal-scroll-list">
           {result.places.map((place) => {
             const isSelected = place.place_id === selectedPlaceId;
             return (
@@ -111,7 +111,7 @@ export function SearchResultsList({
                     </span>
                   </div>
                   <div className="sal-muted">
-                    {place.address ?? place.city ?? "Seattle"}
+                    {place.address ?? place.city ?? "Address unavailable"}
                     {place.distance_m !== null && place.distance_m !== undefined
                       ? ` · ${formatDistance(place.distance_m)}`
                       : ""}

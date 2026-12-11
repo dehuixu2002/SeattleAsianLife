@@ -25,6 +25,7 @@ def process_candidates(records: list[dict], boundary: dict, *, curated: dict | N
     try:
         from shapely.geometry import Point, shape
         from shapely.ops import unary_union
+        from shapely.prepared import prep
     except ImportError as exc:
         raise DataLoadError(
             "Production geographic validation requires the optional 'osm' extra"
@@ -38,6 +39,7 @@ def process_candidates(records: list[dict], boundary: dict, *, curated: dict | N
         ):
             raise ValueError("A complete polygon boundary is required")
         city = unary_union(geometries)
+        prepared_city = prep(city)
     except (KeyError, TypeError, ValueError) as exc:
         raise DataLoadError(f"Invalid Seattle boundary: {exc}") from exc
     eligible, review_rows, audit = [], [], []
@@ -53,7 +55,8 @@ def process_candidates(records: list[dict], boundary: dict, *, curated: dict | N
         located = validate_coordinates(row.get("latitude"), row.get("longitude"))
         geographic = (
             "inside_seattle"
-            if located and city.covers(Point(float(row["longitude"]), float(row["latitude"])))
+            if located
+            and prepared_city.covers(Point(float(row["longitude"]), float(row["latitude"])))
             else "outside_seattle"
             if located
             else "invalid_or_missing_coordinates"
@@ -117,7 +120,12 @@ def process_candidates(records: list[dict], boundary: dict, *, curated: dict | N
     report = {
         "rules_version": RULES_VERSION,
         "source_type_counts": dict(
-            Counter(row["source_id"].split(":")[1].split("/")[0] for row in records)
+            Counter(
+                str(row["source_id"]).split(":")[1].split("/")[0]
+                if ":" in str(row.get("source_id") or "")
+                else "unknown"
+                for row in records
+            )
         ),
         "geometry_method_counts": dict(
             Counter(row.get("geometry_method", "unspecified") for row in records)

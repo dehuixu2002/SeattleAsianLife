@@ -353,13 +353,14 @@ def _deduplicate(rows: list[dict], originals: list[dict], review: list[dict]) ->
             for row, _ in group
             if not any(_is_missing(row[field]) for field in ("latitude", "longitude"))
         ]
-        if located and any(
+        if any(
             calculate_distance(
-                (located[0]["latitude"], located[0]["longitude"]),
-                (row["latitude"], row["longitude"]),
+                (left["latitude"], left["longitude"]),
+                (right["latitude"], right["longitude"]),
             )
             > 50
-            for row in located[1:]
+            for index, left in enumerate(located)
+            for right in located[index + 1 :]
         ):
             conflicts.append("coordinates")
         if conflicts:

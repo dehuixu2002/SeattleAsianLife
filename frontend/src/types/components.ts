@@ -44,8 +44,10 @@ export interface MapViewPlaceholderProps {
   visibleFacilities: VisibleFacilities;
   parkingVisibility: ParkingLayerVisibility;
   activeMode: TransportationMode | "";
+  originCoords?: [number, number] | null;
   onSelectPlace: (placeId: string | null) => void;
   onSelectFacility: (facilityId: string | null) => void;
+  onSelectOrigin?: (lat: number, lon: number) => void;
 }
 
 export interface PlaceDetailPlaceholderProps {

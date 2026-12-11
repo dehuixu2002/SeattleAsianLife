@@ -30,9 +30,31 @@ def _normalize(value: object) -> str:
 
 def _address(value: object) -> str:
     result = _normalize(value)
-    # Common street suffix abbreviations should not prevent an otherwise exact match.
-    aliases = {"street": "st", "avenue": "ave", "boulevard": "blvd", "road": "rd", "drive": "dr"}
-    return " ".join(aliases.get(word, word) for word in result.split())
+    # Common street suffix and directional abbreviations should not block exact matches.
+    aliases = {
+        "street": "st",
+        "avenue": "ave",
+        "boulevard": "blvd",
+        "road": "rd",
+        "drive": "dr",
+        "place": "pl",
+        "north": "n",
+        "south": "s",
+        "east": "e",
+        "west": "w",
+        "northeast": "ne",
+        "northwest": "nw",
+        "southeast": "se",
+        "southwest": "sw",
+    }
+    unit_designators = {"unit", "suite", "ste", "apt", "rm", "room"}
+    tokens = [aliases.get(word, word) for word in result.split()]
+    cleaned: list[str] = []
+    for index, word in enumerate(tokens):
+        if word in unit_designators and index + 1 < len(tokens):
+            continue
+        cleaned.append(word)
+    return " ".join(cleaned)
 
 
 def _latest_business_observations(inspections: pd.DataFrame) -> pd.DataFrame:
@@ -102,6 +124,15 @@ def match_inspections(places: pd.DataFrame, inspections: pd.DataFrame) -> pd.Dat
         inspections, ("establishment_id", "business_name", "address"), "inspections"
     )
     businesses = _latest_business_observations(inspections)
+    business_name_tokens = (
+        [
+            (est_id, set(b_name.split()))
+            for est_id, b_name in zip(businesses["establishment_id"], businesses["_name"])
+            if pd.notna(est_id) and b_name
+        ]
+        if not businesses.empty
+        else []
+    )
     rows = []
     for place in places.to_dict("records"):
         name, address = _normalize(place.get("name")), _address(place.get("address"))
@@ -147,13 +178,13 @@ def match_inspections(places: pd.DataFrame, inspections: pd.DataFrame) -> pd.Dat
         else:
             # A close name candidate with a different street number can be reviewed,
             # but it is never confirmable from the name alone.
-            for _, business in businesses.iterrows():
-                place_tokens = set(name.split())
-                business_tokens = set(business["_name"].split())
-                if min(len(place_tokens), len(business_tokens)) >= 2 and (
-                    place_tokens <= business_tokens or business_tokens <= place_tokens
-                ):
-                    candidate_ids.add(business["establishment_id"])
+            place_tokens = set(name.split())
+            if len(place_tokens) >= 2:
+                for est_id, business_tokens in business_name_tokens:
+                    if len(business_tokens) >= 2 and (
+                        place_tokens <= business_tokens or business_tokens <= place_tokens
+                    ):
+                        candidate_ids.add(est_id)
             if len(candidate_ids) == 1:
                 establishment_id = None
                 status, method, score = "uncertain", "partial_name_or_address", 0.68

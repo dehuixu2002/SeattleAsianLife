@@ -198,16 +198,20 @@ def get_inspection_history(
                 ),
             )
             return base
-        if status != "confirmed" or pd.isna(match.establishment_id):
+        establishment_id = (
+            "" if pd.isna(match.establishment_id) else str(match.establishment_id).strip()
+        )
+        if status != "confirmed" or not establishment_id:
             base.update(
                 status="unavailable",
                 match_status="unmatched",
                 message="No confirmed inspection match is available.",
             )
             return base
-        establishment_id = str(match.establishment_id)
         base["establishment_id"] = establishment_id
-        rows = inspections[inspections.establishment_id.astype("string") == establishment_id]
+        rows = inspections[
+            inspections.establishment_id.astype("string").str.strip() == establishment_id
+        ]
         events, withheld_conflict = _events(rows)
         base.update(status="available" if events else "unavailable", inspections=events)
         if withheld_conflict:

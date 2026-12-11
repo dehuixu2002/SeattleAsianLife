@@ -94,15 +94,73 @@ export function App({ apiClient }: AppProps) {
     resetSearch();
   };
 
+  const handleSelectOrigin = (lat: number, lon: number) => {
+    const nextParams = { ...params, origin_lat: lat, origin_lon: lon, offset: 0 };
+    setParams(nextParams);
+    void runSearch(nextParams);
+  };
+
+  const originCoords: [number, number] | null =
+    params.origin_lat != null && params.origin_lon != null
+      ? [params.origin_lat, params.origin_lon]
+      : null;
+
   return (
     <div className="sal-shell">
-      <header className="sal-header">
+      <header className="sal-header sal-header--uw">
         <div>
-          <h1>SeattleAsianLife</h1>
+          <p className="sal-eyebrow">UW Seattle · University District</p>
+          <h1>Seattle Asian Life</h1>
           <p className="sal-subtitle">
-            Architecture V2 Web Foundation · Places, Inspections &amp; Mobility
+            Explore places near campus · Food safety &amp; transit/parking discovery
           </p>
         </div>
+        <svg className="sal-postcard" viewBox="0 0 560 205" aria-hidden="true" focusable="false">
+          <defs>
+            <pattern id="sal-dots" width="8" height="8" patternUnits="userSpaceOnUse">
+              <circle cx="2" cy="2" r="1" fill="#cfb0e9" />
+            </pattern>
+          </defs>
+          <circle cx="298" cy="83" r="66" fill="#edc88a" />
+          <circle cx="298" cy="83" r="59" fill="url(#sal-dots)" />
+          <path d="m5 148 80-48 26 13 78-62 58 45 28-11 83 48 53-32 85 47" fill="#9772ad" />
+          <path d="m158 76 31-25 27 21-21-6-6 6-8-8z" fill="#f6e4dc" />
+          <path
+            d="M0 158h75v-22h14v-16h18v38h17v-37h22v37h33v-18h20v18h27v-22h18v22h77v-28h29v28h18v-52h23v52h16v-35h28v35h30v-23h22v23h73v38H0z"
+            fill="#64477e"
+          />
+          <g stroke="#30203e" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m272 166 13-99h7l15 99h-6l-12-60-10 60z" fill="#d4b6df" />
+            <path d="m265 62 22-9 2-26 2 26 23 9-9 8h-30z" fill="#eed7a2" />
+            <path d="M263 63q26 6 52 0m-38 9h25" fill="none" />
+            <path d="M1 173q130-9 257 0t300-1" fill="none" stroke="#c7a3d5" />
+          </g>
+          <g
+            transform="translate(50 107) rotate(-7 48 44)"
+            stroke="#382244"
+            strokeWidth="3"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          >
+            <path d="m57 34 40-51m-29 53 43-46" stroke="#f4ce91" strokeWidth="4" />
+            <path d="M3 38q7 43 50 45 37-2 46-45z" fill="#e9a4a9" />
+            <ellipse cx="51" cy="38" rx="48" ry="9" fill="#f8d899" />
+            <path d="M21 39q9-12 17-4t18 0 18 0m-61 15q36 15 76 0" fill="none" />
+            <path d="M24 17q-7-7 0-15m14 13q-8-7-1-15" fill="none" stroke="#ffe8c7" />
+          </g>
+          <g
+            transform="translate(400 125) rotate(4)"
+            stroke="#eed6aa"
+            strokeWidth="3.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+          >
+            <circle cx="0" cy="37" r="20" />
+            <circle cx="76" cy="37" r="20" />
+            <path d="m0 37 22-32 17 32H0l19-28 42-2-22 30m37 0L58-6h12m-50 12-4-9m-9 0h16" />
+          </g>
+        </svg>
       </header>
 
       <DemoModeBanner
@@ -140,8 +198,10 @@ export function App({ apiClient }: AppProps) {
             visibleFacilities={visibleFacilities}
             parkingVisibility={parkingVisibility}
             activeMode={accessibilityParams.mode ?? ""}
+            originCoords={originCoords}
             onSelectPlace={handleSelectPlace}
             onSelectFacility={handleSelectFacility}
+            onSelectOrigin={handleSelectOrigin}
           />
 
           <PlaceDetailPlaceholder
