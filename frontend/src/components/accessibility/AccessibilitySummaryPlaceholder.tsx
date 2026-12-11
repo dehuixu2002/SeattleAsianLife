@@ -65,7 +65,7 @@ export function AccessibilitySummaryPlaceholder({
           </p>
           {allNearby.length > 0 ? (
             <div className="sal-actions">
-              {allNearby.slice(0, 3).map((facility) => {
+              {allNearby.map((facility) => {
                 const isParking = visibleFacilities.carParking.includes(facility);
                 const accessNotice = facility.access_status === "customers" ? " · Customer parking"
                   : facility.access_status === "permit" ? " · Permit required" : "";

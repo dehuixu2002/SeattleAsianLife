@@ -111,7 +111,7 @@ export function SearchResultsList({
                     </span>
                   </div>
                   <div className="sal-muted">
-                    {place.address ?? place.city ?? "Seattle"}
+                    {place.address ?? place.city ?? "Address unavailable"}
                     {place.distance_m !== null && place.distance_m !== undefined
                       ? ` · ${formatDistance(place.distance_m)}`
                       : ""}

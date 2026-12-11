@@ -11,13 +11,19 @@ export function DemoModeBanner({
     ? "sal-banner"
     : "sal-banner sal-banner--live";
 
+  const sources = dataStatusState.data?.sources ?? [];
+  const loadedCount = sources.filter((item) => item.status === "loaded").length;
+  const issueSources = sources
+    .filter((item) => item.status !== "loaded")
+    .map((item) => `${item.label} (${item.status})`);
+
   const statusText =
     dataStatusState.status === "loading"
       ? "Checking dataset status..."
       : dataStatusState.status === "error"
         ? `Status check failed (${dataStatusState.error?.message ?? "unknown error"})`
         : dataStatusState.data
-          ? `${dataStatusState.data.status.toUpperCase()}: ${dataStatusState.data.caveat}`
+          ? `${dataStatusState.data.status.toUpperCase()} (${loadedCount}/${sources.length} loaded): ${dataStatusState.data.caveat}`
           : "Dataset status not yet loaded.";
 
   return (
@@ -33,6 +39,11 @@ export function DemoModeBanner({
             : "Live HTTP Mode"}
         </strong>{" "}
         <span>— {statusText}</span>
+        {issueSources.length > 0 ? (
+          <div className="sal-muted">
+            Inactive/error datasets: {issueSources.join(", ")}
+          </div>
+        ) : null}
       </div>
       {onRefreshStatus ? (
         <button

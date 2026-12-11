@@ -36,7 +36,26 @@ export function InspectionHistoryPlaceholder({
             <strong>{data.match_status}</strong> · Events:{" "}
             {data.inspections.length}
           </p>
+          {data.match_status === "uncertain" ? (
+            <div className="sal-alert" role="status">
+              Candidate match is uncertain and withheld from confirmed inspection display.
+            </div>
+          ) : null}
           {data.message ? <p className="sal-muted">{data.message}</p> : null}
+          {data.inspections.length > 0 ? (
+            <ul className="sal-list">
+              {data.inspections.map((event) => (
+                <li key={event.inspection_id} className="sal-muted">
+                  <strong>{event.inspection_date}</strong> · {event.inspection_result}
+                  {event.grade ? ` (Grade: ${event.grade})` : ""}
+                  {event.inspection_score !== null && event.inspection_score !== undefined
+                    ? ` · Score: ${event.inspection_score}`
+                    : ""}
+                  {` · Violations: ${event.violations.length}`}
+                </li>
+              ))}
+            </ul>
+          ) : null}
           <p className="sal-muted">{data.disclaimer || INSPECTION_DISCLAIMER}</p>
         </div>
       ) : null}

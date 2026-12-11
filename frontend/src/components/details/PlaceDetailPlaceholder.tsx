@@ -28,13 +28,35 @@ export function PlaceDetailPlaceholder({
             <code>{detailState.data.place.place_id}</code>)
           </p>
           <p className="sal-muted">
-            Address: {detailState.data.place.address ?? "Unavailable"} · Cuisine:{" "}
-            {detailState.data.place.cuisine ?? "Unavailable"} · Price:{" "}
+            Address: {detailState.data.place.address ?? "Unavailable"}
+            {detailState.data.place.city ? `, ${detailState.data.place.city}` : ""}
+            {detailState.data.place.zip_code ? ` ${detailState.data.place.zip_code}` : ""} ·
+            Cuisine: {detailState.data.place.cuisine ?? "Unavailable"} · Price:{" "}
             {detailState.data.place.price !== null &&
             detailState.data.place.price !== undefined
               ? `$${detailState.data.place.price}`
               : "Unavailable"}
           </p>
+          {detailState.data.place.opening_hours || detailState.data.place.website ? (
+            <p className="sal-muted">
+              {detailState.data.place.opening_hours
+                ? `Hours: ${detailState.data.place.opening_hours}`
+                : ""}
+              {detailState.data.place.opening_hours && detailState.data.place.website
+                ? " · "
+                : ""}
+              {detailState.data.place.website &&
+              /^https?:\/\//i.test(detailState.data.place.website) ? (
+                <a
+                  href={detailState.data.place.website}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Website
+                </a>
+              ) : null}
+            </p>
+          ) : null}
           {detailState.data.missing_fields.length > 0 ? (
             <p className="sal-muted">
               Missing fields: {detailState.data.missing_fields.join(", ")}

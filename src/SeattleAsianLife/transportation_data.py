@@ -286,6 +286,13 @@ def _geojson_pair(value: Any) -> tuple[float, float] | None:
     return None
 
 
+def _line_length(coordinates: list) -> float | None:
+    points = [_geojson_pair(point) for point in coordinates]
+    if len(points) < 2 or any(point is None for point in points):
+        return None
+    return sum(calculate_distance(a, b) for a, b in zip(points, points[1:]))
+
+
 def _line_midpoint(coordinates: list) -> tuple[float, float] | None:
     points = [_geojson_pair(point) for point in coordinates]
     if len(points) < 2 or any(point is None for point in points):
@@ -304,6 +311,21 @@ def _line_midpoint(coordinates: list) -> tuple[float, float] | None:
             )
         remaining -= length
     return points[-1]
+
+
+def _multiline_midpoint(parts: list) -> tuple[float, float] | None:
+    if not isinstance(parts, list):
+        return None
+    best_part: list | None = None
+    best_length = -1.0
+    for part in parts:
+        if not isinstance(part, list):
+            continue
+        length = _line_length(part)
+        if length is not None and length > best_length:
+            best_length = length
+            best_part = part
+    return _line_midpoint(best_part) if best_part is not None else None
 
 
 def _read_seattle(payload: dict, kind: str) -> list[dict[str, Any]]:
@@ -369,6 +391,8 @@ def _read_seattle(payload: dict, kind: str) -> list[dict[str, Any]]:
             name = props.get("UNITDESC")
             if geometry.get("type") == "LineString":
                 coords = _line_midpoint(values)
+            elif geometry.get("type") == "MultiLineString":
+                coords = _multiline_midpoint(values)
             restrictions = [
                 category, _text(props.get("PEAK_HOUR")),
                 f"RPZ {zone}" if (zone := _text(props.get("RPZ_ZONE"))) else None,

@@ -4,13 +4,15 @@ import json
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Annotated
 
 import pandas as pd
 from fastapi import Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError, ResponseValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from SeattleAsianLife import __version__
 from SeattleAsianLife.accessibility import _STATIC_NOTICE, get_destination_accessibility
@@ -294,6 +296,17 @@ def create_app(snapshot_loader: Callable[[], SnapshotStore] = load_snapshots) ->
             sources=sources, generated_at=datetime.now(timezone.utc).isoformat(),
             caveat="Snapshot metadata describes source data and may omit unknown timestamps.",
         )
+
+    dist_dir = Path(__file__).resolve().parents[3] / "frontend" / "dist"
+    index_file = dist_dir / "index.html"
+    if index_file.is_file():
+        assets_dir = dist_dir / "assets"
+        if assets_dir.is_dir():
+            application.mount("/assets", StaticFiles(directory=assets_dir), name="frontend-assets")
+
+        @application.get("/", include_in_schema=False)
+        def serve_spa_index() -> FileResponse:
+            return FileResponse(index_file)
 
     return application
 

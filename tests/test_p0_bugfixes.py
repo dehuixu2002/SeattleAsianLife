@@ -532,3 +532,59 @@ def test_matching_normalizes_directional_abbreviations_and_token_candidates():
     assert matched.loc["p_dir", "establishment_id"] == "e_dir"
     assert matched.loc["p_tok", "match_status"] == "uncertain"
     assert matched.loc["p_tok", "match_method"] == "partial_name_or_address"
+
+
+def test_clean_inspections_preserves_local_calendar_date_for_offset_timestamps():
+    raw = pd.DataFrame(
+        [
+            {
+                **{col: None for col in KING_COUNTY_RAW_COLUMNS},
+                "name": "Evening Cafe",
+                "inspection_date": "2026-08-14T18:00:00-07:00",
+                "address": "100 Main St",
+                "city": "Seattle",
+                "inspection_result": "Satisfactory",
+                "business_id": "est-tz",
+                "inspection_serial_num": "ser-tz",
+            }
+        ],
+        columns=KING_COUNTY_RAW_COLUMNS,
+    )
+    clean, review = clean_inspections(raw)
+    assert review.empty
+    assert clean.loc[0, "inspection_date"] == pd.Timestamp("2026-08-14")
+
+
+def test_seattle_street_supports_multilinestring_geometry(tmp_path):
+    geojson_path = tmp_path / "seattle_street.geojson"
+    geojson_path.write_text(
+        json.dumps(
+            {
+                "type": "FeatureCollection",
+                "features": [
+                    {
+                        "type": "Feature",
+                        "geometry": {
+                            "type": "MultiLineString",
+                            "coordinates": [
+                                [[-122.3131, 47.6578], [-122.3131, 47.6580]],
+                                [[-122.3140, 47.6590], [-122.3140, 47.6600]],
+                            ],
+                        },
+                        "properties": {
+                            "OBJECTID": 5001,
+                            "UNITDESC": "Brooklyn Ave NE",
+                            "PARKING_CATEGORY": "Paid Parking",
+                        },
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    raw, _ = load_transportation_facilities(geojson_path, "seattle_street")
+    clean, review = clean_transportation_facilities(raw)
+    assert review.empty
+    assert len(clean) == 1
+    assert clean.loc[0, "facility_type"] == "street_parking"
+    assert clean.loc[0, "latitude"] == pytest.approx(47.6595, abs=1e-4)
