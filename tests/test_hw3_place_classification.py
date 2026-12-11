@@ -1,4 +1,4 @@
-"""Homework 3 tests for the existing place classification function."""
+"""Tests for the place classification rules."""
 
 import pytest
 
@@ -31,34 +31,19 @@ def test_hw3_smoke_japanese_restaurant_is_confirmed(candidate):
     assert result["evidence"] == ["cuisine=japanese"]
 
 
-def test_hw3_one_shot_cited_curation_includes_untagged_place(candidate):
+def test_hw3_one_shot_disused_place_is_rejected(candidate):
     """
     author: Yan15T
     reviewer: EvanFan1213
     category: one-shot test
     """
-    candidate["cuisine"] = None
-    curation = {
-        candidate["source_id"]: {
-            "decision": "include",
-            "expected_name": candidate["name"],
-            "reference_url": "https://example.invalid/venue",
-            "reason": "Curator checked this synthetic venue",
-        }
-    }
+    candidate["osm_tags"] = {"disused": "yes"}
 
-    result = classify_destination(candidate, curated=curation)
+    result = classify_destination(candidate)
 
-    assert result == {
-        "status": "confirmed",
-        "reason": "curated_include",
-        "evidence": [
-            "Curator checked this synthetic venue",
-            "https://example.invalid/venue",
-        ],
-        "category": "restaurant",
-        "cuisine": "",
-    }
+    assert result["status"] == "rejected"
+    assert result["reason"] == "explicitly_inactive"
+    assert result["evidence"] == ["disused/abandoned=yes"]
 
 
 def test_hw3_edge_malformed_osm_tags_raise_data_load_error(candidate):
