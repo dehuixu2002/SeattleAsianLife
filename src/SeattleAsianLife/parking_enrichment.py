@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import unicodedata
 from collections import defaultdict
@@ -97,7 +98,8 @@ def _norm(value: Any) -> str:
 
 def _norm_address(value: Any) -> str:
     tokens = _norm(value).split()
-    return " ".join(_STREET_ALIASES.get(tok, tok) for tok in tokens)
+    normalized = " ".join(_STREET_ALIASES.get(tok, tok) for tok in tokens)
+    return re.sub(r"\s+seattle(?:\s+wa(?:\s+\d{5}(?:\s+\d{4})?)?)?$", "", normalized)
 
 
 def _extract_lot_numbers(value: Any) -> set[str]:
@@ -191,6 +193,7 @@ def extract_osm_parking(
     """Extract Seattle ``amenity=parking`` features offline from a BBBike PBF snapshot."""
     osmium, wkb, LineString, Polygon, Point, shape, unary_union = _osm_dependencies()
     from shapely.errors import GEOSException
+    from shapely.prepared import prep
 
     path = Path(pbf_path)
     source_meta = ensure_pbf(path, download=download, expected_sha256=expected_sha256)
@@ -315,10 +318,11 @@ def extract_osm_parking(
             raise DataLoadError("Expected one complete Seattle administrative polygon in the PBF")
         city_geom = boundaries[0]
 
+    prepared_city = prep(city_geom)
     in_city: list[dict[str, Any]] = []
     for row in records.values():
         coords = _coordinate_pair((row["latitude"], row["longitude"]))
-        if coords is not None and city_geom.covers(Point(coords[1], coords[0])):
+        if coords is not None and prepared_city.covers(Point(coords[1], coords[0])):
             in_city.append(row)
     return in_city, source_meta
 
@@ -524,7 +528,15 @@ def resolve_offstreet_parking(
     sdot_to_osm: dict[int, list[tuple[int, str]]] = defaultdict(list)
     osm_to_sdot: dict[int, list[int]] = defaultdict(list)
     for si, sdot in enumerate(valid_sdot):
+        s_lat, s_lon = sdot["latitude"], sdot["longitude"]
+        d_lat = 0.002
+        d_lon = 0.002 / max(0.1, math.cos(math.radians(s_lat)))
         for oi, osm in enumerate(valid_osm):
+            if abs(s_lat - osm["latitude"]) > d_lat:
+                continue
+            lon_diff = abs(((s_lon - osm["longitude"] + 180.0) % 360.0) - 180.0)
+            if lon_diff > d_lon:
+                continue
             basis = _is_candidate_match(sdot, osm)
             if basis is not None:
                 sdot_to_osm[si].append((oi, basis))

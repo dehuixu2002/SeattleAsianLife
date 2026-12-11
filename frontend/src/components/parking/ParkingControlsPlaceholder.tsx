@@ -1,8 +1,6 @@
 import { parkingGroup, type ParkingControlsPlaceholderProps } from "../../types";
 
-/**
- * Typed placeholder owned by Johnson Zhang (`xinyz62`) for `feature/ui`.
- */
+/** Parking overlay controls and selected facility provenance inspector. */
 export function ParkingControlsPlaceholder({
   visibleFacilities,
   selectedFacilityId,
@@ -10,15 +8,25 @@ export function ParkingControlsPlaceholder({
   onParkingVisibilityChange,
   onSelectFacility,
 }: ParkingControlsPlaceholderProps) {
-  const unverifiedCount = visibleFacilities.carParking.filter((item) => parkingGroup(item) === "unverified").length;
+  const unverifiedCount = visibleFacilities.carParking.filter(
+    (item) => parkingGroup(item) === "unverified",
+  ).length;
   const verifiedCount = visibleFacilities.carParking.length - unverifiedCount;
+
+  const selectedFacility = selectedFacilityId
+    ? [
+        ...visibleFacilities.carParking,
+        ...visibleFacilities.transit,
+        ...visibleFacilities.bicycleParking,
+      ].find((item) => item.facility_id === selectedFacilityId) ?? null
+    : null;
 
   return (
     <section
       className="sal-panel sal-panel--placeholder"
       aria-label="Parking controls placeholder"
     >
-      <h2>Parking Overlay Placeholder (Johnson&apos;s `feature/ui` Scope)</h2>
+      <h2>Parking Overlay &amp; Provenance</h2>
       <p className="sal-muted">
         Verified/restricted parking: {verifiedCount} (public visible:{" "}
         {String(parkingVisibility.showPublicPermissive)}, restricted visible:{" "}
@@ -49,6 +57,41 @@ export function ParkingControlsPlaceholder({
           </button>
         ) : null}
       </div>
+      {selectedFacility ? (
+        <div className="sal-subcard" style={{ marginTop: "0.75rem" }}>
+          <h3>Selected Facility Provenance</h3>
+          <p className="sal-muted">
+            <strong>{selectedFacility.name}</strong> ({selectedFacility.facility_type}) · Source:{" "}
+            {selectedFacility.source} (<code>{selectedFacility.source_id}</code>)
+          </p>
+          {selectedFacility.address || selectedFacility.operating_hours ? (
+            <p className="sal-muted">
+              {selectedFacility.address ? `Address: ${selectedFacility.address}` : ""}
+              {selectedFacility.address && selectedFacility.operating_hours ? " · " : ""}
+              {selectedFacility.operating_hours ? `Hours: ${selectedFacility.operating_hours}` : ""}
+            </p>
+          ) : null}
+          {selectedFacility.access_status || selectedFacility.verification_status ? (
+            <p className="sal-muted">
+              Access: <strong>{selectedFacility.access_status ?? "unknown"}</strong> ·
+              Verification: <strong>{selectedFacility.verification_status ?? "unverified"}</strong>{" "}
+              · Pricing: <strong>{selectedFacility.pricing_status ?? "unknown"}</strong>
+            </p>
+          ) : null}
+          {selectedFacility.source_provenance ? (
+            <p className="sal-muted">
+              Provenance:{" "}
+              <code>{JSON.stringify(selectedFacility.source_provenance)}</code>
+            </p>
+          ) : null}
+          {selectedFacility.conflict_details ? (
+            <p className="sal-muted">
+              Conflicts:{" "}
+              <code>{JSON.stringify(selectedFacility.conflict_details)}</code>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }

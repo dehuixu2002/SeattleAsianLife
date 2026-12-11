@@ -47,7 +47,14 @@ def _address(value: object) -> str:
         "southeast": "se",
         "southwest": "sw",
     }
-    return " ".join(aliases.get(word, word) for word in result.split())
+    unit_designators = {"unit", "suite", "ste", "apt", "rm", "room"}
+    tokens = [aliases.get(word, word) for word in result.split()]
+    cleaned: list[str] = []
+    for index, word in enumerate(tokens):
+        if word in unit_designators and index + 1 < len(tokens):
+            continue
+        cleaned.append(word)
+    return " ".join(cleaned)
 
 
 def _latest_business_observations(inspections: pd.DataFrame) -> pd.DataFrame:

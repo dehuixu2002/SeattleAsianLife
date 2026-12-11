@@ -7,11 +7,13 @@ import pandas as pd
 import pytest
 
 from SeattleAsianLife.data_processing import clean_places
+from SeattleAsianLife.geospatial import find_nearby_facilities
 from SeattleAsianLife.guide_export import export_preview
 from SeattleAsianLife.inspection_processing import clean_inspections
 from SeattleAsianLife.inspections import get_inspection_history
 from SeattleAsianLife.matching import match_inspections
 from SeattleAsianLife.models import (
+    FACILITIES_COLUMNS,
     INSPECTIONS_COLUMNS,
     KING_COUNTY_RAW_COLUMNS,
     MATCHES_COLUMNS,
@@ -588,3 +590,97 @@ def test_seattle_street_supports_multilinestring_geometry(tmp_path):
     assert len(clean) == 1
     assert clean.loc[0, "facility_type"] == "street_parking"
     assert clean.loc[0, "latitude"] == pytest.approx(47.6595, abs=1e-4)
+
+
+def test_sdot_address_with_city_state_zip_matches_osm_street_address():
+    sdot = pd.DataFrame(
+        [
+            {
+                "source_id": "401",
+                "name": "Ave Surface Lot",
+                "address": "4315 15TH AVE NE, SEATTLE, WA 98105",
+                "latitude": 47.6602,
+                "longitude": -122.3122,
+                "facility_type": None,
+                "capacity": 40,
+            }
+        ]
+    )
+    osm = [
+        {
+            "source_id": "osm:way/401",
+            "name": "Public Lot",
+            "address": "4315 15th Ave NE",
+            "latitude": 47.6603,
+            "longitude": -122.3123,
+            "parking": "surface",
+            "access": "yes",
+            "capacity": 40,
+        }
+    ]
+    clean, _ = resolve_offstreet_parking(sdot, osm)
+    assert len(clean) == 1
+    assert clean.loc[0, "verification_status"] == "cross_source_matched"
+    assert clean.loc[0, "access_status"] == "public"
+
+
+def test_matching_normalizes_unit_designators_against_comma_unit():
+    places = pd.DataFrame(
+        [
+            {
+                "place_id": "p_unit",
+                "name": "Di Fiora",
+                "address": "1320 University Street Unit 1",
+                "city": "Seattle",
+                "zip_code": "98101",
+            }
+        ]
+    )
+    inspections = pd.DataFrame(
+        [
+            {
+                "establishment_id": "e_unit",
+                "business_name": "Di Fiora",
+                "address": "1320 UNIVERSITY ST, 1",
+                "city": "SEATTLE",
+                "zip_code": "98101",
+            }
+        ]
+    )
+    matched = match_inspections(places, inspections).set_index("place_id")
+    assert matched.loc["p_unit", "match_status"] == "confirmed"
+    assert matched.loc["p_unit", "establishment_id"] == "e_unit"
+
+
+def test_geospatial_bbox_prefilter_preserves_hits_and_unavailable_dirty_frame():
+    rows = [
+        {
+            "facility_id": f"far_{idx}",
+            "facility_type": "bus_stop",
+            "name": f"Far Stop {idx}",
+            "latitude": 47.75,
+            "longitude": -122.31,
+            "source": "King County Metro",
+            "source_id": str(idx),
+        }
+        for idx in range(250)
+    ]
+    rows.append(
+        {
+            "facility_id": "near_1",
+            "facility_type": "bus_stop",
+            "name": "Near Stop",
+            "latitude": 47.6579,
+            "longitude": -122.3131,
+            "source": "King County Metro",
+            "source_id": "near",
+        }
+    )
+    frame = pd.DataFrame(rows, columns=FACILITIES_COLUMNS)
+    res = find_nearby_facilities((47.6578, -122.3131), frame, radius_m=500.0)
+    assert res["status"] == "available"
+    assert [item["facility_id"] for item in res["facilities"]] == ["near_1"]
+
+    all_dirty = frame.assign(latitude=pd.NA)
+    dirty_res = find_nearby_facilities((47.6578, -122.3131), all_dirty, radius_m=500.0)
+    assert dirty_res["status"] == "unavailable"

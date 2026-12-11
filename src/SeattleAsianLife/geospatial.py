@@ -143,7 +143,39 @@ def find_nearby_facilities(
     extra_cols = tuple(col for col in _V2_PARKING_COLUMNS if col in selected.columns)
     nearby = result["facilities"]
     skipped = 0
-    for row in selected.reindex(columns=(*FACILITIES_COLUMNS, *extra_cols)).to_dict("records"):
+    total_selected = len(selected)
+    d_lat = valid_radius / 110_000.0 + 0.01
+    d_lon = valid_radius / (110_000.0 * max(0.05, math.cos(math.radians(center[0])))) + 0.01
+    if total_selected > 200 and d_lon < 180.0:
+        lat_vals = pd.to_numeric(selected["latitude"], errors="coerce")
+        lon_vals = pd.to_numeric(selected["longitude"], errors="coerce")
+        no_bool = ~(
+            selected["latitude"].map(pd.api.types.is_bool)
+            | selected["longitude"].map(pd.api.types.is_bool)
+        )
+        valid_geo = (
+            no_bool
+            & lat_vals.notna()
+            & lon_vals.notna()
+            & lat_vals.between(-90.0, 90.0)
+            & lon_vals.between(-180.0, 180.0)
+        )
+        lon_delta = ((lon_vals - center[1] + 180.0) % 360.0) - 180.0
+        in_bbox = valid_geo & (lat_vals - center[0]).abs().le(d_lat) & lon_delta.abs().le(d_lon)
+        outside = selected.loc[~in_bbox]
+        if not outside.empty:
+            outside_types = outside["facility_type"].isin(PARKING_V2_FACILITY_TYPES)
+            outside_identities = pd.Series(True, index=outside.index)
+            for key in ("facility_id", "name", "source", "source_id"):
+                col = outside[key]
+                outside_identities &= col.notna() & col.astype("string").str.strip().ne("")
+            outside_valid = valid_geo.loc[~in_bbox] & outside_types & outside_identities
+            skipped += int((~outside_valid).sum())
+        selected_rows = selected.loc[in_bbox]
+    else:
+        selected_rows = selected
+
+    for row in selected_rows.reindex(columns=(*FACILITIES_COLUMNS, *extra_cols)).to_dict("records"):
         coords = _coordinate_pair((row["latitude"], row["longitude"]))
         kind = row["facility_type"]
         missing_identity = any(
@@ -168,7 +200,7 @@ def find_nearby_facilities(
         result["status"] = "available"
         if skipped:
             result["message"] = "Some facility records lacked valid location or identity data."
-    elif skipped == len(selected) and skipped:
+    elif skipped == total_selected and skipped:
         result.update(status="unavailable", message="No usable records in this facility snapshot.")
     else:
         result["message"] = "No usable facilities in this snapshot within the radius."

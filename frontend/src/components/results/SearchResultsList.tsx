@@ -78,7 +78,7 @@ export function SearchResultsList({
           {result.message ?? "No places matched your filters."}
         </p>
       ) : (
-        <ul className="sal-list">
+        <ul className="sal-list sal-scroll-list">
           {result.places.map((place) => {
             const isSelected = place.place_id === selectedPlaceId;
             return (
