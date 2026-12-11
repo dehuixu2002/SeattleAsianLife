@@ -152,7 +152,7 @@ def clean_inspections(raw_inspections: pd.DataFrame) -> tuple[pd.DataFrame, pd.D
     frame = raw_inspections.copy(deep=True)
     for column, dtype in KING_COUNTY_RAW_DTYPES.items():
         if column in frame.columns and dtype == "string":
-            frame[column] = frame[column].astype("string")
+            frame[column] = frame[column].map(_text).astype("string")
     clean_rows: list[dict[str, Any]] = []
     review_rows: list[dict[str, Any]] = []
     seen_rows: set[tuple[str | None, ...]] = set()

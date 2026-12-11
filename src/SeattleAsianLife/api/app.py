@@ -87,6 +87,16 @@ def _decode_json_object(value: object) -> dict | None:
     return parsed if isinstance(parsed, dict) else None
 
 
+def _normalize_facility_payload(facility: dict) -> dict:
+    if "source_provenance" not in facility and "conflict_details" not in facility:
+        return facility
+    normalized = dict(facility)
+    for json_field in ("source_provenance", "conflict_details"):
+        if json_field in normalized:
+            normalized[json_field] = _decode_json_object(normalized[json_field])
+    return normalized
+
+
 def _missing_inspection(place_id: str) -> dict:
     return {
         "place_id": place_id, "status": "unavailable", "match_status": "unmatched",
@@ -215,6 +225,12 @@ def create_app(snapshot_loader: Callable[[], SnapshotStore] = load_snapshots) ->
             place_id, (place.get("latitude"), place.get("longitude")), store.facilities,
             mode=query.mode, radius_m=query.radius_m, source_statuses=store.source_availability,
         )
+        result["transit_stops"] = [
+            _normalize_facility_payload(facility) for facility in result["transit_stops"]
+        ]
+        result["bicycle_parking"] = [
+            _normalize_facility_payload(facility) for facility in result["bicycle_parking"]
+        ]
         eligible_parking = []
         for facility in result["car_parking"]:
             access = facility.get("access_status")
@@ -231,11 +247,7 @@ def create_app(snapshot_loader: Callable[[], SnapshotStore] = load_snapshots) ->
             )
             if is_unverified and not query.include_unverified_parking:
                 continue
-            normalized = dict(facility)
-            for json_field in ("source_provenance", "conflict_details"):
-                if json_field in normalized:
-                    normalized[json_field] = _decode_json_object(normalized[json_field])
-            eligible_parking.append(normalized)
+            eligible_parking.append(_normalize_facility_payload(facility))
 
         original_parking_count = len(result["car_parking"])
         result["car_parking"] = eligible_parking

@@ -117,7 +117,12 @@ def process_candidates(records: list[dict], boundary: dict, *, curated: dict | N
     report = {
         "rules_version": RULES_VERSION,
         "source_type_counts": dict(
-            Counter(row["source_id"].split(":")[1].split("/")[0] for row in records)
+            Counter(
+                str(row["source_id"]).split(":")[1].split("/")[0]
+                if ":" in str(row.get("source_id") or "")
+                else "unknown"
+                for row in records
+            )
         ),
         "geometry_method_counts": dict(
             Counter(row.get("geometry_method", "unspecified") for row in records)

@@ -346,7 +346,10 @@ def _read_seattle(payload: dict, kind: str) -> list[dict[str, Any]]:
                 or _text(props.get("DEA_FACILITY_NAME"))
                 or _text(props.get("OP_NAME"))
             )
-            buslic_id = _text(props.get("BUSLIC_ID") or props.get("BUSLIC_LOCATION_ID"))
+            raw_buslic = props.get("BUSLIC_ID")
+            if raw_buslic is None:
+                raw_buslic = props.get("BUSLIC_LOCATION_ID")
+            buslic_id = _text(raw_buslic)
             optional = {
                 "address": props.get("DEA_FACILITY_ADDRESS"), "capacity": props.get("DEA_STALLS"),
                 "parking_rate": _labeled_fields(props, (

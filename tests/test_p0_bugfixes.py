@@ -7,9 +7,11 @@ import pandas as pd
 import pytest
 
 from SeattleAsianLife.guide_export import export_preview
+from SeattleAsianLife.inspection_processing import clean_inspections
 from SeattleAsianLife.inspections import get_inspection_history
 from SeattleAsianLife.models import (
     INSPECTIONS_COLUMNS,
+    KING_COUNTY_RAW_COLUMNS,
     MATCHES_COLUMNS,
     PARKING_V2_COLUMNS,
     PLACES_COLUMNS,
@@ -272,6 +274,7 @@ def test_api_serves_parking_v2_and_handles_na_place_ids_and_cors(monkeypatch, tm
             "longitude": -122.31315,
             "source": "King County Metro",
             "source_id": "1",
+            "source_provenance": json.dumps({"gtfs_stop_id": "1"}),
         }
     )
     facilities_v2 = pd.concat(
@@ -298,6 +301,7 @@ def test_api_serves_parking_v2_and_handles_na_place_ids_and_cors(monkeypatch, tm
         assert status["seattle_offstreet"]["record_count"] == 2
 
         default_acc = http.get("/api/v1/places/sal_osm_node_900001/accessibility").json()
+        assert default_acc["transit_stops"][0]["source_provenance"] == {"gtfs_stop_id": "1"}
         assert len(default_acc["car_parking"]) == 1
         verified = default_acc["car_parking"][0]
         assert verified["verification_status"] == "cross_source_matched"
@@ -397,3 +401,25 @@ def test_export_preview_rejects_nan_values(tmp_path):
             tmp_path / "bad.html",
             places=[{"name": "Bad Place", "latitude": float("nan"), "longitude": -122.3}],
         )
+
+
+def test_clean_inspections_strips_float_zip_code_suffix():
+    raw = pd.DataFrame(
+        [
+            {
+                **{col: None for col in KING_COUNTY_RAW_COLUMNS},
+                "name": "Zip Cafe",
+                "inspection_date": "2026-08-14",
+                "address": "100 Main St",
+                "city": "Seattle",
+                "zip_code": 98105.0,
+                "inspection_result": "Satisfactory",
+                "business_id": "est-zip",
+                "inspection_serial_num": "ser-zip",
+            }
+        ],
+        columns=KING_COUNTY_RAW_COLUMNS,
+    )
+    clean, review = clean_inspections(raw)
+    assert review.empty
+    assert clean.loc[0, "zip_code"] == "98105"
