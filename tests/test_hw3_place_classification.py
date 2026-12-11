@@ -37,7 +37,8 @@ def test_hw3_one_shot_disused_place_is_rejected(candidate):
     reviewer: EvanFan1213
     category: one-shot test
     """
-    candidate["osm_tags"] = {"disused": "yes"} # A disused place should be rejected even if its cuisine tag matches.
+    # A disused place should be rejected even if its cuisine tag matches.
+    candidate["osm_tags"] = {"disused": "yes"} 
 
     result = classify_destination(candidate)
 
@@ -63,7 +64,8 @@ def test_hw3_edge_malformed_osm_tags_raise_data_load_error(candidate):
     [
         ("chinese", "confirmed", "asian_cuisine_tag", ["cuisine=chinese"]),
         ("italian", "rejected", "explicit_unrelated_cuisine", ["cuisine=italian"]),
-        ("noodle", "uncertain", "ambiguous_cuisine", ["cuisine=noodle"]), # "Noodle" alone is not enough evidence to confirm the cuisine.
+        ("noodle", "uncertain", "ambiguous_cuisine", ["cuisine=noodle"]), 
+        # "Noodle" alone is not enough evidence to confirm the cuisine.
         (None, "uncertain", "missing_asian_evidence", []),
     ],
 )
