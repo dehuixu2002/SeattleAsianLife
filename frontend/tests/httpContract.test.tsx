@@ -188,11 +188,11 @@ it("renders a legal PR #36 inspection and keeps legacy parking unavailable until
   const fetchImpl = renderHttpApp();
   await user.click(await screen.findByText(place.name));
 
-  const history = within(screen.getByRole("region", { name: "Inspection history placeholder" }));
+  const history = within(screen.getByRole("region", { name: "Inspection history" }));
   await history.findByText(/Events: 1/);
   expect(history.getByText(INSPECTION_DISCLAIMER)).toBeInTheDocument();
 
-  const accessibilityPanel = within(screen.getByRole("region", { name: "Accessibility summary placeholder" }));
+  const accessibilityPanel = within(screen.getByRole("region", { name: "Nearby facilities" }));
   await accessibilityPanel.findByText(/Parking: 0/);
   expect(accessibilityPanel.queryByRole("button", { name: /Legacy garage/ })).toBeNull();
   expect(fetchImpl.mock.lastCall?.[0]).toMatch(/include_unverified_parking=false/);

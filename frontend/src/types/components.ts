@@ -1,7 +1,7 @@
 import type { AccessibilityQueryParams, AccessibilitySummary, ParkingLayerVisibility } from "./accessibility";
-import type { AsyncState, TransportationMode } from "./common";
+import type { AsyncState } from "./common";
 import type { InspectionHistoryResult } from "./inspections";
-import type { PlaceDetailSummary, SearchPlacesParams, SearchResult } from "./places";
+import type { PlaceDetailSummary, PlaceSearchRecord, SearchPlacesParams, SearchResult } from "./places";
 import type { VisibleFacilities } from "./parkingPolicy";
 import type { DataStatusResponse } from "./system";
 
@@ -31,36 +31,33 @@ export interface SearchResultsListProps {
   onPageChange: (offset: number) => void;
 }
 
-/**
- * Shared component props for Johnson's (`xinyz62`) feature panels.
- * Branch `feature/web-foundation` provides minimal typed placeholders only;
- * Johnson implements full Leaflet map and detail UI on `feature/ui`.
- */
-export interface MapViewPlaceholderProps {
+/** Place and facility selection shared by the map and results panels. */
+export interface MapViewProps {
   searchResult: SearchResult | null;
+  selectedPlace?: PlaceSearchRecord | null;
   selectedPlaceId: string | null;
   selectedFacilityId: string | null;
-  accessibilityState: AsyncState<AccessibilitySummary>;
+  radiusM: number;
   visibleFacilities: VisibleFacilities;
-  parkingVisibility: ParkingLayerVisibility;
-  activeMode: TransportationMode | "";
   originCoords?: [number, number] | null;
   onSelectPlace: (placeId: string | null) => void;
   onSelectFacility: (facilityId: string | null) => void;
   onSelectOrigin?: (lat: number, lon: number) => void;
 }
 
-export interface PlaceDetailPlaceholderProps {
+export interface PlaceDetailProps {
   selectedPlaceId: string | null;
   detailState: AsyncState<PlaceDetailSummary>;
+  onRetry: () => void;
 }
 
-export interface InspectionHistoryPlaceholderProps {
+export interface InspectionHistoryProps {
   selectedPlaceId: string | null;
   inspectionState: AsyncState<InspectionHistoryResult>;
+  onRetry: () => void;
 }
 
-export interface AccessibilitySummaryPlaceholderProps {
+export interface NearbyFacilitiesProps {
   onReload: () => void;
   selectedPlaceId: string | null;
   accessibilityState: AsyncState<AccessibilitySummary>;
@@ -70,8 +67,7 @@ export interface AccessibilitySummaryPlaceholderProps {
   onSelectFacility: (facilityId: string | null) => void;
 }
 
-export interface ParkingControlsPlaceholderProps {
-  accessibilityState: AsyncState<AccessibilitySummary>;
+export interface ParkingPanelProps {
   visibleFacilities: VisibleFacilities;
   selectedFacilityId: string | null;
   parkingVisibility: ParkingLayerVisibility;

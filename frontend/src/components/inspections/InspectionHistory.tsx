@@ -1,14 +1,17 @@
 import {
   INSPECTION_DISCLAIMER,
-  type InspectionHistoryPlaceholderProps,
+  type InspectionHistoryProps,
 } from "../../types";
 
 /** King County food inspection history panel with violation details and disclaimer. */
-export function InspectionHistoryPlaceholder({
+export function InspectionHistory({
   selectedPlaceId,
   inspectionState,
-}: InspectionHistoryPlaceholderProps) {
+  onRetry,
+}: InspectionHistoryProps) {
   const data = inspectionState.data;
+  const events = data?.status === "available" && data.match_status === "confirmed"
+    ? data.inspections : [];
 
   const badgeClass =
     data?.match_status === "confirmed" && data.status === "available"
@@ -19,8 +22,8 @@ export function InspectionHistoryPlaceholder({
 
   return (
     <section
-      className="sal-panel sal-panel--placeholder"
-      aria-label="Inspection history placeholder"
+      className="sal-panel"
+      aria-label="Inspection history"
     >
       <h2>King County Food Inspections</h2>
       {!selectedPlaceId ? (
@@ -29,10 +32,11 @@ export function InspectionHistoryPlaceholder({
         </p>
       ) : inspectionState.status === "loading" ? (
         <p className="sal-muted">Loading inspections for {selectedPlaceId}...</p>
-      ) : inspectionState.status === "error" && detailOrError(inspectionState.error) ? (
+      ) : inspectionState.status === "error" && inspectionState.error ? (
         <div className="sal-alert" role="alert">
           Inspection error ({inspectionState.error.code}):{" "}
           {inspectionState.error.message}
+          <button type="button" className="sal-btn" onClick={onRetry}>Retry inspections</button>
         </div>
       ) : data ? (
         <div>
@@ -40,8 +44,7 @@ export function InspectionHistoryPlaceholder({
             <span className={badgeClass}>{data.match_status}</span>
             Status: <strong>{data.status}</strong> · Match:{" "}
             <strong>{data.match_status}</strong> · Events:{" "}
-            {data.inspections.length}
-            {data.establishment_id ? ` · Est ID: ${data.establishment_id}` : ""}
+            {events.length}
           </p>
           {data.match_status === "uncertain" ? (
             <div className="sal-alert" role="status">
@@ -49,9 +52,9 @@ export function InspectionHistoryPlaceholder({
             </div>
           ) : null}
           {data.message ? <p className="sal-muted">{data.message}</p> : null}
-          {data.inspections.length > 0 ? (
+          {events.length > 0 ? (
             <ul className="sal-list">
-              {data.inspections.map((event) => (
+              {events.map((event) => (
                 <li key={event.inspection_id} className="sal-event-card">
                   <div className="sal-muted">
                     <strong>{event.inspection_date}</strong> · {event.inspection_result}
@@ -60,6 +63,7 @@ export function InspectionHistoryPlaceholder({
                       ? ` · Score: ${event.inspection_score}`
                       : ""}
                     {` · Violations: ${event.violations.length}`}
+                    {event.source ? ` · Source: ${event.source}` : ""}
                   </div>
                   {event.violations.length > 0 ? (
                     <ul className="sal-list">
@@ -91,8 +95,4 @@ export function InspectionHistoryPlaceholder({
       ) : null}
     </section>
   );
-}
-
-function detailOrError<T>(err: T | null): err is T {
-  return err !== null;
 }

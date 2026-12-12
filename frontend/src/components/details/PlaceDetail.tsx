@@ -1,16 +1,26 @@
-import type { PlaceDetailPlaceholderProps } from "../../types";
+import type { PlaceDetailProps } from "../../types";
 
 /** Place details panel displaying canonical metadata and missing-attribute pills. */
-export function PlaceDetailPlaceholder({
+export function PlaceDetail({
   selectedPlaceId,
   detailState,
-}: PlaceDetailPlaceholderProps) {
-  const place = detailState.data?.place;
+  onRetry,
+}: PlaceDetailProps) {
+  const detail = detailState.data;
+  const place = detail?.place;
+  const hasCoordinates = place?.latitude != null && place.longitude != null;
+  const destination = hasCoordinates ? `${place.latitude},${place.longitude}`
+    : place?.address?.trim() ? [place.address, place.city, place.zip_code].filter(Boolean).join(", ")
+    : "";
+  const directions = /^https?:\/\//i.test(detail?.directions_url ?? "")
+    ? detail?.directions_url
+    : destination ? `https://www.google.com/maps/dir/?${new URLSearchParams({ api: "1", destination })}`
+    : null;
 
   return (
     <section
-      className="sal-panel sal-panel--placeholder"
-      aria-label="Place detail placeholder"
+      className="sal-panel"
+      aria-label="Place detail"
     >
       <h2>Place Details</h2>
       {!selectedPlaceId ? (
@@ -20,13 +30,13 @@ export function PlaceDetailPlaceholder({
       ) : detailState.status === "error" && detailState.error ? (
         <div className="sal-alert" role="alert">
           Detail error ({detailState.error.code}): {detailState.error.message}
+          <button type="button" className="sal-btn" onClick={onRetry}>Retry details</button>
         </div>
       ) : place ? (
         <div>
           <p>
             <strong>{place.name}</strong>{" "}
             <span className="sal-badge">{place.category}</span>
-            <code>{place.place_id}</code>
           </p>
           <p className="sal-muted">
             Address: {place.address ?? "Unavailable"}
@@ -55,6 +65,9 @@ export function PlaceDetailPlaceholder({
                 </a>
               ) : null}
             </p>
+          ) : null}
+          {directions ? (
+            <a href={directions} target="_blank" rel="noopener noreferrer">Get directions</a>
           ) : null}
           {detailState.data && detailState.data.missing_fields.length > 0 ? (
             <p className="sal-muted">

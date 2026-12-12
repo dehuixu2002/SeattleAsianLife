@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPlacesApiClient, type PlacesApiClient } from "./api";
-import { AccessibilitySummaryPlaceholder } from "./components/accessibility/AccessibilitySummaryPlaceholder";
+import { NearbyFacilities } from "./components/accessibility/NearbyFacilities";
 import { DemoModeBanner } from "./components/common/DemoModeBanner";
-import { PlaceDetailPlaceholder } from "./components/details/PlaceDetailPlaceholder";
-import { InspectionHistoryPlaceholder } from "./components/inspections/InspectionHistoryPlaceholder";
-import { MapViewPlaceholder } from "./components/map/MapViewPlaceholder";
-import { ParkingControlsPlaceholder } from "./components/parking/ParkingControlsPlaceholder";
+import { PlaceDetail } from "./components/details/PlaceDetail";
+import { InspectionHistory } from "./components/inspections/InspectionHistory";
+import { MapView } from "./components/map/MapView";
+import { ParkingPanel } from "./components/parking/ParkingPanel";
 import { SearchResultsList } from "./components/results/SearchResultsList";
 import { SearchFilterBar } from "./components/search/SearchFilterBar";
 import { useDataStatus, usePlaceAccessibility, usePlaceDetail, usePlaceSearch } from "./hooks";
@@ -20,6 +20,17 @@ export interface AppProps {
   apiClient?: PlacesApiClient;
 }
 
+const EXPLORER_PANELS = [
+  ["filters", "Filters"], ["results", "Results"], ["details", "Details"],
+] as const;
+type ExplorerPanel = (typeof EXPLORER_PANELS)[number][0];
+
+function focusNarrowPanel(panel: ExplorerPanel) {
+  if (window.matchMedia?.("(max-width: 850px)").matches) {
+    requestAnimationFrame(() => document.getElementById(`explorer-${panel}`)?.focus());
+  }
+}
+
 export function App({ apiClient }: AppProps) {
   const client = useMemo(
     () => apiClient ?? createPlacesApiClient(),
@@ -28,6 +39,7 @@ export function App({ apiClient }: AppProps) {
 
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const [paging, setPaging] = useState(false);
+  const [panel, setPanel] = useState<ExplorerPanel>("results");
   const [selectedFacilityId, setSelectedFacilityId] = useState<string | null>(
     null,
   );
@@ -69,11 +81,17 @@ export function App({ apiClient }: AppProps) {
     selectedFacilityId !== null && isVisibleFacility(selectedFacilityId) ? selectedFacilityId : null;
 
   useEffect(() => {
-    if (placeExcluded) setSelectedPlaceId(null);
-    if (selectedFacilityId !== activeFacilityId) setSelectedFacilityId(null);
-  }, [placeExcluded, selectedFacilityId, activeFacilityId]);
+    if (placeExcluded) {
+      setSelectedPlaceId(null);
+      setSelectedFacilityId(null);
+    }
+    if (accessibilityState.status === "success" && selectedFacilityId !== activeFacilityId) {
+      setSelectedFacilityId(null);
+    }
+  }, [placeExcluded, selectedFacilityId, activeFacilityId, accessibilityState.status]);
 
   const handleSelectPlace = (placeId: string | null) => {
+    if (placeId !== null) setPanel("details");
     if (placeId !== null && placeId === activePlaceId) {
       reloadDetail();
       void reloadAccessibility();
@@ -88,6 +106,7 @@ export function App({ apiClient }: AppProps) {
   };
 
   const handleReset = () => {
+    setPanel("results");
     setPaging(false);
     setSelectedPlaceId(null);
     setSelectedFacilityId(null);
@@ -103,10 +122,7 @@ export function App({ apiClient }: AppProps) {
     void runSearch(nextParams);
   };
 
-  const originCoords: [number, number] | null =
-    params.origin_lat != null && params.origin_lon != null
-      ? [params.origin_lat, params.origin_lon]
-      : null;
+  const originCoords = searchState.data?.origin ?? null;
 
   return (
     <div className="sal-shell">
@@ -173,73 +189,97 @@ export function App({ apiClient }: AppProps) {
       />
 
       <main className="sal-layout">
-        <MapViewPlaceholder
+        <nav className="sal-explorer-navigation" aria-label="Explorer panels">
+          {EXPLORER_PANELS.map(([id, label]) => (
+            <button type="button" className="sal-btn" key={id}
+              aria-controls={`explorer-${id}`} aria-pressed={panel === id}
+              onClick={() => {
+                setPanel(id);
+                focusNarrowPanel(id);
+              }}>
+              {label}
+            </button>
+          ))}
+        </nav>
+        <MapView
           searchResult={searchState.data}
+          selectedPlace={detailState.data?.place}
           selectedPlaceId={activePlaceId}
           selectedFacilityId={activeFacilityId}
-          accessibilityState={accessibilityState}
+          radiusM={accessibilityParams.radius_m ?? 500}
           visibleFacilities={visibleFacilities}
-          parkingVisibility={parkingVisibility}
-          activeMode={accessibilityParams.mode ?? ""}
           originCoords={originCoords}
           onSelectPlace={handleSelectPlace}
           onSelectFacility={handleSelectFacility}
           onSelectOrigin={handleSelectOrigin}
         />
         <div className="sal-stack sal-explorer-sidebar">
-          <SearchFilterBar
-            params={params}
-            accessibilityParams={accessibilityParams}
-            isLoading={searchState.status === "loading"}
-            parkingVisibility={parkingVisibility}
-            onParamsChange={setParams}
-            onAccessibilityParamsChange={setAccessibilityParams}
-            onParkingVisibilityChange={setParkingVisibility}
-            onSubmit={() => {
-              setPaging(false);
-              void runSearch();
-            }}
-            onReset={handleReset}
-          />
+          <div id="explorer-filters" className="sal-explorer-panel"
+            data-current={panel === "filters"} tabIndex={-1}>
+            <SearchFilterBar
+              params={params}
+              accessibilityParams={accessibilityParams}
+              isLoading={searchState.status === "loading"}
+              parkingVisibility={parkingVisibility}
+              onParamsChange={setParams}
+              onAccessibilityParamsChange={setAccessibilityParams}
+              onParkingVisibilityChange={setParkingVisibility}
+              onSubmit={() => {
+                setPaging(false);
+                void runSearch();
+                setPanel("results");
+                focusNarrowPanel("results");
+              }}
+              onReset={handleReset}
+            />
+          </div>
+          <div id="explorer-results" className="sal-explorer-panel"
+            data-current={panel === "results"} tabIndex={-1}>
+            <SearchResultsList
+              searchState={searchState}
+              selectedPlaceId={activePlaceId}
+              onSelectPlace={(placeId) => {
+                handleSelectPlace(placeId);
+                if (placeId !== null) focusNarrowPanel("details");
+              }}
+              onPageChange={(offset) => {
+                setPaging(true);
+                goToPage(offset);
+              }}
+            />
+          </div>
+          <div id="explorer-details" className="sal-explorer-panel sal-stack"
+            data-current={panel === "details"} tabIndex={-1}>
+            <PlaceDetail
+              selectedPlaceId={activePlaceId}
+              detailState={detailState}
+              onRetry={reloadDetail}
+            />
 
-          <SearchResultsList
-            searchState={searchState}
-            selectedPlaceId={activePlaceId}
-            onSelectPlace={handleSelectPlace}
-            onPageChange={(offset) => {
-              setPaging(true);
-              goToPage(offset);
-            }}
-          />
+            <InspectionHistory
+              selectedPlaceId={activePlaceId}
+              inspectionState={inspectionState}
+              onRetry={reloadDetail}
+            />
 
-          <PlaceDetailPlaceholder
-            selectedPlaceId={activePlaceId}
-            detailState={detailState}
-          />
+            <NearbyFacilities
+              onReload={() => void reloadAccessibility()}
+              selectedPlaceId={activePlaceId}
+              accessibilityState={accessibilityState}
+              visibleFacilities={visibleFacilities}
+              selectedFacilityId={activeFacilityId}
+              parkingVisibility={parkingVisibility}
+              onSelectFacility={handleSelectFacility}
+            />
 
-          <InspectionHistoryPlaceholder
-            selectedPlaceId={activePlaceId}
-            inspectionState={inspectionState}
-          />
-
-          <AccessibilitySummaryPlaceholder
-            onReload={() => void reloadAccessibility()}
-            selectedPlaceId={activePlaceId}
-            accessibilityState={accessibilityState}
-            visibleFacilities={visibleFacilities}
-            selectedFacilityId={activeFacilityId}
-            parkingVisibility={parkingVisibility}
-            onSelectFacility={handleSelectFacility}
-          />
-
-          <ParkingControlsPlaceholder
-            accessibilityState={accessibilityState}
-            visibleFacilities={visibleFacilities}
-            selectedFacilityId={activeFacilityId}
-            parkingVisibility={parkingVisibility}
-            onParkingVisibilityChange={setParkingVisibility}
-            onSelectFacility={handleSelectFacility}
-          />
+            <ParkingPanel
+              visibleFacilities={visibleFacilities}
+              selectedFacilityId={activeFacilityId}
+              parkingVisibility={parkingVisibility}
+              onParkingVisibilityChange={setParkingVisibility}
+              onSelectFacility={handleSelectFacility}
+            />
+          </div>
         </div>
       </main>
     </div>

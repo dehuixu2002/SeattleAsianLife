@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import App from "../src/App";
@@ -32,7 +32,8 @@ describe("App shell integration", () => {
     await user.type(keyword, "Noodle");
     await user.click(screen.getByRole("button", { name: "Next page" }));
     expect(search.mock.lastCall?.[0]).toMatchObject({ offset: 50, limit: 50, keyword: "" });
-    const secondPagePlace = await screen.findByRole("button", { name: /U-District Noodle House/ });
+    const list = within(screen.getByRole("region", { name: "Search results" }));
+    const secondPagePlace = await list.findByRole("button", { name: /U-District Noodle House/ });
     await user.click(secondPagePlace);
     expect(secondPagePlace).toHaveAttribute("aria-pressed", "true");
     expect(details).toHaveBeenCalledWith(place.place_id, expect.anything());
@@ -40,16 +41,16 @@ describe("App shell integration", () => {
 
     await user.click(screen.getByRole("button", { name: "Previous page" }));
     expect(search.mock.lastCall?.[0]).toMatchObject({ offset: 0, limit: 50, keyword: "" });
-    await screen.findByRole("button", { name: /Test place 0 / });
+    await list.findByRole("button", { name: /Test place 0 / });
     expect(screen.getByLabelText("Seattle discovery map")).toHaveTextContent(place.place_id);
     await user.click(screen.getByRole("button", { name: "Next page" }));
-    await screen.findByRole("button", { name: /U-District Noodle House/ });
+    await list.findByRole("button", { name: /U-District Noodle House/ });
     await user.click(screen.getByRole("button", { name: "Search" }));
     expect(search.mock.lastCall?.[0]).toMatchObject({ offset: 0, limit: 50, keyword: "Noodle" });
     await screen.findByText("Places (1)");
   });
 
-  it("renders mock banner, search bar, nullable place records, and Johnson placeholders offline", async () => {
+  it("renders mock banner, search bar and nullable place records offline", async () => {
     render(<App apiClient={new MockPlacesApiClient()} />);
 
     expect(
@@ -154,7 +155,8 @@ it("reconciles hidden facilities and clears selection on a successful empty sear
   const unverified = screen.getByLabelText(/Unverified SDOT\/OSM \(Verify signage\)/i);
   expect(screen.queryByRole("button", { name: /S Weller Unclassified Parcel/ })).toBeNull();
   await user.click(unverified);
-  const candidate = await screen.findByRole("button", { name: /S Weller Unclassified Parcel.*Unverified/ });
+  const nearby = within(screen.getByRole("region", { name: "Nearby facilities" }));
+  const candidate = await nearby.findByRole("button", { name: /S Weller Unclassified Parcel.*Unverified/ });
   await user.click(candidate);
   expect(candidate).toHaveAttribute("aria-pressed", "true");
   await user.click(unverified);

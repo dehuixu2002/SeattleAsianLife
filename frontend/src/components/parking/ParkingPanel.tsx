@@ -1,17 +1,18 @@
-import { parkingGroup, type ParkingControlsPlaceholderProps } from "../../types";
+import { parkingGroup, type ParkingPanelProps } from "../../types";
 
 /** Parking overlay controls and selected facility provenance inspector. */
-export function ParkingControlsPlaceholder({
+export function ParkingPanel({
   visibleFacilities,
   selectedFacilityId,
   parkingVisibility,
   onParkingVisibilityChange,
   onSelectFacility,
-}: ParkingControlsPlaceholderProps) {
+}: ParkingPanelProps) {
   const unverifiedCount = visibleFacilities.carParking.filter(
     (item) => parkingGroup(item) === "unverified",
   ).length;
-  const verifiedCount = visibleFacilities.carParking.length - unverifiedCount;
+  const publicCount = visibleFacilities.carParking.filter((item) => parkingGroup(item) === "public").length;
+  const restrictedCount = visibleFacilities.carParking.length - unverifiedCount - publicCount;
 
   const selectedFacility = selectedFacilityId
     ? [
@@ -23,21 +24,20 @@ export function ParkingControlsPlaceholder({
 
   return (
     <section
-      className="sal-panel sal-panel--placeholder"
-      aria-label="Parking controls placeholder"
+      className="sal-panel"
+      aria-label="Parking controls"
     >
       <h2>Parking Overlay &amp; Provenance</h2>
       <p className="sal-muted">
-        Verified/restricted parking: {verifiedCount} (public visible:{" "}
-        {String(parkingVisibility.showPublicPermissive)}, restricted visible:{" "}
-        {String(parkingVisibility.showRestrictedCustomer)}) · Unverified SDOT/OSM:{" "}
-        {unverifiedCount} (visible: {String(parkingVisibility.showUnverified)},
-        hidden by default)
+        Public: {parkingVisibility.showPublicPermissive ? publicCount : "Hidden"} ·
+        Restricted: {parkingVisibility.showRestrictedCustomer ? restrictedCount : "Hidden"} ·
+        Unverified: {parkingVisibility.showUnverified ? unverifiedCount : "Hidden"}
       </p>
       <div className="sal-actions">
         <button
           type="button"
           className="sal-btn"
+          aria-pressed={parkingVisibility.showUnverified}
           onClick={() =>
             onParkingVisibilityChange({
               ...parkingVisibility,

@@ -1,19 +1,20 @@
 import {
   DISTANCE_CAVEAT,
   parkingGroup,
-  type AccessibilitySummaryPlaceholderProps,
+  type NearbyFacilitiesProps,
   type NearbyFacilityRecord,
 } from "../../types";
 
 /** Grouped transit, bike, and car parking accessibility panel with per-source status. */
-export function AccessibilitySummaryPlaceholder({
+export function NearbyFacilities({
   selectedPlaceId,
   accessibilityState,
   visibleFacilities,
+  parkingVisibility,
   selectedFacilityId,
   onSelectFacility,
   onReload,
-}: AccessibilitySummaryPlaceholderProps) {
+}: NearbyFacilitiesProps) {
   const accessibility = accessibilityState.data;
   const nonAvailableCategories = accessibility?.source_availability
     ? Object.entries(accessibility.source_availability)
@@ -52,8 +53,8 @@ export function AccessibilitySummaryPlaceholder({
         <div className="sal-muted">
           <span className="sal-badge">{facility.facility_type}</span>
           {facility.route_ids ? `Routes: ${facility.route_ids} · ` : ""}
-          {facility.capacity != null ? `Capacity: ${facility.capacity} · ` : ""}
-          {facility.parking_rate ? `${facility.parking_rate} · ` : ""}
+          {facility.capacity != null ? `Static capacity: ${facility.capacity} · ` : ""}
+          {isParking ? `Rate: ${facility.parking_rate ?? "Unknown"} · ` : ""}
           {isParking && facility.access_status ? `Access: ${facility.access_status}` : facility.source}
         </div>
       </button>
@@ -62,8 +63,8 @@ export function AccessibilitySummaryPlaceholder({
 
   return (
     <section
-      className="sal-panel sal-panel--placeholder"
-      aria-label="Accessibility summary placeholder"
+      className="sal-panel"
+      aria-label="Nearby facilities"
     >
       <h2>Nearby Transit, Bike &amp; Car Parking</h2>
       {!selectedPlaceId ? (
@@ -110,7 +111,9 @@ export function AccessibilitySummaryPlaceholder({
                 </div>
               ) : (
                 <p className="sal-muted">
-                  {accessibility.source_availability?.transit?.message ?? "No nearby transit."}
+                  {parkingVisibility.showTransitAndBike
+                    ? accessibility.source_availability?.transit?.message ?? "No nearby transit."
+                    : "Transit layer is hidden."}
                 </p>
               )}
             </div>
@@ -123,8 +126,9 @@ export function AccessibilitySummaryPlaceholder({
                 </div>
               ) : (
                 <p className="sal-muted">
-                  {accessibility.source_availability?.bicycle_parking?.message ??
-                    "No nearby bike racks."}
+                  {parkingVisibility.showTransitAndBike
+                    ? accessibility.source_availability?.bicycle_parking?.message ?? "No nearby bike racks."
+                    : "Bicycle parking layer is hidden."}
                 </p>
               )}
             </div>
@@ -137,8 +141,10 @@ export function AccessibilitySummaryPlaceholder({
                 </div>
               ) : (
                 <p className="sal-muted">
-                  {accessibility.source_availability?.car_parking?.message ??
-                    "No eligible nearby car parking."}
+                  {!parkingVisibility.showPublicPermissive && !parkingVisibility.showRestrictedCustomer &&
+                    !parkingVisibility.showUnverified
+                    ? "All parking layers are hidden."
+                    : accessibility.source_availability?.car_parking?.message ?? "No eligible nearby car parking."}
                 </p>
               )}
             </div>

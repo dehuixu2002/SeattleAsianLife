@@ -193,6 +193,10 @@ body {
   min-width: 0;
 }
 
+.sal-explorer-navigation {
+  display: none;
+}
+
 .sal-explorer-sidebar .sal-search-bar {
   margin: 0;
 }
@@ -224,10 +228,6 @@ body {
   padding: 0.9rem;
 }
 
-.sal-panel--placeholder {
-  background: var(--surface);
-}
-
 .sal-map-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -253,14 +253,15 @@ body {
   contain: paint;
 }
 
-.sal-map-canvas--picking {
+.sal-map-frame--picking .sal-map-canvas,
+.sal-map-frame--picking .leaflet-interactive {
   cursor: crosshair;
 }
 
-.sal-map-canvas .leaflet-interactive[tabindex]:focus-visible {
-  stroke: #191021;
-  stroke-width: 4;
-  outline: none;
+.sal-map-marker:focus-visible {
+  outline: 3px solid #191021;
+  outline-offset: 2px;
+  border-radius: 50%;
 }
 
 @media (max-width: 850px) {
@@ -274,6 +275,26 @@ body {
 
   .sal-map-canvas {
     height: clamp(290px, 54dvh, 550px);
+  }
+
+  .sal-explorer-navigation {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.4rem;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding-block: 0.35rem;
+    background: var(--bg);
+  }
+
+  .sal-explorer-navigation [aria-pressed="true"] {
+    background: var(--accent);
+    color: white;
+  }
+
+  .sal-explorer-panel[data-current="false"] {
+    display: none;
   }
 }
 .sal-map-legend {
@@ -291,12 +312,33 @@ body {
   gap: 0.3rem;
 }
 
-.sal-legend-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 999px;
-  display: inline-block;
+.sal-map-pin {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #684184;
+  color: white;
+  font-size: 0.72rem;
+  font-weight: 800;
 }
+
+.sal-legend-item .sal-map-pin {
+  width: 18px;
+  height: 18px;
+  border-width: 1px;
+  font-size: 0.62rem;
+}
+
+.sal-map-pin--selected { background: #b42333; }
+.sal-map-pin--origin { background: #563288; }
+.sal-map-pin--transit { background: #23569e; }
+.sal-map-pin--bike { background: #277044; }
+.sal-map-pin--public { background: #126c61; }
+.sal-map-pin--restricted { background: #984a15; }
+.sal-map-pin--unverified { background: #535c6c; }
 
 .sal-scroll-list {
   max-height: 760px;

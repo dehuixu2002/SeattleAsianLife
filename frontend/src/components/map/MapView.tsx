@@ -1,0 +1,291 @@
+import { divIcon, latLngBounds, type LatLngTuple, type LeafletEventHandlerFnMap, type Map, type Marker as LeafletMarker } from "leaflet";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Circle, MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import { parkingGroup, type MapViewProps, type NearbyFacilityRecord } from "../../types";
+
+const SEATTLE_CENTER: LatLngTuple = [47.6559, -122.3095];
+const PIN_TYPES = {
+  place: ["●", "Place"],
+  selected: ["●", "Selected place"],
+  origin: ["⊙", "Starting point"],
+  transit: ["T", "Transit"],
+  bike: ["B", "Bicycle parking"],
+  public: ["P", "Public parking"],
+  restricted: ["R", "Restricted parking"],
+  unverified: ["?", "Unverified parking"],
+} as const;
+
+type Pin = keyof typeof PIN_TYPES;
+const pins = Object.fromEntries(Object.entries(PIN_TYPES).map(([kind, [symbol]]) => [
+  kind,
+  divIcon({
+    className: "sal-map-marker",
+    html: `<span aria-hidden="true" class="sal-map-pin sal-map-pin--${kind}">${symbol}</span>`,
+    iconSize: [22, 22],
+    iconAnchor: [11, 11],
+    popupAnchor: [0, -10],
+  }),
+]));
+
+function coordinates(record: { latitude?: number | null; longitude?: number | null }): LatLngTuple | null {
+  const { latitude, longitude } = record;
+  if (latitude == null || longitude == null || !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
+    return null;
+  }
+  return [latitude, longitude];
+}
+
+function fitResults(map: Map, points: LatLngTuple[], origin?: LatLngTuple | null) {
+  const bounds = latLngBounds(points);
+  if (origin) bounds.extend(origin);
+  if (bounds.isValid()) map.fitBounds(bounds, { padding: [28, 28], maxZoom: 14, animate: false });
+}
+
+function MapViewport({ points, origin, selected, onPick }: {
+  points: LatLngTuple[];
+  origin?: LatLngTuple | null;
+  selected: LatLngTuple | null;
+  onPick?: (lat: number, lon: number) => void;
+}) {
+  const map = useMap();
+  const [latitude, longitude] = selected ?? [];
+  useMapEvents({
+    click: ({ latlng }) => {
+      const wrapped = latlng.wrap();
+      onPick?.(wrapped.lat, wrapped.lng);
+    },
+  });
+
+  useEffect(() => {
+    if (latitude != null && longitude != null) {
+      map.setView([latitude, longitude], Math.max(map.getZoom(), 15), { animate: false });
+    } else {
+      fitResults(map, points, origin);
+    }
+  }, [map, points, origin, latitude, longitude]);
+
+  return null;
+}
+
+function MapPin({ position, kind, label, active, onSelect, picking, children }: {
+  position: LatLngTuple;
+  kind: Pin;
+  label: string;
+  active?: boolean;
+  onSelect?: () => void;
+  picking?: boolean;
+  children: ReactNode;
+}) {
+  const marker = useRef<LeafletMarker>(null);
+
+  useEffect(() => {
+    const element = marker.current?.getElement();
+    if (!element) return;
+    element.setAttribute("aria-label", label);
+    if (active != null) element.setAttribute("aria-pressed", String(active));
+    const activate = (event: KeyboardEvent) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        event.stopPropagation();
+        marker.current?.fire("click");
+      }
+    };
+    element.addEventListener("keydown", activate);
+    return () => element.removeEventListener("keydown", activate);
+  }, [label, active, kind]);
+
+  return (
+    <Marker
+      ref={marker}
+      position={position}
+      icon={pins[kind]}
+      title={label}
+      zIndexOffset={active ? 1000 : kind === "place" || kind === "origin" ? 500 : 0}
+      bubblingMouseEvents={false}
+      eventHandlers={onSelect ? { click: onSelect } : undefined}
+    >
+      {picking ? null : <Popup autoPan={false}>{children}</Popup>}
+    </Marker>
+  );
+}
+
+export function MapView({
+  searchResult,
+  selectedPlace,
+  selectedPlaceId,
+  selectedFacilityId,
+  radiusM,
+  visibleFacilities,
+  originCoords,
+  onSelectPlace,
+  onSelectFacility,
+  onSelectOrigin,
+}: MapViewProps) {
+  const map = useRef<Map | null>(null);
+  const pickButton = useRef<HTMLButtonElement>(null);
+  const loadedTile = useRef(false);
+  const [pickingOrigin, setPickingOrigin] = useState(false);
+  const [basemapUnavailable, setBasemapUnavailable] = useState(false);
+  const tileEvents = useMemo<LeafletEventHandlerFnMap>(() => ({
+    loading: () => { loadedTile.current = false; },
+    tileload: () => { loadedTile.current = true; },
+    load: () => setBasemapUnavailable(!loadedTile.current),
+  }), []);
+
+  const mapPlaces = useMemo(() => (searchResult?.places ?? []).flatMap((place) => {
+    const position = coordinates(place);
+    return position ? [{ place, position }] : [];
+  }), [searchResult]);
+  const pagePoints = useMemo(() => mapPlaces.map(({ position }) => position), [mapPlaces]);
+  const selectedOnPage = mapPlaces.find(({ place }) => place.place_id === selectedPlaceId);
+  const selectedOffPage = selectedPlace?.place_id === selectedPlaceId && selectedPlace
+    ? coordinates(selectedPlace)
+    : null;
+  const selectedPosition = selectedOnPage?.position ?? selectedOffPage;
+  const mappedPlaces = !selectedOnPage && selectedOffPage && selectedPlace
+    ? [...mapPlaces, { place: selectedPlace, position: selectedOffPage }]
+    : mapPlaces;
+
+  useEffect(() => {
+    if (!pickingOrigin) return;
+    const cancel = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setPickingOrigin(false);
+        pickButton.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", cancel);
+    return () => window.removeEventListener("keydown", cancel);
+  }, [pickingOrigin]);
+
+  function pickOrigin(lat: number, lon: number) {
+    setPickingOrigin(false);
+    onSelectOrigin?.(lat, lon);
+    pickButton.current?.focus();
+  }
+
+  function drawFacilities(facilities: NearbyFacilityRecord[], layer: "transit" | "bike" | "parking") {
+    return facilities.map((facility) => {
+      const position = coordinates(facility);
+      const kind = layer === "parking" ? parkingGroup(facility) : layer;
+      if (!position || !kind) return null;
+      return (
+        <MapPin
+          key={facility.facility_id}
+          position={position}
+          kind={kind}
+          active={facility.facility_id === selectedFacilityId}
+          label={`Facility on map: ${facility.name} · ${PIN_TYPES[kind][1]}`}
+          picking={pickingOrigin}
+          onSelect={() => pickingOrigin
+            ? pickOrigin(position[0], position[1]) : onSelectFacility(facility.facility_id)}
+        >
+          <strong>{facility.name}</strong>
+          <div>{PIN_TYPES[kind][1]} · {Math.round(facility.distance_m)} m straight-line</div>
+          {layer === "parking" ? <div>Rate: {facility.parking_rate ?? "Unknown"}</div> : null}
+          {facility.capacity != null ? <div>Static capacity: {facility.capacity}</div> : null}
+        </MapPin>
+      );
+    });
+  }
+
+  return (
+    <section className="sal-panel sal-map-panel" aria-label="Seattle discovery map">
+      <div className="sal-map-toolbar">
+        <h2>Interactive Seattle Map</h2>
+        <div className="sal-actions">
+          {onSelectOrigin ? (
+            <button
+              ref={pickButton}
+              type="button"
+              className={pickingOrigin ? "sal-btn sal-btn--primary" : "sal-btn"}
+              aria-pressed={pickingOrigin}
+              onClick={() => {
+                map.current?.closePopup();
+                setPickingOrigin((previous) => !previous);
+              }}
+            >
+              {pickingOrigin ? "Cancel picking" : "Choose starting point on map"}
+            </button>
+          ) : null}
+          {pickingOrigin ? (
+            <button type="button" className="sal-btn" onClick={() => {
+              const center = map.current?.getCenter().wrap();
+              if (center) pickOrigin(center.lat, center.lng);
+            }}>
+              Use map center
+            </button>
+          ) : null}
+          {pagePoints.length > 0 || originCoords ? (
+            <button type="button" className="sal-btn"
+              onClick={() => { if (map.current) fitResults(map.current, pagePoints, originCoords); }}>
+              Show results on map
+            </button>
+          ) : null}
+        </div>
+      </div>
+      {pickingOrigin ? (
+        <p className="sal-muted" role="status">Click the map to set your starting point. Press Escape to cancel.</p>
+      ) : null}
+      <div className={pickingOrigin ? "sal-map-frame sal-map-frame--picking" : "sal-map-frame"}>
+        <MapContainer ref={map} center={SEATTLE_CENTER} zoom={12} className="sal-map-canvas">
+          <TileLayer
+            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+            maxZoom={19}
+            eventHandlers={tileEvents}
+          />
+          <MapViewport points={pagePoints} origin={originCoords} selected={selectedPosition}
+            onPick={pickingOrigin ? pickOrigin : undefined} />
+          {selectedPosition ? (
+            <Circle center={selectedPosition} radius={radiusM}
+              pathOptions={{ color: "#553377", weight: 1.5, fillOpacity: 0.09, interactive: false }} />
+          ) : null}
+          {originCoords ? (
+            <MapPin position={originCoords} kind="origin" label="Starting point" picking={pickingOrigin}
+              onSelect={pickingOrigin ? () => pickOrigin(...originCoords) : undefined}>
+              <strong>Starting point</strong>
+            </MapPin>
+          ) : null}
+          {drawFacilities(visibleFacilities.transit, "transit")}
+          {drawFacilities(visibleFacilities.bicycleParking, "bike")}
+          {drawFacilities(visibleFacilities.carParking, "parking")}
+          {mappedPlaces.map(({ place, position }) => (
+            <MapPin
+              key={place.place_id}
+              position={position}
+              kind={place.place_id === selectedPlaceId ? "selected" : "place"}
+              active={place.place_id === selectedPlaceId}
+              label={`Place on map: ${place.name}`}
+              picking={pickingOrigin}
+              onSelect={() => pickingOrigin
+                ? pickOrigin(position[0], position[1]) : onSelectPlace(place.place_id)}
+            >
+              <strong>{place.name}</strong>
+              <div>{place.category}{place.cuisine ? ` · ${place.cuisine}` : ""}</div>
+              {place.address ? <div>{place.address}</div> : null}
+            </MapPin>
+          ))}
+        </MapContainer>
+      </div>
+      {basemapUnavailable ? (
+        <p className="sal-map-warning" role="status">Map tiles unavailable. Pins and results are still available.</p>
+      ) : null}
+      <div className="sal-map-legend" aria-label="Map marker legend">
+        {Object.entries(PIN_TYPES).filter(([kind]) => originCoords || kind !== "origin")
+          .map(([kind, [symbol, name]]) => (
+            <span className="sal-legend-item" key={kind}>
+              <span aria-hidden="true" className={`sal-map-pin sal-map-pin--${kind}`}>{symbol}</span>
+              {kind === "origin" && originCoords
+                ? `Origin (${originCoords[0].toFixed(4)}, ${originCoords[1].toFixed(4)})` : name}
+            </span>
+          ))}
+      </div>
+      <p className="sal-visually-hidden">
+        Mappable places: {mapPlaces.length} · Selected place: <code>{selectedPlaceId ?? "none"}</code>
+        {" "}· Selected facility: <code>{selectedFacilityId ?? "none"}</code>
+      </p>
+    </section>
+  );
+}
