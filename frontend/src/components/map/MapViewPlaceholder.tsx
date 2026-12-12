@@ -26,6 +26,8 @@ export function MapViewPlaceholder({
   parkingVisibility,
   activeMode,
   originCoords,
+  originSource,
+  originLabel,
   onSelectPlace,
   onSelectFacility,
   onSelectOrigin,
@@ -33,6 +35,7 @@ export function MapViewPlaceholder({
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
+  const prevOriginKeyRef = useRef<string | null>(null);
   const [pickingOrigin, setPickingOrigin] = useState(false);
 
   const pickingRef = useRef(pickingOrigin);
@@ -127,6 +130,10 @@ export function MapViewPlaceholder({
     group.clearLayers();
 
     if (originCoords) {
+      const popupTitle =
+        originSource === "device"
+          ? "My location"
+          : originLabel ?? "Starting origin";
       L.circleMarker(originCoords, {
         radius: 8,
         color: "#ffffff",
@@ -135,7 +142,7 @@ export function MapViewPlaceholder({
         fillOpacity: 1,
       })
         .bindPopup(
-          `<strong>Starting origin</strong><div>${originCoords[0].toFixed(4)}, ${originCoords[1].toFixed(4)}</div>`,
+          `<strong>${escapeHtml(popupTitle)}</strong><div>${originCoords[0].toFixed(4)}, ${originCoords[1].toFixed(4)}</div>`,
         )
         .addTo(group);
     }
@@ -229,8 +236,16 @@ export function MapViewPlaceholder({
       return "#64748b";
     });
 
+    const originKey = originCoords
+      ? `${originSource ?? "custom"}:${originCoords[0].toFixed(6)},${originCoords[1].toFixed(6)}`
+      : null;
+    const originChanged = originKey !== prevOriginKeyRef.current;
+    prevOriginKeyRef.current = originKey;
+
     if (selectedCoords) {
       map.setView(selectedCoords, Math.max(map.getZoom(), 15));
+    } else if (originCoords && originChanged) {
+      map.setView(originCoords, Math.max(map.getZoom(), 14));
     } else if (bounds.isValid()) {
       map.fitBounds(bounds, { padding: [24, 24], maxZoom: 14 });
     }
@@ -239,6 +254,8 @@ export function MapViewPlaceholder({
     selectedPlaceId,
     selectedFacilityId,
     originCoords,
+    originSource,
+    originLabel,
     accessibilityState.data?.radius_m,
     visibleFacilities,
   ]);
@@ -280,7 +297,8 @@ export function MapViewPlaceholder({
         {originCoords ? (
           <span className="sal-legend-item">
             <span className="sal-legend-dot" style={{ background: "#723694" }} />
-            Origin ({originCoords[0].toFixed(4)}, {originCoords[1].toFixed(4)})
+            {originLabel ??
+              `${originSource === "device" ? "My location" : "Origin"} (${originCoords[0].toFixed(4)}, ${originCoords[1].toFixed(4)})`}
           </span>
         ) : null}
         <span className="sal-legend-item">

@@ -1,3 +1,4 @@
+import type { GeolocationState } from "../hooks/useGeolocationOrigin";
 import type { AccessibilityQueryParams, AccessibilitySummary, ParkingLayerVisibility } from "./accessibility";
 import type { AsyncState, TransportationMode } from "./common";
 import type { InspectionHistoryResult } from "./inspections";
@@ -12,14 +13,24 @@ export interface DemoModeBannerProps {
   onRefreshStatus?: () => void;
 }
 
+export type OriginSource = "none" | "preset" | "map" | "device";
+
 export interface SearchFilterBarProps {
   params: SearchPlacesParams;
   accessibilityParams: AccessibilityQueryParams;
   isLoading: boolean;
   parkingVisibility: ParkingLayerVisibility;
+  originSource?: OriginSource;
+  geolocationState?: GeolocationState;
   onParamsChange: (next: SearchPlacesParams) => void;
   onAccessibilityParamsChange: (next: AccessibilityQueryParams) => void;
   onParkingVisibilityChange: (next: ParkingLayerVisibility) => void;
+  onOriginChange?: (
+    nextParams: SearchPlacesParams,
+    source: OriginSource,
+  ) => void;
+  onLocateMe?: () => void;
+  onUseUwCampus?: () => void;
   onSubmit: () => void;
   onReset: () => void;
 }
@@ -45,6 +56,8 @@ export interface MapViewPlaceholderProps {
   parkingVisibility: ParkingLayerVisibility;
   activeMode: TransportationMode | "";
   originCoords?: [number, number] | null;
+  originSource?: OriginSource;
+  originLabel?: string | null;
   onSelectPlace: (placeId: string | null) => void;
   onSelectFacility: (facilityId: string | null) => void;
   onSelectOrigin?: (lat: number, lon: number) => void;

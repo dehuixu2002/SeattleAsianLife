@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   PLACE_CATEGORIES,
   TRANSPORTATION_MODES,
+  type OriginSource,
   type SearchFilterBarProps,
 } from "../../types";
 
@@ -15,9 +16,16 @@ export const UW_ORIGIN_PRESETS = [
   { id: "uw-hub", label: "UW HUB", lat: 47.6555, lon: -122.3051 },
 ] as const;
 
-function selectedPresetId(lat?: number | null, lon?: number | null): string {
+function selectedPresetId(
+  lat?: number | null,
+  lon?: number | null,
+  originSource?: OriginSource,
+): string {
   if (lat == null || lon == null) {
     return "";
+  }
+  if (originSource === "device") {
+    return "device";
   }
   const match = UW_ORIGIN_PRESETS.find(
     (preset) => Math.abs(preset.lat - lat) < 1e-6 && Math.abs(preset.lon - lon) < 1e-6,
@@ -53,9 +61,14 @@ export function SearchFilterBar({
   accessibilityParams,
   isLoading,
   parkingVisibility,
+  originSource = "none",
+  geolocationState,
   onParamsChange,
   onAccessibilityParamsChange,
   onParkingVisibilityChange,
+  onOriginChange,
+  onLocateMe,
+  onUseUwCampus,
   onSubmit,
   onReset,
 }: SearchFilterBarProps) {
@@ -162,26 +175,43 @@ export function SearchFilterBar({
     });
   };
 
+  const updateOrigin = (
+    nextParams: typeof params,
+    nextSource: OriginSource,
+  ) => {
+    if (onOriginChange) {
+      onOriginChange(nextParams, nextSource);
+    } else {
+      onParamsChange(nextParams);
+    }
+  };
+
   const handleOriginPresetChange = (presetId: string) => {
     const preset = UW_ORIGIN_PRESETS.find((item) => item.id === presetId);
     if (!preset) {
       setSearchRadiusText("");
       setSearchRadiusError(null);
-      onParamsChange({
-        ...params,
-        origin_lat: null,
-        origin_lon: null,
-        max_distance_m: null,
-        offset: 0,
-      });
+      updateOrigin(
+        {
+          ...params,
+          origin_lat: null,
+          origin_lon: null,
+          max_distance_m: null,
+          offset: 0,
+        },
+        "none",
+      );
       return;
     }
-    onParamsChange({
-      ...params,
-      origin_lat: preset.lat,
-      origin_lon: preset.lon,
-      offset: 0,
-    });
+    updateOrigin(
+      {
+        ...params,
+        origin_lat: preset.lat,
+        origin_lon: preset.lon,
+        offset: 0,
+      },
+      "preset",
+    );
   };
 
   const handleSearchRadiusChange = (raw: string) => {
@@ -354,11 +384,14 @@ export function SearchFilterBar({
           </select>
         </label>
 
-        <label className="sal-field">
-          <span>Starting origin</span>
+        <div className="sal-field">
+          <label htmlFor="sal-origin-select">
+            <span>Starting origin</span>
+          </label>
           <select
+            id="sal-origin-select"
             name="origin_preset"
-            value={selectedPresetId(params.origin_lat, params.origin_lon)}
+            value={selectedPresetId(params.origin_lat, params.origin_lon, originSource)}
             onChange={(event) => handleOriginPresetChange(event.target.value)}
           >
             <option value="">All Seattle (no origin)</option>
@@ -369,13 +402,52 @@ export function SearchFilterBar({
             ))}
             {params.origin_lat != null &&
             params.origin_lon != null &&
-            selectedPresetId(params.origin_lat, params.origin_lon) === "custom" ? (
+            selectedPresetId(params.origin_lat, params.origin_lon, originSource) === "device" ? (
+              <option value="device">
+                My location ({params.origin_lat.toFixed(4)}, {params.origin_lon.toFixed(4)})
+              </option>
+            ) : null}
+            {params.origin_lat != null &&
+            params.origin_lon != null &&
+            selectedPresetId(params.origin_lat, params.origin_lon, originSource) === "custom" ? (
               <option value="custom">
                 Map point ({params.origin_lat.toFixed(4)}, {params.origin_lon.toFixed(4)})
               </option>
             ) : null}
           </select>
-        </label>
+          <div className="sal-actions" style={{ marginTop: "0.25rem" }}>
+            {onLocateMe ? (
+              <button
+                type="button"
+                className="sal-btn"
+                disabled={geolocationState?.status === "locating"}
+                title="Locate your browser position (or use UW Campus / pick on map)"
+                onClick={onLocateMe}
+              >
+                {geolocationState?.status === "locating" ? "Locating..." : "Locate me"}
+              </button>
+            ) : null}
+            {onUseUwCampus ? (
+              <button
+                type="button"
+                className="sal-btn"
+                onClick={onUseUwCampus}
+              >
+                Use UW campus
+              </button>
+            ) : null}
+          </div>
+          {geolocationState?.message ? (
+            <span
+              className={
+                geolocationState.status === "locating" ? "sal-muted" : "sal-field-error"
+              }
+              role={geolocationState.status === "locating" ? "status" : "alert"}
+            >
+              {geolocationState.message}
+            </span>
+          ) : null}
+        </div>
 
         <label className="sal-field">
           <span>Search radius (m)</span>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPlacesApiClient, type PlacesApiClient } from "./api";
 import { AccessibilitySummaryPlaceholder } from "./components/accessibility/AccessibilitySummaryPlaceholder";
 import { DemoModeBanner } from "./components/common/DemoModeBanner";
@@ -7,13 +7,21 @@ import { InspectionHistoryPlaceholder } from "./components/inspections/Inspectio
 import { MapViewPlaceholder } from "./components/map/MapViewPlaceholder";
 import { ParkingControlsPlaceholder } from "./components/parking/ParkingControlsPlaceholder";
 import { SearchResultsList } from "./components/results/SearchResultsList";
-import { SearchFilterBar } from "./components/search/SearchFilterBar";
-import { useDataStatus, usePlaceAccessibility, usePlaceDetail, usePlaceSearch } from "./hooks";
+import { SearchFilterBar, UW_ORIGIN_PRESETS } from "./components/search/SearchFilterBar";
+import {
+  useDataStatus,
+  useGeolocationOrigin,
+  usePlaceAccessibility,
+  usePlaceDetail,
+  usePlaceSearch,
+} from "./hooks";
 import {
   DEFAULT_PARKING_LAYER_VISIBILITY,
   getVisibleFacilities,
   type AccessibilityQueryParams,
+  type OriginSource,
   type ParkingLayerVisibility,
+  type SearchPlacesParams,
 } from "./types";
 
 export interface AppProps {
@@ -37,6 +45,16 @@ export function App({ apiClient }: AppProps) {
     usePlaceSearch(client);
   const [accessibilityParams, setAccessibilityParams] =
     useState<AccessibilityQueryParams>({});
+  const [originSource, setOriginSource] = useState<OriginSource>("none");
+  const {
+    geolocationState,
+    locate,
+    cancelGeolocation,
+    clearGeolocationStatus,
+  } = useGeolocationOrigin();
+
+  const latestParamsRef = useRef(params);
+  latestParamsRef.current = params;
 
   const completedSearch = searchState.status === "success" &&
     (searchState.data?.status === "results" || searchState.data?.status === "empty");
@@ -87,6 +105,8 @@ export function App({ apiClient }: AppProps) {
   };
 
   const handleReset = () => {
+    clearGeolocationStatus();
+    setOriginSource("none");
     setSelectedPlaceId(null);
     setSelectedFacilityId(null);
     setAccessibilityParams({});
@@ -94,16 +114,77 @@ export function App({ apiClient }: AppProps) {
     resetSearch();
   };
 
+  const handleOriginChange = (
+    nextParams: SearchPlacesParams,
+    source: OriginSource,
+  ) => {
+    cancelGeolocation();
+    setOriginSource(source);
+    setParams(nextParams);
+  };
+
   const handleSelectOrigin = (lat: number, lon: number) => {
-    const nextParams = { ...params, origin_lat: lat, origin_lon: lon, offset: 0 };
+    cancelGeolocation();
+    setOriginSource("map");
+    const nextParams = {
+      ...latestParamsRef.current,
+      origin_lat: lat,
+      origin_lon: lon,
+      offset: 0,
+    };
     setParams(nextParams);
     void runSearch(nextParams);
   };
 
-  const originCoords: [number, number] | null =
-    params.origin_lat != null && params.origin_lon != null
-      ? [params.origin_lat, params.origin_lon]
-      : null;
+  const handleUseUwCampus = () => {
+    cancelGeolocation();
+    const uw = UW_ORIGIN_PRESETS[0];
+    setOriginSource("preset");
+    const nextParams = {
+      ...latestParamsRef.current,
+      origin_lat: uw.lat,
+      origin_lon: uw.lon,
+      offset: 0,
+    };
+    setParams(nextParams);
+    void runSearch(nextParams);
+  };
+
+  const handleLocateMe = () => {
+    locate((lat, lon) => {
+      setOriginSource("device");
+      const nextParams = {
+        ...latestParamsRef.current,
+        origin_lat: lat,
+        origin_lon: lon,
+        offset: 0,
+      };
+      setParams(nextParams);
+      void runSearch(nextParams);
+    });
+  };
+
+  const originCoords: [number, number] | null = useMemo(
+    () =>
+      params.origin_lat != null && params.origin_lon != null
+        ? [params.origin_lat, params.origin_lon]
+        : null,
+    [params.origin_lat, params.origin_lon],
+  );
+
+  const originLabel = useMemo(() => {
+    if (!originCoords) return null;
+    if (originSource === "device") {
+      return `My location (${originCoords[0].toFixed(4)}, ${originCoords[1].toFixed(4)})`;
+    }
+    const preset = UW_ORIGIN_PRESETS.find(
+      (item) =>
+        Math.abs(item.lat - originCoords[0]) < 1e-6 &&
+        Math.abs(item.lon - originCoords[1]) < 1e-6,
+    );
+    if (preset) return preset.label;
+    return `Map point (${originCoords[0].toFixed(4)}, ${originCoords[1].toFixed(4)})`;
+  }, [originCoords, originSource]);
 
   return (
     <div className="sal-shell">
@@ -174,9 +255,14 @@ export function App({ apiClient }: AppProps) {
         accessibilityParams={accessibilityParams}
         isLoading={searchState.status === "loading"}
         parkingVisibility={parkingVisibility}
+        originSource={originSource}
+        geolocationState={geolocationState}
         onParamsChange={setParams}
         onAccessibilityParamsChange={setAccessibilityParams}
         onParkingVisibilityChange={setParkingVisibility}
+        onOriginChange={handleOriginChange}
+        onLocateMe={handleLocateMe}
+        onUseUwCampus={handleUseUwCampus}
         onSubmit={() => void runSearch()}
         onReset={handleReset}
       />
@@ -199,6 +285,8 @@ export function App({ apiClient }: AppProps) {
             parkingVisibility={parkingVisibility}
             activeMode={accessibilityParams.mode ?? ""}
             originCoords={originCoords}
+            originSource={originSource}
+            originLabel={originLabel}
             onSelectPlace={handleSelectPlace}
             onSelectFacility={handleSelectFacility}
             onSelectOrigin={handleSelectOrigin}
