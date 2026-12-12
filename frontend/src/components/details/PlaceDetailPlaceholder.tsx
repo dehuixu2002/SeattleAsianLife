@@ -6,6 +6,9 @@ export function PlaceDetailPlaceholder({
   detailState,
 }: PlaceDetailPlaceholderProps) {
   const place = detailState.data?.place;
+  const coordinates = place?.latitude != null && place.longitude != null
+    ? `${place.latitude},${place.longitude}` : null;
+  const destination = coordinates ?? (place?.address ? [place.address, place.city, "WA"].filter(Boolean).join(", ") : null);
 
   return (
     <section
@@ -54,6 +57,20 @@ export function PlaceDetailPlaceholder({
                   Website
                 </a>
               ) : null}
+            </p>
+          ) : null}
+          {destination ? (
+            <p className="sal-actions">
+              {coordinates ? (
+                <a target="_blank" rel="noopener noreferrer"
+                  href={`https://www.openstreetmap.org/?mlat=${place.latitude}&mlon=${place.longitude}#map=17/${place.latitude}/${place.longitude}`}>
+                  View on OpenStreetMap
+                </a>
+              ) : null}
+              <a target="_blank" rel="noopener noreferrer"
+                href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`}>
+                Directions
+              </a>
             </p>
           ) : null}
           {detailState.data && detailState.data.missing_fields.length > 0 ? (

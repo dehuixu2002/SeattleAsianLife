@@ -2,6 +2,9 @@ import L from "leaflet";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { parkingGroup, type MapViewPlaceholderProps } from "../../types";
 
+const CATEGORY_COLORS: Record<string, string> = {
+  restaurant: "#68358c", cafe: "#b36128", grocery: "#126e64", cultural: "#414eaa", other: "#64748b",
+};
 const SEATTLE_CENTER: [number, number] = [47.6559, -122.3095];
 
 function escapeHtml(value: string): string {
@@ -23,8 +26,6 @@ export function MapViewPlaceholder({
   selectedFacilityId,
   accessibilityState,
   visibleFacilities,
-  parkingVisibility,
-  activeMode,
   originCoords,
   onSelectPlace,
   onSelectFacility,
@@ -55,12 +56,6 @@ export function MapViewPlaceholder({
       ) ?? [],
     [searchResult],
   );
-
-  const firstNearby =
-    visibleFacilities.carParking[0] ??
-    visibleFacilities.transit[0] ??
-    visibleFacilities.bicycleParking[0] ??
-    null;
 
   const fitResultsOnMap = () => {
     const map = mapRef.current;
@@ -93,8 +88,8 @@ export function MapViewPlaceholder({
       zoom: 12,
       scrollWheelZoom: true,
     });
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: "&copy; OpenStreetMap contributors",
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
       maxZoom: 19,
     }).addTo(map);
 
@@ -106,11 +101,15 @@ export function MapViewPlaceholder({
       }
     });
 
+    const observer = new ResizeObserver(() => map.invalidateSize({ pan: false }));
+    observer.observe(container);
+
     const group = L.layerGroup().addTo(map);
     mapRef.current = map;
     layerGroupRef.current = group;
 
     return () => {
+      observer.disconnect();
       group.clearLayers();
       map.remove();
       mapRef.current = null;
@@ -161,9 +160,10 @@ export function MapViewPlaceholder({
       }
 
       const marker = L.circleMarker([lat, lon], {
+        bubblingMouseEvents: false,
         radius: isSelected ? 10 : 6,
         color: isSelected ? "#991b1b" : "#553377",
-        fillColor: isSelected ? "#ef4444" : "#865fa1",
+        fillColor: isSelected ? "#ef4444" : (CATEGORY_COLORS[place.category] ?? CATEGORY_COLORS.other),
         fillOpacity: 0.9,
         weight: isSelected ? 3 : 1.5,
       });
@@ -177,6 +177,7 @@ export function MapViewPlaceholder({
         .filter(Boolean)
         .join("");
       marker.bindPopup(details);
+      marker.on("add", () => marker.getElement()?.setAttribute("aria-label", place.name));
       marker.on("click", () => {
         if (pickingRef.current && onSelectOriginRef.current) {
           setPickingOrigin(false);
@@ -186,6 +187,7 @@ export function MapViewPlaceholder({
         onSelectPlaceRef.current(place.place_id);
       });
       marker.addTo(group);
+      if (isSelected && !selectedFacilityId) marker.openPopup();
     }
 
     const addFacilityMarkers = (
@@ -196,6 +198,7 @@ export function MapViewPlaceholder({
         const isSelected = facility.facility_id === selectedFacilityId;
         const fillColor = colorFor(facility);
         const marker = L.circleMarker([facility.latitude, facility.longitude], {
+          bubblingMouseEvents: false,
           radius: isSelected ? 8 : 5,
           color: isSelected ? "#0f172a" : "#ffffff",
           fillColor,
@@ -215,12 +218,20 @@ export function MapViewPlaceholder({
           .filter(Boolean)
           .join("");
         marker.bindPopup(popup);
-        marker.on("click", () => onSelectFacilityRef.current(facility.facility_id));
+        marker.on("click", () => {
+          if (pickingRef.current && onSelectOriginRef.current) {
+            setPickingOrigin(false);
+            onSelectOriginRef.current(facility.latitude, facility.longitude);
+            return;
+          }
+          onSelectFacilityRef.current(facility.facility_id);
+        });
         marker.addTo(group);
+        if (isSelected) marker.openPopup();
       }
     };
 
-    addFacilityMarkers(visibleFacilities.transit, () => "#2563eb");
+    addFacilityMarkers(visibleFacilities.transit, (facility) => facility.facility_type === "light_rail_station" ? "#4338ca" : "#2563eb");
     addFacilityMarkers(visibleFacilities.bicycleParking, () => "#16a34a");
     addFacilityMarkers(visibleFacilities.carParking, (facility) => {
       const groupKind = parkingGroup(facility);
@@ -245,8 +256,9 @@ export function MapViewPlaceholder({
 
   return (
     <section
+      data-selected-place={selectedPlaceId ?? ""}
       className="sal-panel sal-panel--placeholder"
-      aria-label="Map panel placeholder"
+      aria-label="Interactive map"
     >
       <div className="sal-map-toolbar">
         <h2>Interactive Seattle Map</h2>
@@ -287,14 +299,14 @@ export function MapViewPlaceholder({
           <span className="sal-legend-dot" style={{ background: "#ef4444" }} />
           Selected place
         </span>
-        <span className="sal-legend-item">
-          <span className="sal-legend-dot" style={{ background: "#865fa1" }} />
-          Places
-        </span>
-        <span className="sal-legend-item">
-          <span className="sal-legend-dot" style={{ background: "#2563eb" }} />
-          Transit
-        </span>
+        {Object.entries(CATEGORY_COLORS).map(([category, color]) => (
+          <span className="sal-legend-item" key={category}>
+            <span className="sal-legend-dot" style={{ background: color }} />
+            {category}
+          </span>
+        ))}
+        <span className="sal-legend-item"><span className="sal-legend-dot" style={{ background: "#2563eb" }} />Bus</span>
+        <span className="sal-legend-item"><span className="sal-legend-dot" style={{ background: "#4338ca" }} />Light rail</span>
         <span className="sal-legend-item">
           <span className="sal-legend-dot" style={{ background: "#16a34a" }} />
           Bike
@@ -312,39 +324,7 @@ export function MapViewPlaceholder({
           Unverified parking
         </span>
       </div>
-      <p className="sal-muted">
-        Mappable places: {mappablePlaces.length} · Selected place:{" "}
-        <code>{selectedPlaceId ?? "none"}</code> · Selected facility:{" "}
-        <code>{selectedFacilityId ?? "none"}</code> · Mode:{" "}
-        <code>{activeMode || "all"}</code>
-      </p>
-      <p className="sal-muted">
-        Active layers: Transit/Bike=
-        {String(parkingVisibility.showTransitAndBike)}, PublicParking=
-        {String(parkingVisibility.showPublicPermissive)}, RestrictedParking=
-        {String(parkingVisibility.showRestrictedCustomer)}, UnverifiedParking=
-        {String(parkingVisibility.showUnverified)}
-      </p>
-      <div className="sal-actions">
-        {mappablePlaces[0] ? (
-          <button
-            type="button"
-            className="sal-btn"
-            onClick={() => onSelectPlace(mappablePlaces[0]!.place_id)}
-          >
-            Select First Mappable Place
-          </button>
-        ) : null}
-        {firstNearby ? (
-          <button
-            type="button"
-            className="sal-btn"
-            onClick={() => onSelectFacility(firstNearby.facility_id)}
-          >
-            Select First Facility ({firstNearby.facility_type})
-          </button>
-        ) : null}
-      </div>
+      <p className="sal-muted">{mappablePlaces.length} places on this map page</p>
     </section>
   );
 }

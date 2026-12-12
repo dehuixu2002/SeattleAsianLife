@@ -71,12 +71,24 @@ export function ParkingControlsPlaceholder({
               {selectedFacility.operating_hours ? `Hours: ${selectedFacility.operating_hours}` : ""}
             </p>
           ) : null}
-          {selectedFacility.access_status || selectedFacility.verification_status ? (
+          {parkingGroup(selectedFacility) !== null &&
+          visibleFacilities.carParking.some((item) => item.facility_id === selectedFacility.facility_id) ? (
             <p className="sal-muted">
               Access: <strong>{selectedFacility.access_status ?? "unknown"}</strong> ·
               Verification: <strong>{selectedFacility.verification_status ?? "unverified"}</strong>{" "}
               · Pricing: <strong>{selectedFacility.pricing_status ?? "unknown"}</strong>
             </p>
+          ) : null}
+          {selectedFacility.restrictions ? (
+            <p className="sal-muted">Restrictions: {selectedFacility.restrictions}</p>
+          ) : null}
+          {visibleFacilities.carParking.some((item) => item.facility_id === selectedFacility.facility_id) ? (
+            <p className="sal-muted">
+              Posted rate: {selectedFacility.parking_rate ?? "Unknown"} &middot; Check current signage.
+            </p>
+          ) : null}
+          {selectedFacility.updated_at ? (
+            <p className="sal-muted">Record updated: {selectedFacility.updated_at}</p>
           ) : null}
           {selectedFacility.source_provenance ? (
             <p className="sal-muted">

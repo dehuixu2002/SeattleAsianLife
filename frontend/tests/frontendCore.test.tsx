@@ -9,6 +9,7 @@ describe("Workstream H frontend-core search and selection coordination", () => {
   it("supports UW campus origin presets, search radius, and meter/km/mi display", async () => {
     const user = userEvent.setup();
     render(<App apiClient={new MockPlacesApiClient()} />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Show filters" }));
 
     await screen.findByText(/SYNTHETIC: U-District Noodle House/);
 
@@ -35,6 +36,7 @@ describe("Workstream H frontend-core search and selection coordination", () => {
   it("blocks submit on invalid search radius and clears selection when search excludes place", async () => {
     const user = userEvent.setup();
     render(<App apiClient={new MockPlacesApiClient()} />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Show filters" }));
 
     const noodleButton = await screen.findByRole("button", {
       name: /SYNTHETIC: U-District Noodle House/,
@@ -42,8 +44,8 @@ describe("Workstream H frontend-core search and selection coordination", () => {
     await user.click(noodleButton);
 
     await waitFor(() => {
-      expect(screen.getByLabelText("Map panel placeholder")).toHaveTextContent(
-        "Selected place: sal_osm_node_900001",
+      expect(screen.getByLabelText("Interactive map")).toHaveAttribute(
+        "data-selected-place", "sal_osm_node_900001",
       );
     });
 
@@ -59,7 +61,7 @@ describe("Workstream H frontend-core search and selection coordination", () => {
     await user.click(screen.getByRole("button", { name: "Search" }));
 
     await waitFor(() => {
-      expect(screen.getByLabelText("Map panel placeholder")).toHaveTextContent("Selected place: none");
+      expect(screen.getByLabelText("Interactive map")).toHaveAttribute("data-selected-place", "");
     });
   });
 });

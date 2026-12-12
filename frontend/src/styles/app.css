@@ -357,3 +357,45 @@ body {
   color: #b91c1c;
   font-size: 0.78rem;
 }
+
+/* Keep the map visible while either drawer is open. */
+.sal-explorer { position: relative; }
+.sal-explorer-actions, .sal-drawer-header {
+  display: flex; align-items: center; justify-content: space-between; gap: .55rem;
+  flex-wrap: wrap;
+}
+.sal-explorer-actions { margin-bottom: .7rem; justify-content: flex-start; }
+.sal-explorer-actions strong { color: #472560; margin-right: .3rem; }
+.sal-map-layout { display: grid; gap: .8rem; grid-template-columns: minmax(0, 1fr); }
+.sal-map-layout[data-show-results="true"] {
+  grid-template-columns: minmax(13rem, 24%) minmax(0, 1fr);
+}
+#sal-results { max-height: 73vh; overflow: auto; }
+.sal-map-canvas { height: clamp(21rem, 65vh, 58rem); z-index: 0; }
+.sal-drawer {
+  position: fixed; z-index: 1100; bottom: .8rem; width: min(29rem, 43vw);
+  max-height: min(68vh, 44rem); overflow: auto; background: #fff;
+  border: 1px solid #ddd0e9; border-radius: 1rem; padding: .8rem;
+  box-shadow: 0 12px 44px #32214544;
+}
+.sal-drawer--filters { right: .8rem; }
+.sal-drawer--details { left: .8rem; }
+.sal-drawer-header { background: #fff; position: sticky; top: -.8rem; z-index: 1; padding: .5rem 0; }
+.sal-drawer-header h2 { margin: 0; font-size: 1.05rem; }
+.sal-drawer > section, .sal-drawer .sal-search-bar { margin-top: .55rem; }
+.sal-drawer .sal-search-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sal-drawer .sal-group-grid { grid-template-columns: minmax(0, 1fr); }
+.sal-drawer .sal-search-bar { margin-bottom: 0; }
+@media (max-width: 740px) {
+  .sal-map-layout[data-show-results="true"] { grid-template-columns: minmax(0, 1fr); }
+  #sal-results { order: 1; max-height: 15rem; }
+  .sal-drawer { width: min(32rem, calc(100% - 1.6rem)); max-height: 48vh; }
+  .sal-drawer--filters { z-index: 1101; }
+}
+
+.sal-map-layout > * { min-width: 0; }
+.sal-map-canvas { overflow: hidden; isolation: isolate; }
+.sal-drawer .sal-group-grid .sal-stack { max-height: 12rem; overflow-y: auto; }
+.sal-source-status { max-width: min(100%, 32rem); }
+.sal-source-status summary { cursor: pointer; }
+.sal-source-status ul { margin: .35rem 0; padding-left: 1.15rem; }

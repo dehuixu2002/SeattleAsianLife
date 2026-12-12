@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPlacesApiClient, type PlacesApiClient } from "./api";
 import { AccessibilitySummaryPlaceholder } from "./components/accessibility/AccessibilitySummaryPlaceholder";
 import { DemoModeBanner } from "./components/common/DemoModeBanner";
@@ -18,14 +18,20 @@ import {
 
 export interface AppProps {
   apiClient?: PlacesApiClient;
+  demo?: boolean;
 }
 
-export function App({ apiClient }: AppProps) {
+export function App({ apiClient, demo }: AppProps) {
   const client = useMemo(
     () => apiClient ?? createPlacesApiClient(),
     [apiClient],
   );
 
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [resultsOpen, setResultsOpen] = useState(true);
+  const [detailsOpen, setDetailsOpen] = useState(true);
+  const [locationMessage, setLocationMessage] = useState("");
+  const locationRequest = useRef(0);
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const [selectedFacilityId, setSelectedFacilityId] = useState<string | null>(
     null,
@@ -73,6 +79,7 @@ export function App({ apiClient }: AppProps) {
   }, [placeExcluded, selectedFacilityId, activeFacilityId]);
 
   const handleSelectPlace = (placeId: string | null) => {
+    if (placeId !== null) setDetailsOpen(true);
     if (placeId !== null && placeId === activePlaceId) {
       reloadDetail();
       void reloadAccessibility();
@@ -87,6 +94,8 @@ export function App({ apiClient }: AppProps) {
   };
 
   const handleReset = () => {
+    locationRequest.current++;
+    setLocationMessage("");
     setSelectedPlaceId(null);
     setSelectedFacilityId(null);
     setAccessibilityParams({});
@@ -95,9 +104,35 @@ export function App({ apiClient }: AppProps) {
   };
 
   const handleSelectOrigin = (lat: number, lon: number) => {
+    locationRequest.current++;
+    setLocationMessage("");
+    setFiltersOpen(true);
     const nextParams = { ...params, origin_lat: lat, origin_lon: lon, offset: 0 };
     setParams(nextParams);
     void runSearch(nextParams);
+  };
+
+  const latestOriginHandler = useRef(handleSelectOrigin);
+  latestOriginHandler.current = handleSelectOrigin;
+
+  const locate = () => {
+    if (!navigator.geolocation) {
+      setLocationMessage("Location is unavailable. Pick a spot on the map or use a UW landmark.");
+      return;
+    }
+    const request = ++locationRequest.current;
+    setLocationMessage("Getting your location...");
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        if (request === locationRequest.current) latestOriginHandler.current(coords.latitude, coords.longitude);
+      },
+      () => {
+        if (request === locationRequest.current) {
+          setLocationMessage("Could not get your location. Pick a spot on the map or use a UW landmark.");
+        }
+      },
+      { timeout: 8000 },
+    );
   };
 
   const originCoords: [number, number] | null =
@@ -165,31 +200,38 @@ export function App({ apiClient }: AppProps) {
 
       <DemoModeBanner
         apiMode={client.mode}
+        demo={demo}
         dataStatusState={dataStatusState}
         onRefreshStatus={() => void refreshDataStatus()}
       />
 
-      <SearchFilterBar
-        params={params}
-        accessibilityParams={accessibilityParams}
-        isLoading={searchState.status === "loading"}
-        parkingVisibility={parkingVisibility}
-        onParamsChange={setParams}
-        onAccessibilityParamsChange={setAccessibilityParams}
-        onParkingVisibilityChange={setParkingVisibility}
-        onSubmit={() => void runSearch()}
-        onReset={handleReset}
-      />
+      <main className="sal-explorer">
+        <div className="sal-explorer-actions">
+          <strong>Choose your starting location</strong>
+          <button type="button" className="sal-btn" onClick={locate}>Use my location</button>
+          <button type="button" className="sal-btn" onClick={() => setResultsOpen(!resultsOpen)}
+            aria-expanded={resultsOpen} aria-controls="sal-results">
+            {resultsOpen ? "Hide places" : "Show places"}
+          </button>
+          <button type="button" className="sal-btn sal-btn--primary" onClick={() => setFiltersOpen(!filtersOpen)}
+            aria-expanded={filtersOpen} aria-controls="sal-filters">
+            {filtersOpen ? "Hide filters" : "Show filters"}
+          </button>
+          {activePlaceId && !detailsOpen ? (
+            <button type="button" className="sal-btn" onClick={() => setDetailsOpen(true)}>Show details</button>
+          ) : null}
+        </div>
+        {locationMessage ? <p role="status" className="sal-muted">{locationMessage}</p> : null}
 
-      <main className="sal-layout">
-        <SearchResultsList
-          searchState={searchState}
-          selectedPlaceId={activePlaceId}
-          onSelectPlace={handleSelectPlace}
-          onPageChange={goToPage}
-        />
-
-        <div className="sal-stack">
+        <div className="sal-map-layout" data-show-results={resultsOpen}>
+          <div id="sal-results" hidden={!resultsOpen}>
+            <SearchResultsList
+              searchState={searchState}
+              selectedPlaceId={activePlaceId}
+              onSelectPlace={handleSelectPlace}
+              onPageChange={goToPage}
+            />
+          </div>
           <MapViewPlaceholder
             searchResult={searchState.data}
             selectedPlaceId={activePlaceId}
@@ -204,6 +246,39 @@ export function App({ apiClient }: AppProps) {
             onSelectOrigin={handleSelectOrigin}
           />
 
+        </div>
+
+        <aside id="sal-filters" className="sal-drawer sal-drawer--filters" hidden={!filtersOpen}
+          aria-label="Filters">
+          <div className="sal-drawer-header">
+            <h2>Filter places and transportation</h2>
+            <button type="button" className="sal-btn" onClick={() => setFiltersOpen(false)}>Close filters</button>
+          </div>
+          <SearchFilterBar
+            params={params}
+            accessibilityParams={accessibilityParams}
+            isLoading={searchState.status === "loading"}
+            parkingVisibility={parkingVisibility}
+            onParamsChange={(next) => {
+              if (params.origin_lat !== next.origin_lat || params.origin_lon !== next.origin_lon) {
+                locationRequest.current++;
+                setLocationMessage("");
+              }
+              setParams(next);
+            }}
+            onAccessibilityParamsChange={setAccessibilityParams}
+            onParkingVisibilityChange={setParkingVisibility}
+            onSubmit={() => void runSearch()}
+            onReset={handleReset}
+          />
+        </aside>
+
+        <aside className="sal-drawer sal-drawer--details" hidden={!activePlaceId || !detailsOpen}
+          aria-label="Selected place">
+          <div className="sal-drawer-header">
+            <h2>Explore this place</h2>
+            <button type="button" className="sal-btn" onClick={() => setDetailsOpen(false)}>Hide details</button>
+          </div>
           <PlaceDetailPlaceholder
             selectedPlaceId={activePlaceId}
             detailState={detailState}
@@ -232,7 +307,7 @@ export function App({ apiClient }: AppProps) {
             onParkingVisibilityChange={setParkingVisibility}
             onSelectFacility={handleSelectFacility}
           />
-        </div>
+        </aside>
       </main>
     </div>
   );

@@ -8,6 +8,7 @@ import type { DataStatusResponse } from "./system";
 /** Shared component props for David's shell/search/results components. */
 export interface DemoModeBannerProps {
   apiMode: "mock" | "live";
+  demo?: boolean;
   dataStatusState: AsyncState<DataStatusResponse>;
   onRefreshStatus?: () => void;
 }

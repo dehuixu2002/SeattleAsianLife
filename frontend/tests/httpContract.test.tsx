@@ -149,7 +149,7 @@ describe("Independent REST v1 response fixtures", () => {
   });
 });
 
-function renderHttpApp() {
+async function renderHttpApp() {
   const fetchImpl = vi.fn<typeof fetch>(async (input) => {
     const url = new URL(String(input), "https://example.invalid");
     switch (url.pathname) {
@@ -162,12 +162,13 @@ function renderHttpApp() {
     }
   });
   render(<App apiClient={new HttpPlacesApiClient("/api", fetchImpl)} />);
+  await userEvent.setup().click(screen.getByRole("button", { name: "Show filters" }));
   return fetchImpl;
 }
 
 it("submits one complete cuisine token from the input without rewriting its displayed text", async () => {
   const user = userEvent.setup();
-  const fetchImpl = renderHttpApp();
+  const fetchImpl = await renderHttpApp();
   await screen.findByText(place.name);
 
   const input = screen.getByLabelText("Cuisine token");
@@ -185,7 +186,7 @@ it("submits one complete cuisine token from the input without rewriting its disp
 
 it("renders a legal PR #36 inspection and keeps legacy parking unavailable until opt-in", async () => {
   const user = userEvent.setup();
-  const fetchImpl = renderHttpApp();
+  const fetchImpl = await renderHttpApp();
   await user.click(await screen.findByText(place.name));
 
   const history = within(screen.getByRole("region", { name: "Inspection history placeholder" }));

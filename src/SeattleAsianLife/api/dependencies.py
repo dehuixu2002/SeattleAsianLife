@@ -1,7 +1,7 @@
 """Load a local snapshot store once at application startup."""
 
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from os import environ
 
@@ -166,17 +166,17 @@ def _load_facilities(store: SnapshotStore, path: str) -> None:
             )
 
 
-def load_snapshots() -> SnapshotStore:
+def load_snapshots(settings: Mapping[str, str] = environ) -> SnapshotStore:
     """Read configured canonical local files without downloading data."""
     store = SnapshotStore()
-    if manifest_path := environ.get("SEATTLEASIANLIFE_PLACES_MANIFEST"):
+    if manifest_path := settings.get("SEATTLEASIANLIFE_PLACES_MANIFEST"):
         try:
             store.places, manifest = load_place_snapshot(manifest_path)
             snapshot_meta = manifest.get("source_snapshot")
             last_updated = (
                 snapshot_meta.get("snapshot_timestamp")
                 if isinstance(snapshot_meta, dict)
-                else None
+                else manifest.get("snapshot_timestamp")
             )
             store.datasets["places"] = Dataset(
                 source_key="places",
@@ -195,7 +195,7 @@ def load_snapshots() -> SnapshotStore:
                 status="error",
                 note=f"Place manifest failed to load ({type(exc).__name__}).",
             )
-    elif path := environ.get("SEATTLEASIANLIFE_PLACES_CSV"):
+    elif path := settings.get("SEATTLEASIANLIFE_PLACES_CSV"):
         try:
             store.places = _canonical_csv(path, PLACES_DTYPES, PLACES_COLUMNS)
             store.datasets["places"] = Dataset(
@@ -207,11 +207,11 @@ def load_snapshots() -> SnapshotStore:
                 source_key="places", label=DATASET_LABELS["places"], status="error",
                 note=f"Canonical places CSV failed to load ({type(exc).__name__}).",
             )
-    if path := environ.get("SEATTLEASIANLIFE_FACILITIES_CSV"):
+    if path := settings.get("SEATTLEASIANLIFE_FACILITIES_CSV"):
         _load_facilities(store, path)
 
-    records = environ.get("SEATTLEASIANLIFE_INSPECTIONS_CSV")
-    links = environ.get("SEATTLEASIANLIFE_MATCHES_CSV")
+    records = settings.get("SEATTLEASIANLIFE_INSPECTIONS_CSV")
+    links = settings.get("SEATTLEASIANLIFE_MATCHES_CSV")
     if records and links:
         try:
             _load_inspections(store, records, links)

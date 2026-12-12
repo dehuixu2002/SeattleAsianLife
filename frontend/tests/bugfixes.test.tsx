@@ -8,6 +8,7 @@ describe("Cycle 3 frontend bugfix regressions", () => {
   it("shows car parking beyond the first 3 nearby facilities and renders inspection events", async () => {
     const user = userEvent.setup();
     render(<App apiClient={new MockPlacesApiClient()} />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Show filters" }));
 
     await user.click(await screen.findByText("SYNTHETIC: U-District Noodle House"));
 
@@ -28,6 +29,7 @@ describe("Cycle 3 frontend bugfix regressions", () => {
   it("keeps Search enabled when only accessibility radius is invalid and matches dim sum in mock mode", async () => {
     const user = userEvent.setup();
     render(<App apiClient={new MockPlacesApiClient()} />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Show filters" }));
 
     await waitFor(() => expect(screen.getByText("Places (9)")).toBeInTheDocument());
 

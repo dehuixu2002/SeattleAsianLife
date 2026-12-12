@@ -87,6 +87,8 @@ export function InspectionHistoryPlaceholder({
             </ul>
           ) : null}
           <p className="sal-muted">{data.disclaimer || INSPECTION_DISCLAIMER}</p>
+          <a href="https://kingcounty.gov/en/dept/dph/health-safety/food-safety/food-inspection-results"
+            target="_blank" rel="noopener noreferrer">Look up a business in King County</a>
         </div>
       ) : null}
     </section>

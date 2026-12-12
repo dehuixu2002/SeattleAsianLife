@@ -361,7 +361,7 @@ export function SearchFilterBar({
             value={selectedPresetId(params.origin_lat, params.origin_lon)}
             onChange={(event) => handleOriginPresetChange(event.target.value)}
           >
-            <option value="">All Seattle (no origin)</option>
+            <option value="">No starting location</option>
             {UW_ORIGIN_PRESETS.map((preset) => (
               <option key={preset.id} value={preset.id}>
                 {preset.label}

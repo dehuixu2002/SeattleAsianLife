@@ -133,45 +133,58 @@ Software code in this repository is licensed under the MIT License; upstream dat
 
 This project's source code is licensed under the MIT License — see [LICENSE](./LICENSE). Third-party datasets follow their respective terms above.
 
-## UW discovery prototype
+## Run the local web guide
 
-Use Python 3.10 or newer. From the repository root, install the package and export the browser demo.
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e .
-python -m SeattleAsianLife.guide_export uw-discovery.html
-```
-
-The packaged demo uses copies of the team's cleaned place, inspection, and match CSVs
-from `tests/fixtures`. Records are synthetic. Confirmed establishment matches link
-inspection histories to places. Unknown prices and coordinates remain unavailable.
-Open `uw-discovery.html` to browse the snapshot or run `SAL` for live filtering.
-
-### Open the local website
-
-After installation, run `SAL`. To run directly from the repository in Ubuntu without installing, use `PYTHONPATH=src python3 -m SeattleAsianLife.web_server`. The command opens your browser and prints the local address. Press Ctrl+C in the terminal to stop the server.
-
-To open the guide with a published place snapshot, use:
+In the repository root, install the Python API and build the React frontend once.
+Use Python 3.10+ and Node 22.12+.
 
 ```bash
-./SAL --places-manifest data/processed/places/places.manifest.json
+python -m pip install -e '.[api]'
+npm --prefix frontend ci
+npm --prefix frontend run build
+SAL
 ```
 
-The guide verifies the snapshot before opening and uses the shared search filters.
-Inspection and nearby facility data are unavailable in snapshot mode.
-When run from the project directory, `SAL` checks for a local UW or Seattle snapshot before using the bundled demo. Use `SAL --demo` to open the demo explicitly.
+`SAL` serves the page and FastAPI on one loopback port, prints the URL and opens
+the browser when ready. Press Ctrl+C to stop. Use `./SAL` from the checkout if the
+console command is unavailable. Use `SAL --no-browser` to print the URL only.
 
-This standalone Python and Leaflet guide is a prototype. TASK-D1 tracks the React UI and API integration.
+The launcher looks for these local files. You can also point at another place
+manifest with `SAL --places-manifest /path/to/places.manifest.json`.
 
-To run the browser regressions locally:
+| Dataset | Default path under `data/processed/` |
+| --- | --- |
+| Published places | `uw-places/places.manifest.json` or `places/places.manifest.json` |
+| Transportation and parking | `transportation/facilities.csv` |
+| King County inspections | `inspections/inspections.csv` |
+| Place-to-establishment matches | `inspections/matches.csv` |
+
+See [API data settings](docs/api_development.md) for environment variable
+overrides and [the source contracts](docs/data_sources_and_contracts.md) for
+dataset acquisition. Use `SAL --demo` for the same site with explicitly labeled,
+bundled synthetic CSVs. The original static exporter remains available through
+`python -m SeattleAsianLife.guide_export uw-discovery.html` or `SAL --legacy --demo`.
+
+### Prepare local data
+
+The guide reads existing snapshots at launch. To refresh them, first follow
+[the place snapshot workflow](docs/place_data_processing.md) and
+[the transportation workflow](docs/transportation_snapshots.md). Download the
+King County raw inspection CSV for the relevant ZIP codes. Then run:
 
 ```bash
-python -m pip install -e '.[dev,browser]'
-python -m playwright install chromium
-python -m pytest tests/browser
+python examples/prepare_guide_data.py \
+  --places-manifest data/processed/places/places.manifest.json \
+  --raw-inspections data/raw/inspection/king-county.csv
 ```
 
-The browser tests use synthetic fixture data. They download the same version of
-Leaflet used by the guide and block map tile requests during the tests.
+The command verifies the available transportation manifests, uses the project's
+cleaning and inspection matching functions, and writes the files the guide
+expects. Pass an existing UW snapshot as `--uw-bounds-manifest` to publish only
+places within its recorded bounds. Install `.[osm]` and pass `--parking-pbf` with
+the local Seattle PBF to add OSM parking enrichment. Source files and generated
+datasets remain in ignored local data directories.
+
+The map needs an internet connection for OpenStreetMap tiles. Searches and
+details use local data. Parking rates and capacity describe the available
+snapshots, and distances are straight-line estimates.

@@ -26,6 +26,7 @@ describe("App shell integration", () => {
     });
     const details = vi.spyOn(client, "getPlaceDetail");
     render(<App apiClient={client} />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Show filters" }));
 
     await screen.findByText("Places (51)");
     const keyword = screen.getByLabelText("Search keyword");
@@ -48,8 +49,9 @@ describe("App shell integration", () => {
     await screen.findByText("Places (1)");
   });
 
-  it("renders mock banner, search bar, nullable place records, and Johnson placeholders offline", async () => {
+  it("renders mock banner, search bar, nullable place records, and data panels offline", async () => {
     render(<App apiClient={new MockPlacesApiClient()} />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Show filters" }));
 
     expect(
       screen.getByText(/Synthetic Mock Mode \(VITE_USE_MOCK_API=true\)/i),
@@ -76,6 +78,7 @@ describe("App shell integration", () => {
   it("filters multi-valued cuisine tokens, propagates selection, and displays caveats + partial availability", async () => {
     const user = userEvent.setup();
     render(<App apiClient={new MockPlacesApiClient()} />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Show filters" }));
 
     await waitFor(() => {
       expect(screen.getByText("Places (9)")).toBeInTheDocument();
@@ -127,6 +130,7 @@ describe("App shell integration", () => {
   it("renders accessible error alert when backend search fails", async () => {
     const user = userEvent.setup();
     render(<App apiClient={new MockPlacesApiClient()} />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Show filters" }));
 
     await waitFor(() => {
       expect(screen.getByText("Places (9)")).toBeInTheDocument();
@@ -149,6 +153,7 @@ describe("App shell integration", () => {
 it("reconciles hidden facilities and clears selection on a successful empty search", async () => {
   const user = userEvent.setup();
   render(<App apiClient={new MockPlacesApiClient()} />);
+  await userEvent.setup().click(screen.getByRole("button", { name: "Show filters" }));
   await user.click(await screen.findByText("SYNTHETIC: King Noodle House"));
   const unverified = screen.getByLabelText(/Unverified SDOT\/OSM \(Verify signage\)/i);
   expect(screen.queryByRole("button", { name: /S Weller Unclassified Parcel/ })).toBeNull();
@@ -161,7 +166,7 @@ it("reconciles hidden facilities and clears selection on a successful empty sear
   await user.type(screen.getByLabelText("Search keyword"), "nonexistent destination");
   await user.click(screen.getByRole("button", { name: "Search" }));
   await screen.findByText("Places (0)");
-  expect(screen.getByText("Select a place to inspect details.")).toBeInTheDocument();
+  expect(screen.queryByRole("complementary", { name: "Selected place" })).toBeNull();
 });
 
 it("rejects invalid max_price and radius_m without sending requests or wiping valid accessibility data", async () => {
@@ -169,6 +174,7 @@ it("rejects invalid max_price and radius_m without sending requests or wiping va
   const searchSpy = vi.spyOn(client, "searchPlaces");
   const accessSpy = vi.spyOn(client, "getPlaceAccessibility");
   render(<App apiClient={client} />);
+  await userEvent.setup().click(screen.getByRole("button", { name: "Show filters" }));
 
   await waitFor(() => expect(screen.getByText("Places (9)")).toBeInTheDocument());
   fireEvent.click(screen.getByText("SYNTHETIC: U-District Noodle House"));
@@ -206,7 +212,7 @@ it("rejects invalid max_price and radius_m without sending requests or wiping va
   await waitFor(() => expect(screen.getByText(/Radius: 0 meters/)).toBeInTheDocument());
 
   fireEvent.click(screen.getByRole("button", { name: "Reset" }));
-  await waitFor(() => expect(screen.getByText("Select a place to inspect details.")).toBeInTheDocument());
+  await waitFor(() => expect(screen.queryByRole("complementary", { name: "Selected place" })).toBeNull());
   expect(radiusInput.value).toBe("");
   expect(priceInput.value).toBe("");
 });

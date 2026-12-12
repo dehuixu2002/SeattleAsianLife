@@ -401,3 +401,16 @@ def test_real_inspections_csv_integration_with_api(monkeypatch):
         assert uncertain.status_code == 200
         assert uncertain.json()["status"] == "uncertain"
         assert uncertain.json()["match_status"] == "uncertain"
+
+@pytest.mark.parametrize("demo,mode", [(False, "snapshot"), (True, "demo")])
+def test_frontend_and_api_share_an_origin(tmp_path, demo, mode):
+    index = tmp_path / "index.html"
+    index.write_text('<div id="root"></div>', encoding="utf-8")
+    assets = tmp_path / "assets"
+    assets.mkdir()
+    (assets / "guide.js").write_text("export {};", encoding="utf-8")
+
+    with TestClient(create_app(SnapshotStore, frontend_dir=tmp_path, demo=demo)) as http:
+        assert f'data-sal-mode="{mode}"' in http.get("/").text
+        assert http.get("/assets/guide.js").text == "export {};"
+        assert http.get(f"{API}/health").json()["status"] == "degraded"

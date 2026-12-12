@@ -11,7 +11,7 @@ import pandas as pd
 from fastapi import Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError, ResponseValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from SeattleAsianLife import __version__
@@ -114,7 +114,12 @@ def _snapshot_store(request: Request) -> SnapshotStore:
 Store = Annotated[SnapshotStore, Depends(_snapshot_store)]
 
 
-def create_app(snapshot_loader: Callable[[], SnapshotStore] = load_snapshots) -> FastAPI:
+def create_app(
+    snapshot_loader: Callable[[], SnapshotStore] = load_snapshots,
+    *,
+    frontend_dir: Path | None = None,
+    demo: bool = False,
+) -> FastAPI:
     """Create an API backed by a cached snapshot loader, injectable for offline tests."""
 
     @asynccontextmanager
@@ -297,7 +302,7 @@ def create_app(snapshot_loader: Callable[[], SnapshotStore] = load_snapshots) ->
             caveat="Snapshot metadata describes source data and may omit unknown timestamps.",
         )
 
-    dist_dir = Path(__file__).resolve().parents[3] / "frontend" / "dist"
+    dist_dir = frontend_dir or Path(__file__).resolve().parents[3] / "frontend" / "dist"
     index_file = dist_dir / "index.html"
     if index_file.is_file():
         assets_dir = dist_dir / "assets"
@@ -305,8 +310,12 @@ def create_app(snapshot_loader: Callable[[], SnapshotStore] = load_snapshots) ->
             application.mount("/assets", StaticFiles(directory=assets_dir), name="frontend-assets")
 
         @application.get("/", include_in_schema=False)
-        def serve_spa_index() -> FileResponse:
-            return FileResponse(index_file)
+        def serve_spa_index() -> HTMLResponse:
+            mode = "demo" if demo else "snapshot"
+            html = index_file.read_text(encoding="utf-8").replace(
+                '<div id="root">', f'<div id="root" data-sal-mode="{mode}">'
+            )
+            return HTMLResponse(html, headers={"Cache-Control": "no-store"})
 
     return application
 

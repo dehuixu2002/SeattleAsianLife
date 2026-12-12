@@ -61,6 +61,7 @@ def start_sal(tmp_path):
             sys.executable, "-c",
             "from SeattleAsianLife import web_server; "
             "web_server.open_guide = lambda url: None; web_server.main()",
+            "--legacy",
             *args,
         ]
         process = subprocess.Popen(
