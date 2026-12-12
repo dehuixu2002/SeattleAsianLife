@@ -415,38 +415,6 @@ export function SearchFilterBar({
               </option>
             ) : null}
           </select>
-          <div className="sal-actions" style={{ marginTop: "0.25rem" }}>
-            {onLocateMe ? (
-              <button
-                type="button"
-                className="sal-btn"
-                disabled={geolocationState?.status === "locating"}
-                title="Locate your browser position (or use UW Campus / pick on map)"
-                onClick={onLocateMe}
-              >
-                {geolocationState?.status === "locating" ? "Locating..." : "Locate me"}
-              </button>
-            ) : null}
-            {onUseUwCampus ? (
-              <button
-                type="button"
-                className="sal-btn"
-                onClick={onUseUwCampus}
-              >
-                Use UW campus
-              </button>
-            ) : null}
-          </div>
-          {geolocationState?.message ? (
-            <span
-              className={
-                geolocationState.status === "locating" ? "sal-muted" : "sal-field-error"
-              }
-              role={geolocationState.status === "locating" ? "status" : "alert"}
-            >
-              {geolocationState.message}
-            </span>
-          ) : null}
         </div>
 
         <label className="sal-field">
@@ -485,8 +453,46 @@ export function SearchFilterBar({
             </span>
           ) : null}
         </label>
+      </div>
+
+      <div className="sal-filter-toolbar">
+        <div className="sal-origin-quick">
+          {onLocateMe ? (
+            <button
+              type="button"
+              className="sal-btn"
+              disabled={geolocationState?.status === "locating"}
+              title="Locate your browser position (or use UW Campus / pick on map)"
+              onClick={onLocateMe}
+            >
+              {geolocationState?.status === "locating" ? "Locating..." : "Locate me"}
+            </button>
+          ) : null}
+          {onUseUwCampus ? (
+            <button
+              type="button"
+              className="sal-btn"
+              onClick={onUseUwCampus}
+            >
+              Use UW campus
+            </button>
+          ) : null}
+          {geolocationState?.message ? (
+            <span
+              className={
+                geolocationState.status === "locating" ? "sal-muted" : "sal-field-error"
+              }
+              role={geolocationState.status === "locating" ? "status" : "alert"}
+            >
+              {geolocationState.message}
+            </span>
+          ) : null}
+        </div>
 
         <div className="sal-actions">
+          <button type="button" className="sal-btn" onClick={handleFormReset}>
+            Reset
+          </button>
           <button
             type="submit"
             className="sal-btn sal-btn--primary"
@@ -497,9 +503,6 @@ export function SearchFilterBar({
             }
           >
             {isLoading ? "Searching..." : "Search"}
-          </button>
-          <button type="button" className="sal-btn" onClick={handleFormReset}>
-            Reset
           </button>
         </div>
       </div>

@@ -28,6 +28,12 @@ const EVIDENCE_LABELS: Record<"confirmed" | "unknown" | "source_error", string> 
   source_error: "Source error",
 };
 
+const QUICK_AI_PROMPTS = [
+  { label: "UW 寿司 ≤$25 · 1km", query: "UW 附近 1 公里、$25 以内吃寿司" },
+  { label: "我附近点心 + 自行车架", query: "我附近找点心，优先有自行车架" },
+  { label: "窄半径放宽测试", query: "UW 附近 100 米、$25 以内吃寿司" },
+] as const;
+
 export function AiSearchPanel({
   aiState,
   hasDeviceLocation,
@@ -88,6 +94,20 @@ export function AiSearchPanel({
           ) : null}
         </div>
       </form>
+
+      <div className="sal-ai-chips" aria-label="Example AI prompts">
+        <span className="sal-muted">Examples:</span>
+        {QUICK_AI_PROMPTS.map((sample) => (
+          <button
+            key={sample.query}
+            type="button"
+            className="sal-chip-btn"
+            onClick={() => setQueryText(sample.query)}
+          >
+            {sample.label}
+          </button>
+        ))}
+      </div>
 
       {aiState.error ? (
         <div className="sal-ai-alert" role="alert">

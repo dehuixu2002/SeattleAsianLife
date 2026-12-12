@@ -121,53 +121,108 @@ body {
 .sal-search-bar {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0.9rem;
-  margin-bottom: 1rem;
+  border-radius: 10px;
+  padding: 1rem;
+  margin-bottom: 0.9rem;
+  box-shadow: 0 1px 3px rgba(50, 34, 61, 0.05);
 }
 
 .sal-search-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 0.65rem;
-  align-items: end;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.sal-filter-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #eee6f2;
+}
+
+.sal-origin-quick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .sal-field {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-  font-size: 0.85rem;
+  gap: 0.3rem;
+  font-size: 0.84rem;
+  min-width: 0;
+}
+
+.sal-field > span {
+  font-weight: 500;
+  color: var(--text-muted);
 }
 
 .sal-field input,
 .sal-field select {
-  padding: 0.45rem 0.55rem;
+  width: 100%;
+  min-height: 36px;
+  padding: 0.42rem 0.6rem;
   border: 1px solid var(--border);
   border-radius: 6px;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   background: #ffffff;
+  color: var(--text);
+}
+
+.sal-field input:focus,
+.sal-field select:focus,
+.sal-ai-input-wrap input:focus {
+  outline: 2px solid rgba(85, 51, 119, 0.2);
+  border-color: var(--accent);
 }
 
 .sal-actions {
   display: flex;
   gap: 0.5rem;
   flex-wrap: wrap;
+  align-items: center;
 }
 
 .sal-btn {
-  padding: 0.5rem 0.85rem;
+  min-height: 36px;
+  padding: 0.45rem 0.9rem;
   border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--surface);
+  color: var(--text);
   cursor: pointer;
   font-weight: 600;
+  font-size: 0.86rem;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.sal-btn:hover:not(:disabled) {
+  background: var(--surface-muted);
+  border-color: #c4b0d0;
+}
+
+.sal-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .sal-btn--primary {
   background: var(--accent);
   border-color: var(--accent);
   color: #ffffff;
+}
+
+.sal-btn--primary:hover:not(:disabled) {
+  background: #462863;
+  border-color: #462863;
 }
 
 .sal-layout {
@@ -362,8 +417,32 @@ body {
   background: var(--surface);
   border: 1px solid #d5c2e2;
   border-radius: 10px;
-  padding: 0.9rem 1rem;
+  padding: 0.95rem 1rem;
   margin-bottom: 1rem;
+  box-shadow: 0 1px 3px rgba(75, 46, 131, 0.06);
+}
+
+.sal-ai-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.55rem;
+}
+
+.sal-chip-btn {
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid #d5c2e2;
+  background: var(--accent-soft);
+  color: #4b2e83;
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.sal-chip-btn:hover {
+  background: #e4d4f2;
 }
 
 .sal-ai-form {
