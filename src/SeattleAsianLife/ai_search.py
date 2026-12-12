@@ -18,6 +18,7 @@ from SeattleAsianLife.data_processing import _ASIAN_CUISINES
 from SeattleAsianLife.models import (
     DISTANCE_CAVEAT,
     DISTANCE_UNIT,
+    INSPECTION_DISCLAIMER,
     PLACE_CATEGORIES,
     PlaceCategory,
     PlaceSearchRecord,
@@ -28,6 +29,8 @@ from .api.accessibility_service import compute_place_accessibility
 from .api.dependencies import SnapshotStore
 from .api.schemas import (
     AiFacilityEvidence,
+    AiInspectionEvidence,
+    AiInspectionPreference,
     AiOriginId,
     AiParsedFilters,
     AiPreferenceMode,
@@ -268,6 +271,7 @@ class ModelParsedIntent(BaseModel):
     max_distance_m: float | None = None
     facility_preference: str | None = None
     accessibility_radius_m: float | None = None
+    inspection_preference: str | None = None
     is_follow_up: bool = False
     clear_fields: list[
         Literal[
@@ -278,6 +282,7 @@ class ModelParsedIntent(BaseModel):
             "origin_id",
             "max_distance_m",
             "facility_preference",
+            "inspection_preference",
         ]
     ] = Field(default_factory=list)
     unverifiable_requests: list[str] = Field(default_factory=list)
@@ -471,6 +476,34 @@ def canonicalize_facility_preference(
     return None, f"Unsupported facility preference '{value}' was ignored."
 
 
+def canonicalize_inspection_preference(
+    value: str | None,
+) -> tuple[AiInspectionPreference | None, str | None]:
+    if value is None:
+        return None, None
+    cleaned = value.strip().lower()
+    if not cleaned:
+        return None, None
+    if cleaned in (
+        "satisfactory",
+        "pass",
+        "passed",
+        "safe",
+        "clean",
+        "food_safety",
+        "food safety",
+        "hygiene",
+        "食检合格",
+        "食品安全",
+        "卫生",
+        "合格",
+    ):
+        return "satisfactory", None
+    if cleaned in ("verified", "inspected", "食检", "有食检"):
+        return "verified", None
+    return None, f"Unsupported inspection preference '{value}' was ignored."
+
+
 def _detect_unverifiable_requests(query: str, model_items: list[str]) -> list[str]:
     notices: list[str] = []
     lowered = query.lower()
@@ -544,6 +577,7 @@ def _build_parser_messages(request: AiSearchRequest) -> list[dict[str, str]]:
         '  "max_distance_m": number | null,\n'
         '  "facility_preference": "cycling" | "transit" | "driving" | null,\n'
         '  "accessibility_radius_m": number | null,\n'
+        '  "inspection_preference": "satisfactory" | "verified" | null,\n'
         '  "is_follow_up": boolean,\n'
         '  "clear_fields": string[],\n'
         '  "unverifiable_requests": string[]\n'
@@ -682,6 +716,19 @@ def _merge_and_validate_filters(
         )
         acc_radius = MAX_ACCESSIBILITY_RADIUS_M
 
+    inspection_pref, insp_warn = canonicalize_inspection_preference(
+        raw_intent.inspection_preference
+    )
+    if insp_warn:
+        warnings.append(insp_warn)
+    if (
+        is_follow_up
+        and prev is not None
+        and inspection_pref is None
+        and "inspection_preference" not in clear_set
+    ):
+        inspection_pref = prev.inspection_preference
+
     return (
         AiParsedFilters(
             keyword=keyword,
@@ -692,6 +739,7 @@ def _merge_and_validate_filters(
             max_distance_m=float(max_distance_m) if max_distance_m is not None else None,
             facility_preference=preference,
             accessibility_radius_m=float(acc_radius),
+            inspection_preference=inspection_pref,
         ),
         warnings,
     )
@@ -868,12 +916,74 @@ def _evaluate_candidate_evidence(
     )
 
 
+def _evaluate_candidate_inspection(
+    store: SnapshotStore,
+    place: PlaceSearchRecord,
+    *,
+    is_zh: bool,
+) -> AiInspectionEvidence:
+    place_id = place["place_id"]
+    if store.inspections is None:
+        return AiInspectionEvidence(
+            place_id=place_id,
+            place_name=place["name"],
+            match_status="unmatched",
+            inspection_status="unavailable",
+            summary=(
+                "食检快照未加载，无法核查历史食检结果。"
+                if is_zh
+                else "Inspection snapshot is unavailable."
+            ),
+        )
+    latest = store.inspections.latest(place_id)
+    match_status = latest.get("match_status", "unmatched")
+    insp_status = latest.get("status", "unavailable")
+    event = latest.get("latest_inspection") or {}
+    latest_result = event.get("inspection_result")
+    latest_date = event.get("inspection_date")
+    score_val = event.get("inspection_score")
+    latest_score = float(score_val) if score_val is not None else None
+
+    if insp_status == "available" and latest_result:
+        if match_status == "confirmed":
+            summary = (
+                f"已匹配食检：{latest_result}（日期 {latest_date}）。"
+                if is_zh
+                else f"Confirmed inspection: {latest_result} on {latest_date}."
+            )
+        else:
+            summary = (
+                f"待复核匹配（uncertain）：{latest_result}（日期 {latest_date}）。"
+                if is_zh
+                else f"Uncertain match: {latest_result} on {latest_date}."
+            )
+    else:
+        summary = (
+            f"暂无已匹配食检记录（match_status={match_status}）。"
+            if is_zh
+            else f"No matched inspection record (match_status={match_status})."
+        )
+
+    return AiInspectionEvidence(
+        place_id=place_id,
+        place_name=place["name"],
+        match_status=match_status,
+        inspection_status=insp_status,
+        latest_result=latest_result,
+        latest_date=latest_date,
+        latest_score=latest_score,
+        summary=summary,
+    )
+
+
 def _probe_relaxations(
     store: SnapshotStore,
     base_filters: AiParsedFilters,
     origin_coords: tuple[float, float] | None,
     budget: _ToolBudget,
     is_zh: bool,
+    *,
+    has_price_data: bool = True,
 ) -> list[AiRelaxationOption]:
     candidates: list[tuple[str, str, str, AiParsedFilters]] = []
 
@@ -914,21 +1024,46 @@ def _probe_relaxations(
             )
 
     if base_filters.max_price is not None:
-        higher_price = float(max(base_filters.max_price + 10.0, base_filters.max_price * 1.5))
+        if has_price_data:
+            higher_price = float(max(base_filters.max_price + 10.0, base_filters.max_price * 1.5))
+            candidates.append(
+                (
+                    "raise-budget",
+                    (
+                        f"放宽预算至 ${int(round(higher_price))}"
+                        if is_zh
+                        else f"Raise max price to ${int(round(higher_price))}"
+                    ),
+                    "max_price",
+                    base_filters.model_copy(update={"max_price": higher_price}),
+                )
+            )
         candidates.append(
             (
-                "raise-budget",
-                (
-                    f"放宽预算至 ${int(round(higher_price))}"
-                    if is_zh
-                    else f"Raise max price to ${int(round(higher_price))}"
-                ),
+                "clear-price",
+                "移除预算限制" if is_zh else "Remove max price filter",
                 "max_price",
-                base_filters.model_copy(update={"max_price": higher_price}),
+                base_filters.model_copy(update={"max_price": None}),
             )
         )
 
     if base_filters.cuisine is not None:
+        if base_filters.cuisine in (
+            "dim_sum",
+            "noodles",
+            "dumpling",
+            "hotpot",
+            "cantonese",
+            "sichuan",
+        ):
+            candidates.append(
+                (
+                    "broaden-cuisine-chinese",
+                    '放宽菜系为 "chinese"' if is_zh else 'Broaden cuisine to "chinese"',
+                    "cuisine",
+                    base_filters.model_copy(update={"cuisine": "chinese"}),
+                )
+            )
         candidates.append(
             (
                 "clear-cuisine",
@@ -986,6 +1121,7 @@ def _compose_explanation(
     origin_label: str | None,
     search_result: dict | None,
     evidence: list[AiFacilityEvidence],
+    inspection_evidence: list[AiInspectionEvidence],
     relaxations: list[AiRelaxationOption],
     needs_location: bool,
 ) -> str:
@@ -1048,6 +1184,18 @@ def _compose_explanation(
             )
             for ev in [*confirmed, *unknowns, *errors]:
                 parts.append(f"- {ev.place_name}: {ev.summary}")
+
+    if filters.inspection_preference and inspection_evidence:
+        parts.append(
+            "已核查前 " + str(len(inspection_evidence)) + " 个候选的 King County 历史食检："
+            if is_zh
+            else f"Checked King County inspection history for top {len(inspection_evidence)} "
+            "candidates:"
+        )
+        for item in inspection_evidence:
+            prefix = "• " if is_zh else "- "
+            parts.append(f"{prefix}{item.place_name}: {item.summary}")
+        parts.append(INSPECTION_DISCLAIMER)
 
     return "\n".join(parts)
 
@@ -1206,6 +1354,7 @@ def run_ai_search(
             origin_label=origin_label,
             search_result=None,
             evidence=[],
+            inspection_evidence=[],
             relaxations=[],
             needs_location=True,
         )
@@ -1240,8 +1389,22 @@ def run_ai_search(
 
     search_result: dict | None = None
     facility_evidence: list[AiFacilityEvidence] = []
+    inspection_evidence: list[AiInspectionEvidence] = []
     relaxations: list[AiRelaxationOption] = []
     error_type: str | None = None
+
+    has_price_data = bool(
+        store.places is not None
+        and "price" in store.places.columns
+        and store.places["price"].notna().any()
+    )
+    if parsed_filters.max_price is not None and store.places is not None and not has_price_data:
+        warnings.append(
+            f"当前商家快照暂无价格数据（0/{len(store.places)} 家有价格），按预算筛选可能匹配 0 家。"
+            if is_zh
+            else f"Current places snapshot has no price data (0/{len(store.places)} populated); "
+            "filtering by max price will match 0 places."
+        )
 
     try:
         budget.consume("search_places")
@@ -1267,9 +1430,31 @@ def run_ai_search(
                     for candidate in top_candidates
                 ]
                 facility_evidence = [future.result() for future in futures]
-        elif not matched_places:
+
+        if parsed_filters.inspection_preference is not None and matched_places:
+            top_candidates = matched_places[:MAX_ACCESSIBILITY_CANDIDATES]
+            for candidate in top_candidates:
+                budget.consume(f"get_place_inspections:{candidate['place_id']}")
+            with ThreadPoolExecutor(max_workers=MAX_ACCESSIBILITY_CANDIDATES) as pool:
+                insp_futures = [
+                    pool.submit(
+                        _evaluate_candidate_inspection,
+                        store,
+                        candidate,
+                        is_zh=is_zh,
+                    )
+                    for candidate in top_candidates
+                ]
+                inspection_evidence = [future.result() for future in insp_futures]
+
+        if not matched_places:
             relaxations = _probe_relaxations(
-                store, parsed_filters, origin_coords, budget, is_zh=is_zh
+                store,
+                parsed_filters,
+                origin_coords,
+                budget,
+                is_zh=is_zh,
+                has_price_data=has_price_data,
             )
     except ToolLimitExceededError as exc:
         error_type = "tool_limit_exceeded"
@@ -1285,6 +1470,7 @@ def run_ai_search(
         origin_label=origin_label,
         search_result=search_result,
         evidence=facility_evidence,
+        inspection_evidence=inspection_evidence,
         relaxations=relaxations,
         needs_location=False,
     )
@@ -1301,6 +1487,7 @@ def run_ai_search(
         search_result=search_result,
         explanation=explanation,
         facility_evidence=facility_evidence,
+        inspection_evidence=inspection_evidence,
         relaxations=relaxations,
         warnings=warnings,
         unverifiable_notices=unverifiable_notices,

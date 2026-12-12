@@ -577,3 +577,78 @@ def test_http_ai_search_endpoint_and_cors() -> None:
         assert data["status"] == "ok"
         assert data["parsed_filters"]["cuisine"] == "sushi"
         assert data["search_result"]["returned_count"] == 1
+
+
+def test_real_snapshot_missing_price_warns_and_offers_clear_price_relaxation() -> None:
+    store = _make_store()
+    # Match real OSM snapshot reality: price column is all NaN
+    store.places["price"] = pd.NA
+    store.places["price"] = store.places["price"].astype("Float64")
+    stub = StubModelClient(
+        {
+            "cuisine": "sushi",
+            "max_price": 25,
+            "max_distance_m": 1000,
+            "origin_id": "uw-red-square",
+        }
+    )
+    req = AiSearchRequest(query="UW 附近 1 公里、$25 以内吃寿司")
+    resp = run_ai_search(store, req, model_client=stub)
+
+    assert resp.status == "empty"
+    assert any("0/7" in w for w in resp.warnings)
+    clear_price = [opt for opt in resp.relaxations if opt.id == "clear-price"]
+    assert len(clear_price) == 1
+    assert clear_price[0].filters.max_price is None
+    assert clear_price[0].extra_count == 2
+
+
+def test_inspection_preference_fetches_latest_history_for_top_candidates() -> None:
+    from SeattleAsianLife.api.dependencies import InspectionReader
+    from SeattleAsianLife.models import INSPECTION_DISCLAIMER
+
+    store = _make_store()
+    store.inspections = InspectionReader(
+        history=lambda pid: {
+            "place_id": pid,
+            "status": "available",
+            "match_status": "confirmed" if pid == "p_sushi_uw_cheap" else "uncertain",
+            "source": "Public Health - Seattle & King County",
+            "disclaimer": INSPECTION_DISCLAIMER,
+            "latest_inspection": {
+                "inspection_result": "Satisfactory",
+                "inspection_date": "2026-09-01",
+                "inspection_score": 0.0,
+            },
+            "inspections": [],
+        },
+        latest=lambda pid: {
+            "place_id": pid,
+            "status": "available",
+            "match_status": "confirmed" if pid == "p_sushi_uw_cheap" else "uncertain",
+            "source": "Public Health - Seattle & King County",
+            "disclaimer": INSPECTION_DISCLAIMER,
+            "latest_inspection": {
+                "inspection_result": "Satisfactory",
+                "inspection_date": "2026-09-01",
+                "inspection_score": 0.0,
+            },
+        },
+    )
+    stub = StubModelClient(
+        {
+            "cuisine": "sushi",
+            "origin_id": "uw-red-square",
+            "max_distance_m": 1000,
+            "inspection_preference": "食检合格",
+        }
+    )
+    req = AiSearchRequest(query="UW 附近 1 公里食检合格的寿司")
+    resp = run_ai_search(store, req, model_client=stub)
+
+    assert resp.status == "ok"
+    assert resp.parsed_filters.inspection_preference == "satisfactory"
+    assert len(resp.inspection_evidence) == 2
+    assert resp.inspection_evidence[0].match_status == "confirmed"
+    assert resp.inspection_evidence[0].latest_result == "Satisfactory"
+    assert INSPECTION_DISCLAIMER in resp.explanation

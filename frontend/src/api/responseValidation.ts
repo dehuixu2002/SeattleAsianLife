@@ -164,24 +164,47 @@ export function isDataStatusResponse(value: unknown): value is DataStatusRespons
 }
 
 const aiParsedFiltersCheck: Check = (value) =>
-  fields(value, {
-    keyword: nullable(string),
-    category: nullable(oneOf(...PLACE_CATEGORIES)),
-    cuisine: nullable(string),
-    max_price: nullable(number),
-    origin_id: oneOf(
-      "none",
-      "uw-red-square",
-      "uw-allen",
-      "uw-odegaard",
-      "uw-hub",
-      "device_location",
-      "map_point",
-    ),
-    max_distance_m: nullable(number),
-    facility_preference: nullable(oneOf("cycling", "transit", "driving")),
-    accessibility_radius_m: number,
-  });
+  fields(
+    value,
+    {
+      keyword: nullable(string),
+      category: nullable(oneOf(...PLACE_CATEGORIES)),
+      cuisine: nullable(string),
+      max_price: nullable(number),
+      origin_id: oneOf(
+        "none",
+        "uw-red-square",
+        "uw-allen",
+        "uw-odegaard",
+        "uw-hub",
+        "device_location",
+        "map_point",
+      ),
+      max_distance_m: nullable(number),
+      facility_preference: nullable(oneOf("cycling", "transit", "driving")),
+      accessibility_radius_m: number,
+    },
+    {
+      inspection_preference: nullable(oneOf("satisfactory", "verified")),
+    },
+  );
+
+const aiInspectionEvidenceCheck: Check = (value) =>
+  fields(
+    value,
+    {
+      place_id: string,
+      place_name: string,
+      match_status: oneOf("confirmed", "uncertain", "unmatched"),
+      inspection_status: oneOf("available", "unavailable", "uncertain", "error"),
+      summary: string,
+    },
+    {
+      latest_result: nullable(string),
+      latest_date: nullable(string),
+      latest_score: nullable(number),
+    },
+  );
 
 const aiFacilityEvidenceCheck: Check = (value) =>
   fields(
@@ -235,6 +258,9 @@ export function isAiSearchResponse(value: unknown): value is AiSearchResponse {
       origin_label: nullable(string),
       trace: aiTraceCheck,
       error_message: nullable(string),
+    },
+    {
+      inspection_evidence: array(aiInspectionEvidenceCheck),
     },
   );
 }

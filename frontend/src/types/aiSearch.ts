@@ -18,6 +18,7 @@ export type AiOriginId =
   | "map_point";
 
 export type AiPreferenceMode = "cycling" | "transit" | "driving";
+export type AiInspectionPreference = "satisfactory" | "verified";
 
 export interface AiParsedFilters {
   keyword: string | null;
@@ -28,6 +29,18 @@ export interface AiParsedFilters {
   max_distance_m: number | null;
   facility_preference: AiPreferenceMode | null;
   accessibility_radius_m: number;
+  inspection_preference?: AiInspectionPreference | null;
+}
+
+export interface AiInspectionEvidence {
+  place_id: string;
+  place_name: string;
+  match_status: "confirmed" | "uncertain" | "unmatched";
+  inspection_status: "available" | "unavailable" | "uncertain" | "error";
+  latest_result?: string | null;
+  latest_date?: string | null;
+  latest_score?: number | null;
+  summary: string;
 }
 
 export interface AiOriginContext {
@@ -89,6 +102,7 @@ export interface AiSearchResponse {
   search_result: SearchResult | null;
   explanation: string;
   facility_evidence: AiFacilityEvidence[];
+  inspection_evidence?: AiInspectionEvidence[];
   relaxations: AiRelaxationOption[];
   warnings: string[];
   unverifiable_notices: string[];

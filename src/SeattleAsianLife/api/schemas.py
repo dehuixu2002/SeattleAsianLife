@@ -227,6 +227,7 @@ AiOriginId = Literal[
     "map_point",
 ]
 AiPreferenceMode = Literal["cycling", "transit", "driving"]
+AiInspectionPreference = Literal["satisfactory", "verified"]
 
 
 class AiFilterDraftInput(BaseModel):
@@ -240,6 +241,7 @@ class AiFilterDraftInput(BaseModel):
     max_distance_m: float | None = Field(default=None, ge=0, le=50_000)
     facility_preference: AiPreferenceMode | None = None
     accessibility_radius_m: float = Field(default=500.0, ge=0, le=5_000)
+    inspection_preference: AiInspectionPreference | None = None
 
 
 class AiOriginContext(BaseModel):
@@ -280,6 +282,18 @@ class AiParsedFilters(WireModel):
     max_distance_m: float | None = None
     facility_preference: AiPreferenceMode | None = None
     accessibility_radius_m: float = 500.0
+    inspection_preference: AiInspectionPreference | None = None
+
+
+class AiInspectionEvidence(WireModel):
+    place_id: str
+    place_name: str
+    match_status: MatchStatus
+    inspection_status: InspectionStatus
+    latest_result: str | None = None
+    latest_date: str | None = None
+    latest_score: float | None = None
+    summary: str
 
 
 class AiFacilityEvidence(WireModel):
@@ -318,6 +332,7 @@ class AiSearchResponse(WireModel):
     search_result: PlaceSearch | None = None
     explanation: str
     facility_evidence: list[AiFacilityEvidence]
+    inspection_evidence: list[AiInspectionEvidence] = Field(default_factory=list)
     relaxations: list[AiRelaxationOption]
     warnings: list[str]
     unverifiable_notices: list[str]

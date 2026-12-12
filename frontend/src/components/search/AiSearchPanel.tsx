@@ -310,6 +310,33 @@ export function AiSearchPanel({
             </div>
           ) : null}
 
+          {response.inspection_evidence && response.inspection_evidence.length > 0 ? (
+            <div className="sal-ai-evidence" aria-label="Food safety inspection check">
+              <p className="sal-ai-subheading">
+                Top {response.inspection_evidence.length} candidate King County inspection check:
+              </p>
+              <ul className="sal-ai-evidence-list">
+                {response.inspection_evidence.map((ev) => (
+                  <li key={ev.place_id} className="sal-ai-evidence-item">
+                    <div className="sal-ai-evidence-head">
+                      <button
+                        type="button"
+                        className="sal-link-btn"
+                        onClick={() => onSelectPlace(ev.place_id)}
+                      >
+                        {ev.place_name}
+                      </button>
+                      <span className="sal-ai-badge">
+                        {ev.match_status}
+                      </span>
+                    </div>
+                    <p className="sal-muted">{ev.summary}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
           {response.relaxations.length > 0 ? (
             <div className="sal-ai-relaxations" aria-label="Suggested filter relaxations">
               <p className="sal-ai-subheading">Relax one condition to find matches:</p>
