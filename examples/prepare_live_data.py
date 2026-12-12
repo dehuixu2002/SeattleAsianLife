@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+from shutil import copyfile
 from tempfile import TemporaryDirectory
 
 import pandas as pd
@@ -12,7 +13,12 @@ import pandas as pd
 from SeattleAsianLife.inspection_processing import clean_inspections, load_inspections
 from SeattleAsianLife.matching import match_inspections
 from SeattleAsianLife.models import DataLoadError
-from SeattleAsianLife.place_snapshots import load_place_snapshot, sha256_file
+from SeattleAsianLife.place_snapshots import (
+    load_place_snapshot,
+    read_manifest,
+    resolve_manifest_snapshot_for_artifact,
+    sha256_file,
+)
 from SeattleAsianLife.transportation_data import (
     clean_transportation_facilities,
     load_transportation_facilities,
@@ -23,8 +29,18 @@ _LEGACY_SOURCES = ("metro_gtfs", "sound_transit_gtfs", "seattle_bike", "seattle_
 
 
 def build_bundle(args: argparse.Namespace, stage: Path) -> dict:
-    places, place_metadata = load_place_snapshot(args.places_manifest)
-    raw, _ = load_inspections(args.inspection_csv)
+    place_manifest = stage / "places/places.manifest.json"
+    place_manifest.parent.mkdir()
+    published = read_manifest(args.places_manifest)
+    artifacts = published.get("artifacts")
+    if not isinstance(artifacts, dict):
+        raise DataLoadError("A complete place dataset manifest is required")
+    for artifact in artifacts.values():
+        source = resolve_manifest_snapshot_for_artifact(args.places_manifest, artifact)
+        copyfile(source, place_manifest.parent / source.name)
+    place_manifest.write_text(json.dumps(published, indent=2) + "\n", encoding="utf-8")
+    places, place_metadata = load_place_snapshot(place_manifest)
+    raw, inspection_source = load_inspections(args.inspection_csv)
     inspections, inspection_review = clean_inspections(raw)
     matches = match_inspections(places, inspections)
     inspections.to_csv(stage / "inspections.csv", index=False)
@@ -42,6 +58,8 @@ def build_bundle(args: argparse.Namespace, stage: Path) -> dict:
         transport[source] = {
             "raw": len(rows), "accepted": len(clean), "review": len(review),
             "sha256": manifest["sha256"], "retrieved_at": manifest.get("retrieved_at"),
+            "version": manifest.get("version"), "url": manifest.get("url"),
+            "attribution": manifest.get("attribution"), "license": manifest.get("license"),
         }
         review.to_csv(stage / f"{source}_review.csv", index=False)
 
@@ -55,7 +73,7 @@ def build_bundle(args: argparse.Namespace, stage: Path) -> dict:
     latest_event = inspections["inspection_date"].max()
     return {
         "places": {
-            "manifest": str(args.places_manifest.resolve()),
+            "manifest": "places/places.manifest.json",
             "accepted": len(places),
             "missing": places[["price", "address", "city", "cuisine"]].isna().sum().to_dict(),
             "sha256": place_metadata["sha256"],
@@ -68,13 +86,17 @@ def build_bundle(args: argparse.Namespace, stage: Path) -> dict:
             ),
             "match_counts": matches["match_status"].value_counts().to_dict(),
             "raw_sha256": sha256_file(args.inspection_csv),
+            "url": inspection_source["url"], "license": inspection_source["license"],
+            "attribution": inspection_source["attribution"],
         },
         "transportation": transport,
         "parking_v2": {"input": len(parking), "sha256": sha256_file(args.parking_csv)},
         "facilities": {"accepted": len(combined), "review": len(facility_review)},
         "sha256": {
             name: sha256_file(stage / name)
-            for name in ("inspections.csv", "matches.csv", "facilities.csv")
+            for name in (
+                "inspections.csv", "matches.csv", "facilities.csv", "places/places.manifest.json",
+            )
         },
     }
 

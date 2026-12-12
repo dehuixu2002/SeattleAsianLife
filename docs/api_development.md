@@ -19,6 +19,7 @@ Use a canonical King County raw CSV for the inspection input.
 
 ```bash
 python examples/acquire_places.py
+python examples/acquire_transportation.py
 python examples/acquire_osm_parking.py \
   --sdot-manifest data/raw/transportation/seattle_offstreet.manifest.json
 python examples/prepare_live_data.py \
@@ -29,18 +30,20 @@ python examples/prepare_live_data.py \
   --output-dir data/processed/live
 
 (cd frontend && npm ci && VITE_USE_MOCK_API=false VITE_API_BASE_URL='' npm run build)
-SEATTLEASIANLIFE_PLACES_MANIFEST=data/processed/places/places.manifest.json \
-SEATTLEASIANLIFE_FACILITIES_CSV=data/processed/live/facilities.csv \
-SEATTLEASIANLIFE_INSPECTIONS_CSV=data/processed/live/inspections.csv \
-SEATTLEASIANLIFE_MATCHES_CSV=data/processed/live/matches.csv \
-SEATTLEASIANLIFE_DATA_REPORT=data/processed/live/report.json \
+SEATTLEASIANLIFE_LIVE_BUNDLE=data/processed/live \
 python -m uvicorn SeattleAsianLife.api.app:app --host 127.0.0.1 --port 8000
 ```
 
 Open `http://127.0.0.1:8000/`. The API serves the React build made before startup.
-Use a new output directory when refreshing an existing bundle. The local report records
-input hashes, field gaps, inspection match counts, and traffic source retrieval times.
-The production inputs and generated data stay in gitignored directories.
+Use a new output directory when refreshing a bundle, then point the server at that directory.
+The bundle includes an integrity-checked copy of the place snapshot and hashes of all
+runtime inputs in `report.json`. The server checks those hashes at startup and refuses a
+bundle with missing or changed inputs. Startup reads local files only.
+The report also records field gaps, inspection match counts and transportation provenance.
+Refresh Sound Transit from the official feed before rebuilding a deployment bundle.
+The individual snapshot environment variables remain available for offline development.
+Production inputs and generated outputs stay in gitignored directories.
+See [Data sources and releases](../DATA_SOURCES.md) for redistribution terms.
 
 ## Data integration
 

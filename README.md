@@ -121,6 +121,8 @@ field mappings and verified coverage.
 
 ## Data Sources & Attribution
 
+See [Data sources and releases](DATA_SOURCES.md) for source terms and how to reproduce a live snapshot.
+
 Software code in this repository is licensed under the MIT License; upstream datasets retain their own licenses and must not be committed under `data/raw/`.
 
 - **OpenStreetMap** (<https://www.openstreetmap.org/> & BBBike Seattle PBF extract) — Open Database License (**ODbL 1.0**), `© OpenStreetMap contributors`.

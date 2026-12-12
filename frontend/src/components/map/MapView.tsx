@@ -2,6 +2,7 @@ import { divIcon, latLngBounds, type LatLngTuple, type LeafletEventHandlerFnMap,
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Circle, MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import { parkingGroup, type MapViewProps, type NearbyFacilityRecord } from "../../types";
+import { TransitCredit } from "../common/DataSources";
 
 const SEATTLE_CENTER: LatLngTuple = [47.6559, -122.3095];
 const PIN_TYPES = {
@@ -118,6 +119,7 @@ export function MapView({
   radiusM,
   visibleFacilities,
   showNearby,
+  showProviderCredits,
   onToggleNearby,
   parkingVisibility,
   onParkingVisibilityChange,
@@ -302,6 +304,7 @@ export function MapView({
       {basemapUnavailable ? (
         <p className="sal-map-warning" role="status">Map tiles unavailable. Pins and results are still available.</p>
       ) : null}
+      {showNearby && showProviderCredits ? <TransitCredit stops={visibleFacilities.transit} /> : null}
       <details className="sal-disclosure sal-map-key">
         <summary>Map key</summary>
         <div className="sal-map-legend">

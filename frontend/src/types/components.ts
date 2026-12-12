@@ -31,6 +31,7 @@ export interface MapViewProps {
   radiusM: number;
   visibleFacilities: VisibleFacilities;
   showNearby: boolean;
+  showProviderCredits?: boolean;
   onToggleNearby: () => void;
   parkingVisibility: ParkingLayerVisibility;
   onParkingVisibilityChange: (next: ParkingLayerVisibility) => void;
@@ -54,6 +55,7 @@ export interface InspectionHistoryProps {
 
 export interface NearbyFacilitiesProps {
   onReload: () => void;
+  showProviderCredits?: boolean;
   selectedPlaceId: string | null;
   accessibilityState: AsyncState<AccessibilitySummary>;
   visibleFacilities: VisibleFacilities;

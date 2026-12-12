@@ -3,6 +3,7 @@ import {
   type NearbyFacilitiesProps,
   type NearbyFacilityRecord,
 } from "../../types";
+import { TransitCredit } from "../common/DataSources";
 
 export function NearbyFacilities({
   selectedPlaceId,
@@ -12,6 +13,7 @@ export function NearbyFacilities({
   selectedFacilityId,
   onSelectFacility,
   onReload,
+  showProviderCredits,
 }: NearbyFacilitiesProps) {
   const data = accessibilityState.data;
   const groups = [
@@ -75,9 +77,12 @@ export function NearbyFacilities({
                   {!enabled ? <p className="sal-muted">Hidden in map options.</p>
                     : unavailable ? <p className="sal-muted">{title} information is currently unavailable.</p>
                     : items.length === 0 ? <p className="sal-muted">None shown nearby.</p>
-                    : <div className="sal-facility-list">
-                      {items.map((item) => facilityRow(item, key === "car_parking"))}
-                    </div>}
+                    : <>
+                      {key === "transit" && showProviderCredits ? <TransitCredit stops={items} /> : null}
+                      <div className="sal-facility-list">
+                        {items.map((item) => facilityRow(item, key === "car_parking"))}
+                      </div>
+                    </>}
                 </details>
               );
             })}

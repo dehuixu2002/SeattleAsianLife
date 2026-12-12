@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPlacesApiClient, type PlacesApiClient } from "./api";
 import { NearbyFacilities } from "./components/accessibility/NearbyFacilities";
+import { DataSources } from "./components/common/DataSources";
 import { PlaceDetail } from "./components/details/PlaceDetail";
 import { InspectionHistory } from "./components/inspections/InspectionHistory";
 import { MapView } from "./components/map/MapView";
@@ -229,6 +230,7 @@ export function App({ apiClient }: AppProps) {
           radiusM={accessibilityParams.radius_m ?? 500}
           visibleFacilities={visibleFacilities}
           showNearby={showNearby}
+          showProviderCredits={client.mode === "live"}
           onToggleNearby={() => setShowNearby(!showNearby)}
           parkingVisibility={parkingVisibility}
           onParkingVisibilityChange={setParkingVisibility}
@@ -281,6 +283,7 @@ export function App({ apiClient }: AppProps) {
               <summary>Transit, biking and parking</summary>
               <NearbyFacilities
                 onReload={() => void reloadAccessibility()}
+                showProviderCredits={client.mode === "live"}
                 selectedPlaceId={activePlaceId}
                 accessibilityState={accessibilityState}
                 visibleFacilities={visibleFacilities}
@@ -298,6 +301,7 @@ export function App({ apiClient }: AppProps) {
           </div>
         </div>
       </main>
+      {client.mode === "live" ? <DataSources /> : null}
     </div>
   );
 }

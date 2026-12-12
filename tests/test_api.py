@@ -2,11 +2,13 @@
 
 import json
 from pathlib import Path
+from shutil import copyfile
 
+import pandas as pd
 import pytest
 
-from SeattleAsianLife.models import INSPECTION_DISCLAIMER
-from SeattleAsianLife.place_snapshots import sha256_file
+from SeattleAsianLife.models import INSPECTION_DISCLAIMER, DataLoadError
+from SeattleAsianLife.place_snapshots import publish_places, sha256_file
 
 pytest.importorskip("httpx", reason="install .[api,dev] for HTTP contract tests")
 pytest.importorskip("fastapi", reason="install .[api,dev] for HTTP contract tests")
@@ -299,6 +301,51 @@ def test_bundle_metadata_requires_matching_artifacts(monkeypatch, tmp_path):
     report.write_text(json.dumps(metadata))
     dataset = load_snapshots().datasets["metro_gtfs"]
     assert dataset.status == "loaded" and dataset.retrieved_at is None
+
+
+def test_live_bundle_pins_runtime_artifacts(monkeypatch, tmp_path):
+    places = pd.read_csv(FIXTURES / "sample_places_clean.csv")
+    publish_places(tmp_path / "places", places, pd.DataFrame(), {"license": "ODbL-1.0"})
+    files = {
+        "facilities.csv": "sample_facilities.csv",
+        "inspections.csv": "sample_inspections_clean.csv",
+        "matches.csv": "sample_matches.csv",
+    }
+    for name, fixture in files.items():
+        copyfile(FIXTURES / fixture, tmp_path / name)
+    report = {
+        "sha256": {
+            name: sha256_file(tmp_path / name)
+            for name in (*files, "places/places.manifest.json")
+        },
+        "transportation": {"metro_gtfs": {"attribution": "Metro fixture attribution"}},
+        "inspections": {
+            "license": "Public Domain", "attribution": "Inspection fixture attribution",
+        },
+    }
+    (tmp_path / "report.json").write_text(json.dumps(report))
+    monkeypatch.setenv("SEATTLEASIANLIFE_LIVE_BUNDLE", str(tmp_path))
+    monkeypatch.setenv("SEATTLEASIANLIFE_FACILITIES_CSV", str(tmp_path / "nonexistent.csv"))
+
+    with TestClient(create_app()) as client:
+        sources = {
+            source["source_key"]: source
+            for source in client.get(f"{API}/data-status").json()["sources"]
+        }
+        assert sources["places"]["record_count"] == len(places)
+        assert sources["metro_gtfs"]["attribution"] == "Metro fixture attribution"
+        assert sources["inspections"]["license"] == "Public Domain"
+
+    original = (tmp_path / "matches.csv").read_bytes()
+    (tmp_path / "matches.csv").write_bytes(original + b"\n")
+    with pytest.raises(DataLoadError, match="checksum"):
+        load_snapshots()
+
+    (tmp_path / "matches.csv").write_bytes(original)
+    manifest = tmp_path / "places/places.manifest.json"
+    manifest.write_bytes(manifest.read_bytes() + b"\n")
+    with pytest.raises(DataLoadError, match="checksum"):
+        load_snapshots()
 
 
 def test_api_exposes_response_schemas(client):

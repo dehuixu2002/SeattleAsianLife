@@ -54,6 +54,8 @@ def test_keyboard_origin_and_selected_facility_layers(browser):
         expect(explorer.get_by_role("button", name=re.compile("Facility on map:"))).to_have_count(0)
 
         explorer.get_by_role("button", name="Getting there").click()
+        metro_credit = explorer.get_by_role("link", name=re.compile("provided by permission"))
+        expect(metro_credit).to_have_count(0)
         explorer.get_by_text("Map options", exact=True).click()
         candidate = explorer.get_by_role(
             "button", name=re.compile("Facility on map: .*Unclassified Parcel"),

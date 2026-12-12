@@ -135,6 +135,28 @@ body {
   margin-top: 0.55rem;
 }
 
+.sal-data-footer {
+  margin-top: 0.9rem;
+  border-top: 1px solid var(--border);
+  padding: 0.35rem 0 0.6rem;
+}
+
+.sal-data-footer ul {
+  padding-inline-start: 1.25rem;
+}
+
+.sal-data-credit {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0.4rem 0;
+  font-size: 0.82rem;
+}
+
+.sal-data-footer a,
+.sal-data-credit a {
+  color: var(--accent);
+}
+
 .sal-disclosure summary,
 .sal-detail-disclosure summary,
 .sal-facility-group summary {

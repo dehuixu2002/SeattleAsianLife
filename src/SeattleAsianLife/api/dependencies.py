@@ -31,6 +31,8 @@ from SeattleAsianLife.transportation_data import (
 from .schemas import Dataset, DatasetKey
 
 _LOGGER = logging.getLogger(__name__)
+_BUNDLE_PLACES = "places/places.manifest.json"
+_BUNDLE_CSVS = ("facilities.csv", "inspections.csv", "matches.csv")
 
 DATASET_LABELS: dict[DatasetKey, str] = {
     "places": "Places",
@@ -171,33 +173,41 @@ def _load_facilities(store: SnapshotStore, path: str) -> None:
             )
 
 
-def _apply_bundle_metadata(store: SnapshotStore, report_path: str) -> None:
-    """Use the audit report only when it describes the configured snapshot files."""
+def _read_bundle_report(report_path: Path, configured: dict[str, str | None]) -> dict:
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    if not all(
+        path and sha256_file(path) == report["sha256"][name]
+        for name, path in configured.items()
+    ):
+        raise DataLoadError("Bundle artifact checksum does not match")
+    return report
+
+
+def _apply_bundle_metadata(store: SnapshotStore, report: dict) -> None:
     try:
-        report = json.loads(Path(report_path).read_text(encoding="utf-8"))
-        configured = {
-            "facilities.csv": environ.get("SEATTLEASIANLIFE_FACILITIES_CSV"),
-            "inspections.csv": environ.get("SEATTLEASIANLIFE_INSPECTIONS_CSV"),
-            "matches.csv": environ.get("SEATTLEASIANLIFE_MATCHES_CSV"),
-        }
-        if not all(
-            path and sha256_file(path) == report["sha256"][name]
-            for name, path in configured.items()
-        ):
-            raise ValueError("bundle artifact checksum does not match")
         sources = report["transportation"]
         updates = {
             key: Dataset.model_validate({
-                **store.datasets[key].model_dump(), "retrieved_at": sources[key]["retrieved_at"],
+                **store.datasets[key].model_dump(),
+                "retrieved_at": sources[key].get("retrieved_at"),
+                "license": sources[key].get("license"),
+                "attribution": sources[key].get("attribution"),
             })
             for key in FACILITY_DATASET_KEYS
             if key in sources and key in store.datasets and store.datasets[key].status == "loaded"
         }
         inspections = store.datasets.get("inspections")
-        last_event = report["inspections"].get("latest_event_date")
-        if inspections and inspections.status == "loaded" and isinstance(last_event, str):
-            updates["inspections"] = inspections.model_copy(update={
-                "note": f"Latest inspection date in this snapshot: {last_event}.",
+        inspection_source = report["inspections"]
+        last_event = inspection_source.get("latest_event_date")
+        if inspections and inspections.status == "loaded":
+            updates["inspections"] = Dataset.model_validate({
+                **inspections.model_dump(),
+                "license": inspection_source.get("license"),
+                "attribution": inspection_source.get("attribution"),
+                "note": (
+                    f"Latest inspection date in this snapshot: {last_event}."
+                    if isinstance(last_event, str) else None
+                ),
             })
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         _LOGGER.warning("Ignoring live snapshot metadata (%s).", type(exc).__name__)
@@ -207,8 +217,31 @@ def _apply_bundle_metadata(store: SnapshotStore, report_path: str) -> None:
 
 def load_snapshots() -> SnapshotStore:
     """Read configured canonical local files without downloading data."""
+    manifest_path = environ.get("SEATTLEASIANLIFE_PLACES_MANIFEST")
+    configured = {
+        "facilities.csv": environ.get("SEATTLEASIANLIFE_FACILITIES_CSV"),
+        "inspections.csv": environ.get("SEATTLEASIANLIFE_INSPECTIONS_CSV"),
+        "matches.csv": environ.get("SEATTLEASIANLIFE_MATCHES_CSV"),
+    }
+    report = None
+    if bundle_path := environ.get("SEATTLEASIANLIFE_LIVE_BUNDLE"):
+        bundle = Path(bundle_path)
+        configured = {name: str(bundle / name) for name in _BUNDLE_CSVS}
+        manifest_path = str(bundle / _BUNDLE_PLACES)
+        try:
+            report = _read_bundle_report(
+                bundle / "report.json", {**configured, _BUNDLE_PLACES: manifest_path},
+            )
+        except (DataLoadError, OSError, ValueError, KeyError, TypeError) as exc:
+            raise DataLoadError(f"Cannot start with live bundle {bundle}: {exc}") from exc
+    elif report_path := environ.get("SEATTLEASIANLIFE_DATA_REPORT"):
+        try:
+            report = _read_bundle_report(Path(report_path), configured)
+        except (DataLoadError, OSError, ValueError, KeyError, TypeError) as exc:
+            _LOGGER.warning("Ignoring live snapshot metadata (%s).", type(exc).__name__)
+
     store = SnapshotStore()
-    if manifest_path := environ.get("SEATTLEASIANLIFE_PLACES_MANIFEST"):
+    if manifest_path:
         try:
             store.places, manifest = load_place_snapshot(manifest_path)
             snapshot_meta = manifest.get("source_snapshot")
@@ -228,6 +261,10 @@ def load_snapshots() -> SnapshotStore:
                 attribution=manifest.get("attribution"),
             )
         except (DataLoadError, OSError, ValueError, TypeError) as exc:
+            if bundle_path:
+                raise DataLoadError(
+                    f"Cannot load places in live bundle {bundle_path}: {exc}"
+                ) from exc
             store.datasets["places"] = Dataset(
                 source_key="places",
                 label=DATASET_LABELS["places"],
@@ -246,11 +283,11 @@ def load_snapshots() -> SnapshotStore:
                 source_key="places", label=DATASET_LABELS["places"], status="error",
                 note=f"Canonical places CSV failed to load ({type(exc).__name__}).",
             )
-    if path := environ.get("SEATTLEASIANLIFE_FACILITIES_CSV"):
+    if path := configured["facilities.csv"]:
         _load_facilities(store, path)
 
-    records = environ.get("SEATTLEASIANLIFE_INSPECTIONS_CSV")
-    links = environ.get("SEATTLEASIANLIFE_MATCHES_CSV")
+    records = configured["inspections.csv"]
+    links = configured["matches.csv"]
     if records and links:
         try:
             _load_inspections(store, records, links)
@@ -259,6 +296,10 @@ def load_snapshots() -> SnapshotStore:
                 source_key="inspections", label=DATASET_LABELS["inspections"], status="error",
                 note="The canonical inspection or match snapshot failed to load.",
             )
-    if report_path := environ.get("SEATTLEASIANLIFE_DATA_REPORT"):
-        _apply_bundle_metadata(store, report_path)
+    if bundle_path and (store.facilities is None or store.inspections is None):
+        raise DataLoadError(
+            f"Could not load facilities or inspections in live bundle {bundle_path}"
+        )
+    if report is not None:
+        _apply_bundle_metadata(store, report)
     return store
