@@ -22,39 +22,26 @@ export function PlaceDetail({
       className="sal-panel"
       aria-label="Place detail"
     >
-      <h2>Place Details</h2>
       {!selectedPlaceId ? (
         <p className="sal-muted">Select a place to inspect details.</p>
       ) : detailState.status === "loading" ? (
-        <p className="sal-muted">Loading details for {selectedPlaceId}...</p>
+        <p className="sal-muted">Loading place details…</p>
       ) : detailState.status === "error" && detailState.error ? (
         <div className="sal-alert" role="alert">
-          Detail error ({detailState.error.code}): {detailState.error.message}
+          We couldn’t load details for this place.
           <button type="button" className="sal-btn" onClick={onRetry}>Retry details</button>
         </div>
       ) : place ? (
         <div>
-          <p>
-            <strong>{place.name}</strong>{" "}
+          <h2>{place.name}</h2>
+          <p className="sal-place-category">
             <span className="sal-badge">{place.category}</span>
+            {place.cuisine ? ` · ${place.cuisine.replaceAll(";", ", ").replaceAll("_", " ")}` : ""}
           </p>
           <p className="sal-muted">
-            Address: {place.address ?? "Unavailable"}
-            {place.city ? `, ${place.city}` : ""}
-            {place.zip_code ? ` ${place.zip_code}` : ""} · Cuisine:{" "}
-            {place.cuisine ?? "Unavailable"} · Price:{" "}
-            {place.price !== null && place.price !== undefined
-              ? `$${place.price}`
-              : "Unavailable"}
+            {[place.address, place.city, place.zip_code].filter(Boolean).join(", ") || "Address unavailable"}
           </p>
-          {place.latitude != null && place.longitude != null ? (
-            <p className="sal-muted">
-              Coordinates: {place.latitude.toFixed(5)}, {place.longitude.toFixed(5)} · Source:{" "}
-              {place.source}
-            </p>
-          ) : (
-            <p className="sal-muted">Coordinates unavailable · Source: {place.source}</p>
-          )}
+          <p className="sal-muted">{place.price == null ? "Price not listed" : `Estimated $${place.price}`}</p>
           {place.opening_hours || place.website ? (
             <p className="sal-muted">
               {place.opening_hours ? `Hours: ${place.opening_hours}` : ""}
@@ -67,12 +54,8 @@ export function PlaceDetail({
             </p>
           ) : null}
           {directions ? (
-            <a href={directions} target="_blank" rel="noopener noreferrer">Get directions</a>
-          ) : null}
-          {detailState.data && detailState.data.missing_fields.length > 0 ? (
-            <p className="sal-muted">
-              Missing fields: {detailState.data.missing_fields.join(", ")}
-            </p>
+            <a className="sal-btn sal-directions" href={directions} target="_blank"
+              rel="noopener noreferrer">Get directions <span aria-hidden="true">↗</span></a>
           ) : null}
         </div>
       ) : null}

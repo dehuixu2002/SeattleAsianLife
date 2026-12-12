@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import App from "../src/App";
 import { MockPlacesApiClient, SIMULATED_ERROR_QUERY } from "../src/api";
 import { SYNTHETIC_PLACES } from "../src/mocks/data";
-import { DISTANCE_CAVEAT, DISTANCE_UNIT, INSPECTION_DISCLAIMER } from "../src/types";
+import { DISTANCE_UNIT, INSPECTION_DISCLAIMER } from "../src/types";
 
 describe("App shell integration", () => {
   it("selects a place on page two and restarts pagination for a new search", async () => {
@@ -28,7 +28,7 @@ describe("App shell integration", () => {
     render(<App apiClient={client} />);
 
     await screen.findByText("Places (51)");
-    const keyword = screen.getByLabelText("Search keyword");
+    const keyword = screen.getByLabelText("Search places");
     await user.type(keyword, "Noodle");
     await user.click(screen.getByRole("button", { name: "Next page" }));
     expect(search.mock.lastCall?.[0]).toMatchObject({ offset: 50, limit: 50, keyword: "" });
@@ -42,7 +42,7 @@ describe("App shell integration", () => {
     await user.click(screen.getByRole("button", { name: "Previous page" }));
     expect(search.mock.lastCall?.[0]).toMatchObject({ offset: 0, limit: 50, keyword: "" });
     await list.findByRole("button", { name: /Test place 0 / });
-    expect(screen.getByLabelText("Seattle discovery map")).toHaveTextContent(place.place_id);
+    expect(screen.getByLabelText("Seattle discovery map")).toHaveTextContent(`Selected ${place.name}`);
     await user.click(screen.getByRole("button", { name: "Next page" }));
     await list.findByRole("button", { name: /U-District Noodle House/ });
     await user.click(screen.getByRole("button", { name: "Search" }));
@@ -54,7 +54,7 @@ describe("App shell integration", () => {
     render(<App apiClient={new MockPlacesApiClient()} />);
 
     expect(
-      screen.getByText(/Synthetic Mock Mode \(VITE_USE_MOCK_API=true\)/i),
+      screen.getByText("Sample data for demonstration only."),
     ).toBeInTheDocument();
 
     await waitFor(() => {
@@ -65,14 +65,8 @@ describe("App shell integration", () => {
     expect(
       screen.getByText("SYNTHETIC: Emerald Tea Pavilion"),
     ).toBeInTheDocument();
-    expect(screen.getByText(/No cuisine tag/i)).toBeInTheDocument();
-    expect(screen.getByText(/Missing coordinates/i)).toBeInTheDocument();
-
-    // Unverified SDOT/OSM parking overlay must default to hidden (false).
-    const unverifiedToggle = screen.getByLabelText(
-      /Unverified SDOT\/OSM \(Verify signage\)/i,
-    ) as HTMLInputElement;
-    expect(unverifiedToggle.checked).toBe(false);
+    expect(screen.queryByLabelText("Parking that needs verification")).toBeNull();
+    expect(screen.queryByText(/READY \(\d+\/\d+ loaded\)|Inactive\/error datasets/)).toBeNull();
   });
 
   it("filters multi-valued cuisine tokens, propagates selection, and displays caveats + partial availability", async () => {
@@ -83,7 +77,8 @@ describe("App shell integration", () => {
       expect(screen.getByText("Places (9)")).toBeInTheDocument();
     });
 
-    const cuisineInput = screen.getByLabelText("Cuisine token");
+    await user.click(screen.getByText("More filters", { exact: true }));
+    const cuisineInput = screen.getByLabelText("Cuisine");
     await user.type(cuisineInput, "noodles");
     await user.click(screen.getByRole("button", { name: "Search" }));
 
@@ -93,37 +88,31 @@ describe("App shell integration", () => {
 
     await user.click(screen.getByText("SYNTHETIC: King Noodle House"));
 
+    await user.click(screen.getByText("Food inspections", { exact: true }));
+    await user.click(screen.getByText("Transit, biking and parking", { exact: true }));
     await waitFor(() => {
+      const bikes = screen.getByText("Bike racks", { exact: true });
       expect(
-        screen.getByText(
-          /Unavailable categories: bicycle_parking \(not_loaded\)/i,
-        ),
+        bikes.closest("details"),
       ).toBeInTheDocument();
     });
+    await user.click(screen.getByText("Bike racks", { exact: true }));
+    expect(screen.getByText("Bike racks information is currently unavailable.")).toBeInTheDocument();
 
     expect(screen.getByText(INSPECTION_DISCLAIMER)).toBeInTheDocument();
-    expect(screen.getByText(DISTANCE_CAVEAT)).toBeInTheDocument();
+    expect(screen.getByText(/Distances are straight-line estimates/)).toBeInTheDocument();
 
-    // Facility selection callback propagates from Accessibility placeholder to Map & Parking placeholders.
-    await user.click(
-      screen.getByRole("button", {
-        name: /SYNTHETIC: Chinatown Gate Garage \(224m\)/i,
-      }),
-    );
-    expect(
-      screen.getByRole("button", {
-        name: /Clear Selected Facility \(fac_sea_gar_105\)/i,
-      }),
-    ).toBeInTheDocument();
+    const nearby = within(screen.getByRole("region", { name: "Nearby facilities" }));
+    await user.click(nearby.getByText("Parking", { exact: true }));
+    await user.click(nearby.getByRole("button", { name: /SYNTHETIC: Chinatown Gate Garage/ }));
+    expect(screen.getByRole("region", { name: "Selected travel option" }))
+      .toHaveTextContent("Chinatown Gate Garage");
 
-    // Toggle unverified parking layer cleanly across shared state.
-    await user.click(
-      screen.getByRole("button", { name: "Toggle Unverified Parking" }),
-    );
-    const unverifiedCheckbox = screen.getByLabelText(
-      /Unverified SDOT\/OSM \(Verify signage\)/i,
-    ) as HTMLInputElement;
-    expect(unverifiedCheckbox.checked).toBe(true);
+    await user.click(screen.getByText("Map options", { exact: true }));
+    const unverifiedCheckbox = screen.getByLabelText("Parking that needs verification");
+    expect(unverifiedCheckbox).not.toBeChecked();
+    await user.click(unverifiedCheckbox);
+    expect(unverifiedCheckbox).toBeChecked();
   });
 
   it("renders accessible error alert when backend search fails", async () => {
@@ -135,14 +124,14 @@ describe("App shell integration", () => {
     });
 
     await user.type(
-      screen.getByLabelText("Search keyword"),
+      screen.getByLabelText("Search places"),
       SIMULATED_ERROR_QUERY,
     );
     await user.click(screen.getByRole("button", { name: "Search" }));
 
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent(
-        /SEARCH_BACKEND_ERROR/i,
+        "Search is temporarily unavailable.",
       );
     });
   });
@@ -152,16 +141,21 @@ it("reconciles hidden facilities and clears selection on a successful empty sear
   const user = userEvent.setup();
   render(<App apiClient={new MockPlacesApiClient()} />);
   await user.click(await screen.findByText("SYNTHETIC: King Noodle House"));
-  const unverified = screen.getByLabelText(/Unverified SDOT\/OSM \(Verify signage\)/i);
-  expect(screen.queryByRole("button", { name: /S Weller Unclassified Parcel/ })).toBeNull();
+  const map = within(screen.getByRole("region", { name: "Seattle discovery map" }));
+  await user.click(map.getByRole("button", { name: "Getting there" }));
+  await user.click(map.getByText("Map options", { exact: true }));
+  const unverified = map.getByLabelText("Parking that needs verification");
+  expect(map.queryByRole("button", { name: /S Weller Unclassified Parcel/ })).toBeNull();
   await user.click(unverified);
   const nearby = within(screen.getByRole("region", { name: "Nearby facilities" }));
-  const candidate = await nearby.findByRole("button", { name: /S Weller Unclassified Parcel.*Unverified/ });
-  await user.click(candidate);
-  expect(candidate).toHaveAttribute("aria-pressed", "true");
+  const candidate = await map.findByRole("button", { name: /S Weller Unclassified Parcel/ });
+  candidate.focus();
+  await user.keyboard("{Enter}");
+  expect(nearby.getByRole("button", { name: /S Weller Unclassified Parcel/ }))
+    .toHaveAttribute("aria-pressed", "true");
   await user.click(unverified);
-  expect(screen.queryByRole("button", { name: /S Weller Unclassified Parcel|Clear Selected Facility/ })).toBeNull();
-  await user.type(screen.getByLabelText("Search keyword"), "nonexistent destination");
+  expect(map.queryByRole("button", { name: /S Weller Unclassified Parcel/ })).toBeNull();
+  await user.type(screen.getByLabelText("Search places"), "nonexistent destination");
   await user.click(screen.getByRole("button", { name: "Search" }));
   await screen.findByText("Places (0)");
   expect(screen.getByText("Select a place to inspect details.")).toBeInTheDocument();
@@ -175,7 +169,7 @@ it("rejects invalid max_price and radius_m without sending requests or wiping va
 
   await waitFor(() => expect(screen.getByText("Places (9)")).toBeInTheDocument());
   fireEvent.click(screen.getByText("SYNTHETIC: U-District Noodle House"));
-  await waitFor(() => expect(screen.getByText(/Transit: 2/)).toBeInTheDocument());
+  await screen.findByText(/Within 500 m/);
   const callsAfterSelect = accessSpy.mock.calls.length;
 
   const priceInput = screen.getByLabelText("Max price ($)") as HTMLInputElement;
@@ -192,13 +186,13 @@ it("rejects invalid max_price and radius_m without sending requests or wiping va
   fireEvent.change(priceInput, { target: { value: "" } });
   expect(searchBtn.disabled).toBe(false);
 
-  const radiusInput = screen.getByLabelText("Accessibility radius (m)") as HTMLInputElement;
+  const radiusInput = screen.getByLabelText("Look for stops and parking within (m)") as HTMLInputElement;
   for (const badRadius of ["6000", "-1", "Infinity", "NaN"]) {
     fireEvent.change(radiusInput, { target: { value: badRadius } });
     expect(screen.getByText(/Enter a radius from 0 to 5000 m\./)).toBeInTheDocument();
   }
   // Previously loaded valid accessibility remains visible and no invalid request fired.
-  expect(screen.getByText(/Transit: 2/)).toBeInTheDocument();
+  expect(screen.getByText(/Within 500 m/)).toBeInTheDocument();
   await act(async () => {
     await new Promise((r) => setTimeout(r, 300));
   });
@@ -206,9 +200,9 @@ it("rejects invalid max_price and radius_m without sending requests or wiping va
 
   // Valid debounced radius triggers an accessibility update once debounce settles.
   fireEvent.change(radiusInput, { target: { value: "0" } });
-  await waitFor(() => expect(screen.getByText(/Radius: 0 meters/)).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByText(/Within 0 m/)).toBeInTheDocument());
 
-  fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+  fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
   await waitFor(() => expect(screen.getByText("Select a place to inspect details.")).toBeInTheDocument());
   expect(radiusInput.value).toBe("");
   expect(priceInput.value).toBe("");

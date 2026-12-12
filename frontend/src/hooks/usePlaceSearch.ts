@@ -110,6 +110,7 @@ export function usePlaceSearch(
     setParams,
     searchState,
     runSearch,
+    retrySearch: () => void runSearch(submittedParams.current),
     goToPage: (offset: number) => void runSearch({ ...submittedParams.current, offset }),
     resetSearch,
   };

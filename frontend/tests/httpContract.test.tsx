@@ -170,7 +170,8 @@ it("submits one complete cuisine token from the input without rewriting its disp
   const fetchImpl = renderHttpApp();
   await screen.findByText(place.name);
 
-  const input = screen.getByLabelText("Cuisine token");
+  await user.click(screen.getByText("More filters", { exact: true }));
+  const input = screen.getByLabelText("Cuisine");
   for (const [typed, expected] of [
     ["sushi", "sushi"], ["Dim  sum", "dim_sum"], ["dim_sum", "dim_sum"], ["sushi;japanese", "sushi;japanese"],
   ] as const) {
@@ -188,22 +189,27 @@ it("renders a legal PR #36 inspection and keeps legacy parking unavailable until
   const fetchImpl = renderHttpApp();
   await user.click(await screen.findByText(place.name));
 
+  await user.click(screen.getByText("Food inspections", { exact: true }));
   const history = within(screen.getByRole("region", { name: "Inspection history" }));
-  await history.findByText(/Events: 1/);
+  await history.findByText(/1 visit/);
   expect(history.getByText(INSPECTION_DISCLAIMER)).toBeInTheDocument();
 
+  const map = within(screen.getByRole("region", { name: "Seattle discovery map" }));
+  await user.click(map.getByRole("button", { name: "Getting there" }));
   const accessibilityPanel = within(screen.getByRole("region", { name: "Nearby facilities" }));
-  await accessibilityPanel.findByText(/Parking: 0/);
+  await accessibilityPanel.findByText("Parking", { exact: true });
   expect(accessibilityPanel.queryByRole("button", { name: /Legacy garage/ })).toBeNull();
-  expect(fetchImpl.mock.lastCall?.[0]).toMatch(/include_unverified_parking=false/);
+  expect(fetchImpl.mock.calls.some(([url]) => String(url).includes("include_unverified_parking=false"))).toBe(true);
 
-  const toggle = screen.getByLabelText(/Unverified SDOT\/OSM/);
+  await user.click(map.getByText("Map options", { exact: true }));
+  const toggle = map.getByLabelText("Parking that needs verification");
   await user.click(toggle);
-  const garage = await accessibilityPanel.findByRole("button", { name: /Legacy garage.*Unverified/ });
-  expect(fetchImpl.mock.lastCall?.[0]).toMatch(/include_unverified_parking=true/);
-  await user.click(garage);
+  const garage = await map.findByRole("button", { name: /Legacy garage.*Unverified/ });
+  expect(fetchImpl.mock.calls.some(([url]) => String(url).includes("include_unverified_parking=true"))).toBe(true);
+  garage.focus();
+  await user.keyboard("{Enter}");
   expect(garage).toHaveAttribute("aria-pressed", "true");
   await user.click(toggle);
-  await accessibilityPanel.findByText(/Parking: 0/);
-  expect(screen.queryByRole("button", { name: /Clear Selected Facility/ })).toBeNull();
+  await accessibilityPanel.findByText("Parking", { exact: true });
+  expect(screen.queryByRole("region", { name: "Selected travel option" })).toBeNull();
 });

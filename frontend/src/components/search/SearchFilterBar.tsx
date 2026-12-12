@@ -52,10 +52,8 @@ export function SearchFilterBar({
   params,
   accessibilityParams,
   isLoading,
-  parkingVisibility,
   onParamsChange,
   onAccessibilityParamsChange,
-  onParkingVisibilityChange,
   onSubmit,
   onReset,
 }: SearchFilterBarProps) {
@@ -266,19 +264,29 @@ export function SearchFilterBar({
         onSubmit();
       }}
     >
-      <div className="sal-search-grid">
+      <div className="sal-quick-search">
         <label className="sal-field">
-          <span>Search keyword</span>
+          <span className="sal-visually-hidden">Search places</span>
           <input
             type="search"
             name="keyword"
-            placeholder="Name, address, cuisine or category"
+            placeholder="Try sushi, noodles, or a place"
             value={params.keyword ?? ""}
             onChange={(event) =>
               onParamsChange({ ...params, keyword: event.target.value, offset: 0 })
             }
           />
         </label>
+        <button type="submit" className="sal-btn sal-btn--primary"
+          disabled={isLoading || priceError !== null || searchRadiusError !== null}>
+          {isLoading ? "Searching…" : "Search"}
+        </button>
+      </div>
+
+      <details className="sal-disclosure">
+        <summary>More filters{params.category || params.cuisine || params.max_price != null ||
+          params.origin_lat != null || params.max_distance_m != null ? " · options set" : ""}</summary>
+      <div className="sal-search-grid">
 
         <label className="sal-field">
           <span>Category</span>
@@ -303,7 +311,7 @@ export function SearchFilterBar({
         </label>
 
         <label className="sal-field">
-          <span>Cuisine token</span>
+          <span>Cuisine</span>
           <input
             type="text"
             name="cuisine"
@@ -338,7 +346,7 @@ export function SearchFilterBar({
         </p>
 
         <label className="sal-field">
-          <span>Travel mode</span>
+          <span>How you’ll get there</span>
           <select
             name="mode"
             value={accessibilityParams.mode ?? ""}
@@ -359,13 +367,13 @@ export function SearchFilterBar({
         </label>
 
         <label className="sal-field">
-          <span>Starting origin</span>
+          <span>Starting point</span>
           <select
             name="origin_preset"
             value={selectedPresetId(params.origin_lat, params.origin_lon)}
             onChange={(event) => handleOriginPresetChange(event.target.value)}
           >
-            <option value="">All Seattle (no origin)</option>
+            <option value="">Anywhere in Seattle</option>
             {UW_ORIGIN_PRESETS.map((preset) => (
               <option key={preset.id} value={preset.id}>
                 {preset.label}
@@ -375,14 +383,14 @@ export function SearchFilterBar({
             params.origin_lon != null &&
             selectedPresetId(params.origin_lat, params.origin_lon) === "custom" ? (
               <option value="custom">
-                Map point ({params.origin_lat.toFixed(4)}, {params.origin_lon.toFixed(4)})
+                Point chosen on the map
               </option>
             ) : null}
           </select>
         </label>
 
         <label className="sal-field">
-          <span>Search radius (m)</span>
+          <span>Distance from start (m)</span>
           <input
             type="text"
             inputMode="decimal"
@@ -401,7 +409,7 @@ export function SearchFilterBar({
         </label>
 
         <label className="sal-field">
-          <span>Accessibility radius (m)</span>
+          <span>Look for stops and parking within (m)</span>
           <input
             type="text"
             inputMode="decimal"
@@ -419,77 +427,12 @@ export function SearchFilterBar({
         </label>
 
         <div className="sal-actions">
-          <button
-            type="submit"
-            className="sal-btn sal-btn--primary"
-            disabled={
-              isLoading ||
-              priceError !== null ||
-              searchRadiusError !== null
-            }
-          >
-            {isLoading ? "Searching..." : "Search"}
-          </button>
           <button type="button" className="sal-btn" onClick={handleFormReset}>
-            Reset
+            Clear filters
           </button>
         </div>
       </div>
-
-      <div className="sal-toggles" aria-label="Shared mobility layer visibility">
-        <label>
-          <input
-            type="checkbox"
-            checked={parkingVisibility.showTransitAndBike}
-            onChange={(event) =>
-              onParkingVisibilityChange({
-                ...parkingVisibility,
-                showTransitAndBike: event.target.checked,
-              })
-            }
-          />{" "}
-          Transit &amp; Bike
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={parkingVisibility.showPublicPermissive}
-            onChange={(event) =>
-              onParkingVisibilityChange({
-                ...parkingVisibility,
-                showPublicPermissive: event.target.checked,
-              })
-            }
-          />{" "}
-          Public &amp; Permissive Parking
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={parkingVisibility.showRestrictedCustomer}
-            onChange={(event) =>
-              onParkingVisibilityChange({
-                ...parkingVisibility,
-                showRestrictedCustomer: event.target.checked,
-              })
-            }
-          />{" "}
-          Customer / Permit Parking
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={parkingVisibility.showUnverified}
-            onChange={(event) =>
-              onParkingVisibilityChange({
-                ...parkingVisibility,
-                showUnverified: event.target.checked,
-              })
-            }
-          />{" "}
-          Unverified SDOT/OSM (Verify signage)
-        </label>
-      </div>
+      </details>
     </form>
   );
 }

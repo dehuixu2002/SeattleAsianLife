@@ -110,6 +110,6 @@ From the repo root in another shell, with the dev and browser Python extras and 
 SEATTLEASIANLIFE_MOCK_UI_URL=http://127.0.0.1:5178 python -m pytest tests/browser/test_react_explorer.py
 ```
 
-The checks block external tiles and exercise origin selection, keyboard markers, parking visibility, and mobile panels at 320 and 390 pixels.
+The checks block external tiles and exercise origin selection, keyboard markers, parking visibility, and mobile panels at 320 and 390 pixels. The default explorer shows destinations. Select a place and choose **Getting there** to reveal nearby pins and **Map options**. The live visitor page omits diagnostic status. For development, use `/api/v1/data-status` directly.
 
 The entry point imports `leaflet/dist/leaflet.css`. Give `MapContainer` an explicit responsive height and call `invalidateSize()` after changing the size or revealing a hidden map. Preserve visible linked OpenStreetMap attribution when using its data or tiles. For the OSM community tile server use its HTTPS tile URL, allow the browser to send a referrer, respect cache headers, and avoid prefetch and bulk/offline downloads. Choose a tile provider whose usage terms suit the deployment. [Leaflet map reference](https://leafletjs.com/reference-1.9.4.html#map-invalidatesize) · [OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/) · [OpenStreetMap attribution](https://www.openstreetmap.org/copyright)

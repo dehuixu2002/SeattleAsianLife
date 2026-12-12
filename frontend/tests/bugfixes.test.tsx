@@ -11,17 +11,17 @@ describe("Cycle 3 frontend bugfix regressions", () => {
 
     await user.click(await screen.findByText("SYNTHETIC: U-District Noodle House"));
 
-    await waitFor(() => {
-      expect(screen.getByText(/Transit: 2 · Bike: 1 · Parking: 1/)).toBeInTheDocument();
-    });
+    await user.click(screen.getByText("Transit, biking and parking", { exact: true }));
+    const nearby = within(screen.getByRole("region", { name: "Nearby facilities" }));
+    await user.click(await nearby.findByText("Parking", { exact: true }));
 
     // Previously hidden by .slice(0, 3) because transit (2) + bike (1) took all 3 slots.
     expect(
-      within(screen.getByRole("region", { name: "Nearby facilities" }))
-        .getByRole("button", { name: /SYNTHETIC: U-District Public Lot A/i }),
+      nearby.getByRole("button", { name: /SYNTHETIC: U-District Public Lot A/i }),
     ).toBeInTheDocument();
 
     // Inspection event details are rendered instead of just the count.
+    await user.click(screen.getByText("Food inspections", { exact: true }));
     expect(screen.getByText(/2026-08-14/)).toBeInTheDocument();
     expect(screen.getByText(/Violations: 2/)).toBeInTheDocument();
   });
@@ -32,12 +32,13 @@ describe("Cycle 3 frontend bugfix regressions", () => {
 
     await waitFor(() => expect(screen.getByText("Places (9)")).toBeInTheDocument());
 
-    const radiusInput = screen.getByLabelText("Accessibility radius (m)");
+    await user.click(screen.getByText("More filters", { exact: true }));
+    const radiusInput = screen.getByLabelText("Look for stops and parking within (m)");
     fireEvent.change(radiusInput, { target: { value: "6000" } });
     expect(screen.getByText(/Enter a radius from 0 to 5000 m\./)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Search" })).toBeEnabled();
 
-    await user.type(screen.getByLabelText("Cuisine token"), "dim sum");
+    await user.type(screen.getByLabelText("Cuisine"), "dim sum");
     await user.click(screen.getByRole("button", { name: "Search" }));
 
     await waitFor(() => {
@@ -69,8 +70,9 @@ describe("Cycle 3 frontend bugfix regressions", () => {
     const directions = await detail.findByRole("link", { name: "Get directions" });
     expect(new URL((directions as HTMLAnchorElement).href).searchParams.get("destination"))
       .toContain("University Way");
+    await user.click(screen.getByText("Food inspections", { exact: true }));
     const history = within(screen.getByRole("region", { name: "Inspection history" }));
-    expect(await history.findByText(/Candidate match is uncertain/)).toBeInTheDocument();
+    expect(await history.findByText(/couldn’t verify that the available inspection records belong to this place/)).toBeInTheDocument();
     expect(history.queryByText(/2026-08-14/)).toBeNull();
   });
 });

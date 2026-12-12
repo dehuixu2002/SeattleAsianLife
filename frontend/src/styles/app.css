@@ -65,7 +65,7 @@ body {
   font-family: Georgia, serif;
   font-weight: 500;
   letter-spacing: -0.03em;
-  font-size: 2rem;
+  font-size: clamp(1.8rem, 3vw, 2.55rem);
 }
 
 .sal-header--uw .sal-subtitle {
@@ -90,7 +90,6 @@ body {
 
 .sal-header h1 {
   margin: 0;
-  font-size: 1.5rem;
 }
 
 .sal-subtitle {
@@ -99,23 +98,13 @@ body {
   font-size: 0.9rem;
 }
 
-.sal-banner {
-  border: 1px solid var(--warn-border);
-  background: var(--warn-bg);
+.sal-sample-notice {
+  margin: 0 0 0.6rem;
+  padding: 0.45rem 0.75rem;
   border-radius: 8px;
-  padding: 0.65rem 0.9rem;
-  margin-bottom: 1rem;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.875rem;
-}
-
-.sal-banner--live {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  background: var(--warn-bg);
+  color: var(--text);
+  font-size: 0.85rem;
 }
 
 .sal-search-bar {
@@ -131,6 +120,81 @@ body {
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 0.65rem;
   align-items: end;
+  margin-top: 0.7rem;
+}
+
+.sal-quick-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.45rem;
+}
+
+.sal-disclosure {
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  margin-top: 0.55rem;
+}
+
+.sal-disclosure summary,
+.sal-detail-disclosure summary,
+.sal-facility-group summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.sal-detail-disclosure {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+}
+
+.sal-detail-disclosure > section {
+  border: 0;
+  padding: 0;
+}
+
+.sal-detail-disclosure[open] > summary {
+  margin-bottom: 0.55rem;
+}
+
+.sal-facility-group {
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.sal-facility-group summary span {
+  padding-inline-start: 0.4rem;
+  color: var(--text-muted);
+}
+
+.sal-facility-list {
+  display: grid;
+  gap: 0.32rem;
+  margin-top: 0.5rem;
+  max-height: 16rem;
+  overflow-y: auto;
+}
+
+.sal-selection-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.sal-directions {
+  display: inline-block;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.sal-back-results {
+  align-self: flex-start;
+}
+
+.sal-map-options .sal-toggles {
+  margin-top: 0.4rem;
 }
 
 .sal-field {
@@ -193,6 +257,13 @@ body {
   min-width: 0;
 }
 
+@media (min-width: 851px) {
+  .sal-explorer-sidebar[data-view="details"] #explorer-results,
+  .sal-explorer-sidebar:not([data-view="details"]) #explorer-details {
+    display: none;
+  }
+}
+
 .sal-explorer-navigation {
   display: none;
 }
@@ -202,7 +273,7 @@ body {
 }
 
 .sal-explorer-sidebar .sal-scroll-list {
-  max-height: min(48dvh, 30rem);
+  max-height: min(60dvh, 36rem);
 }
 
 .sal-map-warning {
@@ -242,7 +313,7 @@ body {
 
 .sal-map-canvas {
   width: 100%;
-  height: clamp(430px, calc(100dvh - 236px), 850px);
+  height: clamp(450px, calc(100dvh - 210px), 850px);
   border-radius: 10px;
   border: 1px solid #cdbbd5;
   background: var(--surface-muted);

@@ -117,6 +117,10 @@ export function MapView({
   selectedFacilityId,
   radiusM,
   visibleFacilities,
+  showNearby,
+  onToggleNearby,
+  parkingVisibility,
+  onParkingVisibilityChange,
   originCoords,
   onSelectPlace,
   onSelectFacility,
@@ -193,7 +197,7 @@ export function MapView({
   return (
     <section className="sal-panel sal-map-panel" aria-label="Seattle discovery map">
       <div className="sal-map-toolbar">
-        <h2>Interactive Seattle Map</h2>
+        <h2>Explore Seattle</h2>
         <div className="sal-actions">
           {onSelectOrigin ? (
             <button
@@ -206,7 +210,7 @@ export function MapView({
                 setPickingOrigin((previous) => !previous);
               }}
             >
-              {pickingOrigin ? "Cancel picking" : "Choose starting point on map"}
+              {pickingOrigin ? "Cancel" : "Set starting point"}
             </button>
           ) : null}
           {pickingOrigin ? (
@@ -220,13 +224,39 @@ export function MapView({
           {pagePoints.length > 0 || originCoords ? (
             <button type="button" className="sal-btn"
               onClick={() => { if (map.current) fitResults(map.current, pagePoints, originCoords); }}>
-              Show results on map
+              Fit places
+            </button>
+          ) : null}
+          {selectedPlaceId ? (
+            <button type="button" className="sal-btn" aria-pressed={showNearby} onClick={onToggleNearby}>
+              Getting there
             </button>
           ) : null}
         </div>
       </div>
       {pickingOrigin ? (
         <p className="sal-muted" role="status">Click the map to set your starting point. Press Escape to cancel.</p>
+      ) : null}
+      {showNearby && selectedPlaceId ? (
+        <details className="sal-disclosure sal-map-options">
+          <summary>Map options</summary>
+          <div className="sal-toggles">
+            {([
+              ["showTransitAndBike", "Transit and bike racks"],
+              ["showPublicPermissive", "Public parking"],
+              ["showRestrictedCustomer", "Customer and permit parking"],
+              ["showUnverified", "Parking that needs verification"],
+            ] as const).map(([key, label]) => (
+              <label key={key}>
+                <input type="checkbox" checked={parkingVisibility[key]}
+                  onChange={(event) => onParkingVisibilityChange({
+                    ...parkingVisibility, [key]: event.target.checked,
+                  })} />
+                {label}
+              </label>
+            ))}
+          </div>
+        </details>
       ) : null}
       <div className={pickingOrigin ? "sal-map-frame sal-map-frame--picking" : "sal-map-frame"}>
         <MapContainer ref={map} center={SEATTLE_CENTER} zoom={12} className="sal-map-canvas">
@@ -238,7 +268,7 @@ export function MapView({
           />
           <MapViewport points={pagePoints} origin={originCoords} selected={selectedPosition}
             onPick={pickingOrigin ? pickOrigin : undefined} />
-          {selectedPosition ? (
+          {selectedPosition && showNearby ? (
             <Circle center={selectedPosition} radius={radiusM}
               pathOptions={{ color: "#553377", weight: 1.5, fillOpacity: 0.09, interactive: false }} />
           ) : null}
@@ -248,9 +278,9 @@ export function MapView({
               <strong>Starting point</strong>
             </MapPin>
           ) : null}
-          {drawFacilities(visibleFacilities.transit, "transit")}
-          {drawFacilities(visibleFacilities.bicycleParking, "bike")}
-          {drawFacilities(visibleFacilities.carParking, "parking")}
+          {showNearby ? drawFacilities(visibleFacilities.transit, "transit") : null}
+          {showNearby ? drawFacilities(visibleFacilities.bicycleParking, "bike") : null}
+          {showNearby ? drawFacilities(visibleFacilities.carParking, "parking") : null}
           {mappedPlaces.map(({ place, position }) => (
             <MapPin
               key={place.place_id}
@@ -272,19 +302,27 @@ export function MapView({
       {basemapUnavailable ? (
         <p className="sal-map-warning" role="status">Map tiles unavailable. Pins and results are still available.</p>
       ) : null}
-      <div className="sal-map-legend" aria-label="Map marker legend">
-        {Object.entries(PIN_TYPES).filter(([kind]) => originCoords || kind !== "origin")
+      <details className="sal-disclosure sal-map-key">
+        <summary>Map key</summary>
+        <div className="sal-map-legend">
+        {Object.entries(PIN_TYPES).filter(([kind]) => {
+          if (kind === "origin") return Boolean(originCoords);
+          if (kind === "selected") return Boolean(selectedPosition);
+          return showNearby || kind === "place";
+        })
           .map(([kind, [symbol, name]]) => (
             <span className="sal-legend-item" key={kind}>
               <span aria-hidden="true" className={`sal-map-pin sal-map-pin--${kind}`}>{symbol}</span>
               {kind === "origin" && originCoords
-                ? `Origin (${originCoords[0].toFixed(4)}, ${originCoords[1].toFixed(4)})` : name}
+                ? "Chosen starting point" : name}
             </span>
           ))}
-      </div>
-      <p className="sal-visually-hidden">
-        Mappable places: {mapPlaces.length} · Selected place: <code>{selectedPlaceId ?? "none"}</code>
-        {" "}· Selected facility: <code>{selectedFacilityId ?? "none"}</code>
+        </div>
+      </details>
+      <p className="sal-visually-hidden" role="status">
+        {selectedOnPage ? `Selected ${selectedOnPage.place.name}`
+          : selectedPlace?.place_id === selectedPlaceId && selectedPlace
+            ? `Selected ${selectedPlace.name}` : "No place selected"}
       </p>
     </section>
   );

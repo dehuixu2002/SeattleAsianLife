@@ -18,6 +18,7 @@ export function SearchResultsList({
   selectedPlaceId,
   onSelectPlace,
   onPageChange,
+  onRetry,
 }: SearchResultsListProps) {
   if (searchState.status === "loading" && !searchState.data) {
     return (
@@ -33,8 +34,8 @@ export function SearchResultsList({
       <section className="sal-panel" aria-label="Search results">
         <h2>Places</h2>
         <div className="sal-alert" role="alert">
-          <strong>Search failed ({searchState.error.code}):</strong>{" "}
-          {searchState.error.message}
+          Search is temporarily unavailable.
+          <button type="button" className="sal-btn" onClick={onRetry}>Try again</button>
         </div>
       </section>
     );
@@ -55,7 +56,7 @@ export function SearchResultsList({
       <section className="sal-panel" aria-label="Search results">
         <h2>Places</h2>
         <div className="sal-alert" role="alert">
-          {result.message ?? (result.status === "invalid_origin" ? "Origin coordinates are invalid." : "Search failed.")}
+          {result.status === "invalid_origin" ? "Choose a different starting point." : "Search couldn’t be completed."}
         </div>
       </section>
     );
@@ -75,7 +76,7 @@ export function SearchResultsList({
       ) : null}
       {result.places.length === 0 ? (
         <p className="sal-muted">
-          {result.message ?? "No places matched your filters."}
+          No places found. Try another search or loosen your filters.
         </p>
       ) : (
         <ul className="sal-list sal-scroll-list">
@@ -98,28 +99,13 @@ export function SearchResultsList({
                   </div>
                   <div className="sal-muted">
                     <span className="sal-badge">{place.category}</span>
-                    {place.cuisine ? (
-                      <span>{place.cuisine}</span>
-                    ) : (
-                      <span>No cuisine tag</span>
-                    )}
-                    {" · "}
-                    <span>
-                      {place.price !== null && place.price !== undefined
-                        ? `$${place.price.toFixed(0)} est.`
-                        : "Price unavailable"}
-                    </span>
+                    {place.cuisine ? ` ${place.cuisine.replaceAll(";", " · ").replaceAll("_", " ")}` : ""}
+                    {place.price != null ? ` · ~$${place.price.toFixed(0)}` : ""}
                   </div>
                   <div className="sal-muted">
-                    {place.address ?? place.city ?? "Address unavailable"}
+                    {place.address ?? place.city}
                     {place.distance_m !== null && place.distance_m !== undefined
                       ? ` · ${formatDistance(place.distance_m)}`
-                      : ""}
-                    {place.latitude === null ||
-                    place.latitude === undefined ||
-                    place.longitude === null ||
-                    place.longitude === undefined
-                      ? " · Missing coordinates"
                       : ""}
                   </div>
                 </button>

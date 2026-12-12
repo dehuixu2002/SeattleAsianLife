@@ -3,23 +3,13 @@ import type { AsyncState } from "./common";
 import type { InspectionHistoryResult } from "./inspections";
 import type { PlaceDetailSummary, PlaceSearchRecord, SearchPlacesParams, SearchResult } from "./places";
 import type { VisibleFacilities } from "./parkingPolicy";
-import type { DataStatusResponse } from "./system";
-
-/** Shared component props for David's shell/search/results components. */
-export interface DemoModeBannerProps {
-  apiMode: "mock" | "live";
-  dataStatusState: AsyncState<DataStatusResponse>;
-  onRefreshStatus?: () => void;
-}
 
 export interface SearchFilterBarProps {
   params: SearchPlacesParams;
   accessibilityParams: AccessibilityQueryParams;
   isLoading: boolean;
-  parkingVisibility: ParkingLayerVisibility;
   onParamsChange: (next: SearchPlacesParams) => void;
   onAccessibilityParamsChange: (next: AccessibilityQueryParams) => void;
-  onParkingVisibilityChange: (next: ParkingLayerVisibility) => void;
   onSubmit: () => void;
   onReset: () => void;
 }
@@ -29,6 +19,7 @@ export interface SearchResultsListProps {
   selectedPlaceId: string | null;
   onSelectPlace: (placeId: string | null) => void;
   onPageChange: (offset: number) => void;
+  onRetry: () => void;
 }
 
 /** Place and facility selection shared by the map and results panels. */
@@ -39,6 +30,10 @@ export interface MapViewProps {
   selectedFacilityId: string | null;
   radiusM: number;
   visibleFacilities: VisibleFacilities;
+  showNearby: boolean;
+  onToggleNearby: () => void;
+  parkingVisibility: ParkingLayerVisibility;
+  onParkingVisibilityChange: (next: ParkingLayerVisibility) => void;
   originCoords?: [number, number] | null;
   onSelectPlace: (placeId: string | null) => void;
   onSelectFacility: (facilityId: string | null) => void;
@@ -70,7 +65,5 @@ export interface NearbyFacilitiesProps {
 export interface ParkingPanelProps {
   visibleFacilities: VisibleFacilities;
   selectedFacilityId: string | null;
-  parkingVisibility: ParkingLayerVisibility;
-  onParkingVisibilityChange: (next: ParkingLayerVisibility) => void;
   onSelectFacility: (facilityId: string | null) => void;
 }
