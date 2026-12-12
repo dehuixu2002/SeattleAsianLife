@@ -45,6 +45,13 @@ The individual snapshot environment variables remain available for offline devel
 Production inputs and generated outputs stay in gitignored directories.
 See [Data sources and releases](../DATA_SOURCES.md) for redistribution terms.
 
+The place and parking acquisition CLIs include small, cited curation lists in
+`examples/curation/`. Use `--curation` to supply a replacement list.
+Parking evidence checks the facility ID and expected name. Conditional access
+goes into the opt-in layer and conflicting records stay subject to review.
+Conditional prices appear as variable. The parking detail links to an operator
+when a reviewed row has an evidence URL.
+
 ## Data integration
 
 - **Places.** Set `SEATTLEASIANLIFE_PLACES_MANIFEST` to a published `places.manifest.json` (using `place_snapshots.load_place_snapshot`) to preserve verified checksums, `retrieved_at`, `snapshot_timestamp`, `license`, and `attribution` in `/api/v1/data-status`; `SEATTLEASIANLIFE_PLACES_CSV` remains supported for canonical offline CSV fixtures. API search delegates directly to `search.search_places`, including multi-valued semicolon cuisine tokens from PR #34.

@@ -8,7 +8,12 @@ from pathlib import Path
 
 from SeattleAsianLife.models import DataLoadError
 from SeattleAsianLife.osm_places import DEFAULT_PBF
-from SeattleAsianLife.parking_enrichment import extract_osm_parking, resolve_offstreet_parking
+from SeattleAsianLife.parking_enrichment import (
+    extract_osm_parking,
+    load_parking_curation,
+    resolve_offstreet_parking,
+)
+from SeattleAsianLife.place_snapshots import sha256_file
 from SeattleAsianLife.transportation_data import load_transportation_snapshot
 
 
@@ -19,6 +24,10 @@ def main() -> None:
     parser.add_argument("--download", action="store_true")
     parser.add_argument("--expected-sha256")
     parser.add_argument("--sdot-manifest", type=Path)
+    parser.add_argument(
+        "--curation", type=Path,
+        default=Path(__file__).with_name("curation") / "seattle_parking.json",
+    )
     parser.add_argument("--output-dir", type=Path, default=Path("data/processed/parking"))
     args = parser.parse_args()
 
@@ -43,11 +52,18 @@ def main() -> None:
         }
         if args.sdot_manifest is not None:
             sdot_raw, _ = load_transportation_snapshot(args.sdot_manifest, "seattle_offstreet")
-            clean_df, review_df = resolve_offstreet_parking(sdot_raw, osm_records)
+            curation = load_parking_curation(args.curation)
+            clean_df, review_df = resolve_offstreet_parking(
+                sdot_raw, osm_records, curation=curation,
+            )
             clean_df.to_csv(args.output_dir / "offstreet_parking_v2.csv", index=False)
             review_df.to_csv(args.output_dir / "offstreet_parking_review.csv", index=False)
             summary["resolved_clean_count"] = len(clean_df)
             summary["resolved_review_count"] = len(review_df)
+            summary["curation_sha256"] = sha256_file(args.curation)
+            summary["manually_verified_count"] = int(
+                clean_df["verification_status"].eq("manually_verified").sum()
+            )
         print(json.dumps(summary, indent=2))
     except DataLoadError as exc:
         parser.exit(1, str(exc) + "\n")

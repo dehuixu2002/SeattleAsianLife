@@ -2,6 +2,16 @@ import type { AccessibilitySummary, NearbyFacilityRecord, ParkingLayerVisibility
 
 type ParkingGroup = "public" | "restricted" | "unverified";
 
+export function parkingPrice(facility: NearbyFacilityRecord): string {
+  if (facility.source_provenance?.price_conditions) return "Price varies. Check posted rates.";
+  const rate = facility.parking_rate?.trim();
+  if (rate && !/^(yes|no)$/i.test(rate)) return rate;
+  if (facility.pricing_status === "paid") return "Paid parking · amount not listed";
+  if (facility.pricing_status === "free") return "Free parking";
+  if (facility.pricing_status === "free_with_validation") return "Free with validation";
+  return "Parking price not listed";
+}
+
 export function parkingGroup(facility: NearbyFacilityRecord): ParkingGroup | null {
   const { access_status: access, verification_status: verification } = facility;
   if (access === "private" || access === "prohibited") return null;

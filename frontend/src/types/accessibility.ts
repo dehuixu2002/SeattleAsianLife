@@ -13,6 +13,10 @@ export interface ParkingSourceProvenance {
   osm_id?: string | null;
   sdot_updated_at?: string | null;
   osm_updated_at?: string | null;
+  access_conditions?: string | null;
+  price_conditions?: string | null;
+  verification_url?: string | null;
+  verified_at?: string | null;
   notes?: string | null;
 }
 

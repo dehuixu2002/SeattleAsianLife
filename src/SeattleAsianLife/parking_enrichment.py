@@ -7,9 +7,11 @@ import math
 import re
 import unicodedata
 from collections import defaultdict
+from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import pandas as pd
 
@@ -80,6 +82,13 @@ _OSM_ACCESS_MAP = {
     "no": "prohibited",
     "prohibited": "prohibited",
 }
+
+_CONDITIONAL_ACCESS_TAGS = (
+    "access:conditional", "vehicle:conditional", "motor_vehicle:conditional",
+    "motorcar:conditional",
+)
+_CONDITIONAL_PRICE_TAGS = ("fee:conditional", "charge:conditional")
+_CONDITION_FIELDS = ("access_conditions", "price_conditions")
 
 
 def _text(value: Any) -> str | None:
@@ -174,6 +183,19 @@ def map_osm_pricing_status(fee_tag: Any) -> str:
     return "unknown"
 
 
+def _conditions(row: dict, tags: dict, keys: tuple[str, ...]) -> str | None:
+    findings = []
+    for key in keys:
+        if condition := _first_text(row.get(key), tags.get(key)):
+            findings.append(f"{key}={condition}")
+    return " | ".join(findings) or None
+
+
+def _osm_rate(value: Any) -> str | None:
+    rate = _text(value)
+    return rate if rate and rate.casefold() not in {"yes", "no"} else None
+
+
 def _osm_dependencies():
     try:
         import osmium
@@ -253,7 +275,7 @@ def extract_osm_parking(
                 "pricing_status": map_osm_pricing_status(tags.get("fee")),
                 "capacity": _parse_capacity(tags.get("capacity")),
                 "operating_hours": _text(tags.get("opening_hours")),
-                "parking_rate": _text(tags.get("charge") or tags.get("fee")),
+                "parking_rate": _osm_rate(tags.get("charge")),
                 "updated_at": str(obj.timestamp),
                 "osm_tags": tags,
                 "_polygon": area_geom,
@@ -449,9 +471,70 @@ def _normalize_sdot_input(sdot_raw: pd.DataFrame) -> list[dict[str, Any]]:
     return rows
 
 
+def load_parking_curation(path: Path) -> dict[str, dict[str, str]]:
+    """Load operator-confirmed decisions keyed by the exact normalized facility ID."""
+    fields = {
+        "expected_name", "verification_url", "verified_at", "access_status",
+        "pricing_status", "parking_rate", "restrictions", "address",
+    }
+    reviewed_access = {"public", "permissive", "customers", "permit", "unknown"}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError("Expected an object keyed by facility ID")
+        for facility_id, entry in data.items():
+            if not facility_id.strip() or not isinstance(entry, dict) or set(entry) != fields:
+                raise ValueError(f"Missing or unexpected fields for {facility_id}")
+            if not all(isinstance(value, str) and value.strip() for value in entry.values()):
+                raise ValueError(f"Evidence fields must be nonempty strings for {facility_id}")
+            url = urlsplit(entry["verification_url"])
+            if url.scheme != "https" or not url.hostname:
+                raise ValueError(f"Expected an HTTPS evidence URL for {facility_id}")
+            if date.fromisoformat(entry["verified_at"]).isoformat() != entry["verified_at"]:
+                raise ValueError(f"Expected an ISO verification date for {facility_id}")
+            if entry["access_status"] not in reviewed_access:
+                raise ValueError(f"Invalid reviewed parking access for {facility_id}")
+            if entry["pricing_status"] not in {"paid", "free_with_validation", "free", "unknown"}:
+                raise ValueError(f"Invalid reviewed parking pricing for {facility_id}")
+        return data
+    except (OSError, ValueError) as exc:
+        raise DataLoadError(f"Cannot read parking evidence {path}: {exc}") from exc
+
+
+def _apply_parking_curation(
+    rows: list[dict[str, Any]], evidence: dict[str, dict[str, str]],
+) -> list[dict[str, str]]:
+    by_id = {row["facility_id"]: row for row in rows}
+    skipped = []
+    for facility_id, entry in evidence.items():
+        row = by_id.get(facility_id)
+        if not row or _norm(row["name"]) != _norm(entry["expected_name"]):
+            skipped.append({
+                "facility_id": facility_id, "review_reason": "curation_identity_mismatch",
+            })
+            continue
+        provenance = json.loads(row["source_provenance"])
+        if row["conflict_details"] or provenance.get("access_conditions"):
+            skipped.append({
+                "facility_id": facility_id, "review_reason": "curation_source_conflict",
+            })
+            continue
+        provenance.update({key: entry[key] for key in ("verification_url", "verified_at")})
+        row.update({
+            key: entry[key] for key in (
+                "access_status", "pricing_status", "parking_rate", "restrictions", "address",
+            )
+        })
+        row["verification_status"] = "manually_verified"
+        row["source_provenance"] = json.dumps(provenance, sort_keys=True)
+    return skipped
+
+
 def resolve_offstreet_parking(
     sdot_raw: pd.DataFrame,
     osm_candidates: list[dict[str, Any]] | pd.DataFrame,
+    *,
+    curation: dict[str, dict[str, str]] | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Conservatively resolve SDOT off-street rows against offline OSM parking features.
 
@@ -526,6 +609,10 @@ def resolve_offstreet_parking(
         )
         if all(tag is None for tag in (general, motorcar, motor_vehicle, vehicle)):
             access = _text(osm.get("access_status")) or access
+        access_conditions = _conditions(osm, tags, _CONDITIONAL_ACCESS_TAGS)
+        price_conditions = _conditions(osm, tags, _CONDITIONAL_PRICE_TAGS)
+        if access_conditions and access not in {"private", "prohibited"}:
+            access = "unknown"
         item = {
             **osm,
             "_idx": idx,
@@ -534,8 +621,15 @@ def resolve_offstreet_parking(
             "facility_type": _text(osm.get("facility_type"))
             or map_osm_parking_type(osm.get("parking")),
             "access_status": access,
-            "pricing_status": _text(osm.get("pricing_status"))
-            or map_osm_pricing_status(osm.get("fee")),
+            "access_conditions": access_conditions,
+            "price_conditions": price_conditions,
+            "pricing_status": "unknown" if price_conditions else (
+                _text(osm.get("pricing_status"))
+                or map_osm_pricing_status(_first_text(osm.get("fee"), tags.get("fee")))
+            ),
+            "parking_rate": None if price_conditions else _osm_rate(
+                _first_text(osm.get("charge"), tags.get("charge"), osm.get("parking_rate"))
+            ),
             "capacity": _parse_capacity(osm.get("capacity")),
         }
         valid_osm.append(item)
@@ -569,6 +663,7 @@ def resolve_offstreet_parking(
         ftype = sdot["facility_type"]
         access = "unknown"
         pricing = sdot["pricing_status"]
+        rate = sdot["parking_rate"]
         capacity = sdot["capacity"]
         verification = (
             "source_verified" if ftype != "offstreet_parking_unknown" else "unverified"
@@ -581,6 +676,7 @@ def resolve_offstreet_parking(
             provenance["osm_id"] = osm["source_id"]
             provenance["osm_updated_at"] = osm.get("updated_at")
             provenance["notes"] = f"Matched via {basis}"
+            provenance.update({key: osm[key] for key in _CONDITION_FIELDS if osm[key]})
 
             if len(osm_to_sdot[oi]) > 1:
                 conflicts["collision"] = {
@@ -602,9 +698,16 @@ def resolve_offstreet_parking(
                 conflicts["facility_type"] = {"sdot": ftype, "osm": osm["facility_type"]}
 
             access = osm["access_status"]
-            if pricing == "unknown":
+            if osm["price_conditions"]:
+                pricing, rate = "unknown", None
+            elif pricing == "unknown":
                 pricing = osm["pricing_status"]
-            verification = "conflict_flagged" if conflicts else "cross_source_matched"
+                rate = osm["parking_rate"]
+            verification = (
+                "conflict_flagged" if conflicts else
+                "unverified" if osm["access_conditions"] else
+                "cross_source_matched"
+            )
         elif len(links) > 1:
             for oi, _ in links:
                 matched_osm_indices.add(oi)
@@ -657,7 +760,7 @@ def resolve_offstreet_parking(
                 "longitude": sdot["longitude"],
                 "address": sdot.get("address"),
                 "capacity": capacity,
-                "parking_rate": sdot.get("parking_rate"),
+                "parking_rate": rate,
                 "operating_hours": sdot.get("operating_hours"),
                 "restrictions": sdot.get("restrictions"),
                 "route_ids": None,
@@ -682,6 +785,7 @@ def resolve_offstreet_parking(
             "osm_id": osm["source_id"],
             "osm_updated_at": osm.get("updated_at"),
         }
+        provenance.update({key: osm[key] for key in _CONDITION_FIELDS if osm[key]})
         verification = (
             "source_verified"
             if osm["facility_type"] != "offstreet_parking_unknown"
@@ -712,6 +816,8 @@ def resolve_offstreet_parking(
             }
         )
 
+    if curation:
+        review_rows.extend(_apply_parking_curation(clean_rows, curation))
     clean_df = pd.DataFrame(clean_rows, columns=PARKING_V2_COLUMNS, dtype=object).astype(
         PARKING_V2_DTYPES
     )

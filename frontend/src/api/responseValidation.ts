@@ -75,6 +75,8 @@ const inspectionSummary: Check = (value) => fields(value, {
 const parkingProvenance: Check = (value) => fields(value, {}, {
   sdot_object_id: nullable(string), sdot_buslic_id: nullable(string), osm_id: nullable(string),
   sdot_updated_at: nullable(string), osm_updated_at: nullable(string),
+  access_conditions: nullable(string), price_conditions: nullable(string),
+  verification_url: nullable(string), verified_at: nullable(string),
   notes: nullable(string),
 });
 const nearbyFacility: Check = (value) => fields(value, {

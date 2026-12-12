@@ -26,6 +26,7 @@ const event = {
   business_name: "SYNTHETIC: U-DISTRICT NOODLE HOUSE",
   inspection_date: "2026-08-14",
   inspection_result: "Satisfactory",
+  inspection_closed_business: "Yes",
   source,
   zip_code: "98105",
   inspection_score: 10,
@@ -49,7 +50,8 @@ const legacyGarage = {
   source_id: "synthetic-garage",
   distance_m: 25,
   capacity: 30,
-  parking_rate: null,
+  parking_rate: "yes",
+  pricing_status: "paid",
 };
 const accessibility = {
   place_id: placeId, status: "available", radius_m: 500,
@@ -192,6 +194,7 @@ it("renders a legal PR #36 inspection and keeps legacy parking unavailable until
   await user.click(screen.getByText("Food inspections", { exact: true }));
   const history = within(screen.getByRole("region", { name: "Inspection history" }));
   await history.findByText(/1 visit/);
+  expect(history.getByText("Closed at this inspection")).toBeVisible();
   expect(history.getByText(INSPECTION_DISCLAIMER)).toBeInTheDocument();
 
   const map = within(screen.getByRole("region", { name: "Seattle discovery map" }));
@@ -209,6 +212,8 @@ it("renders a legal PR #36 inspection and keeps legacy parking unavailable until
   garage.focus();
   await user.keyboard("{Enter}");
   expect(garage).toHaveAttribute("aria-pressed", "true");
+  const selected = within(screen.getByRole("region", { name: "Selected travel option" }));
+  expect(selected.getByText("Paid parking · amount not listed")).toBeVisible();
   await user.click(toggle);
   await accessibilityPanel.findByText("Parking", { exact: true });
   expect(screen.queryByRole("region", { name: "Selected travel option" })).toBeNull();

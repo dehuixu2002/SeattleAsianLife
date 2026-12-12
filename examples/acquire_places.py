@@ -69,7 +69,10 @@ def main() -> None:
     parser.add_argument("--pbf", type=Path, default=DEFAULT_PBF)
     parser.add_argument("--download", action="store_true")
     parser.add_argument("--expected-sha256")
-    parser.add_argument("--curation", type=Path)
+    parser.add_argument(
+        "--curation", type=Path,
+        default=Path(__file__).with_name("curation") / "seattle_places.json",
+    )
     parser.add_argument("--output-dir", type=Path, default=Path("data/processed/places"))
     args = parser.parse_args()
     try:

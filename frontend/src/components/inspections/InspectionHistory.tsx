@@ -53,6 +53,9 @@ export function InspectionHistory({
                     {` · Violations: ${event.violations.length}`}
                     {event.source ? ` · Source: ${event.source}` : ""}
                   </div>
+                  {event.inspection_closed_business?.trim().toLowerCase() === "yes" ? (
+                    <p className="sal-badge sal-badge--error">Closed at this inspection</p>
+                  ) : null}
                   {event.violations.length > 0 ? (
                     <ul className="sal-list">
                       {event.violations.map((v, idx) => (

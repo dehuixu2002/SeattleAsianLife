@@ -1,5 +1,6 @@
 import {
   parkingGroup,
+  parkingPrice,
   type NearbyFacilitiesProps,
   type NearbyFacilityRecord,
 } from "../../types";
@@ -40,7 +41,7 @@ export function NearbyFacilities({
           {facility.route_ids ? ` · Routes ${facility.route_ids}` : ""}
           {access ? ` · ${access}` : ""}
           {parking && parkingGroup(facility) === "unverified" ? " · Check signs before parking" : ""}
-          {parking ? ` · ${facility.parking_rate ?? "Price not listed"}` : ""}
+          {parking ? ` · ${parkingPrice(facility)}` : ""}
         </div>
       </button>
     );

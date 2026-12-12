@@ -1,7 +1,7 @@
 import { divIcon, latLngBounds, type LatLngTuple, type LeafletEventHandlerFnMap, type Map, type Marker as LeafletMarker } from "leaflet";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Circle, MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from "react-leaflet";
-import { parkingGroup, type MapViewProps, type NearbyFacilityRecord } from "../../types";
+import { parkingGroup, parkingPrice, type MapViewProps, type NearbyFacilityRecord } from "../../types";
 import { TransitCredit } from "../common/DataSources";
 
 const SEATTLE_CENTER: LatLngTuple = [47.6559, -122.3095];
@@ -189,7 +189,7 @@ export function MapView({
         >
           <strong>{facility.name}</strong>
           <div>{PIN_TYPES[kind][1]} · {Math.round(facility.distance_m)} m straight-line</div>
-          {layer === "parking" ? <div>Rate: {facility.parking_rate ?? "Unknown"}</div> : null}
+          {layer === "parking" ? <div>{parkingPrice(facility)}</div> : null}
           {facility.capacity != null ? <div>Static capacity: {facility.capacity}</div> : null}
         </MapPin>
       );

@@ -496,6 +496,10 @@ class ParkingSourceProvenance(TypedDict, total=False):
     osm_id: str | None
     sdot_updated_at: str | None
     osm_updated_at: str | None
+    access_conditions: str | None
+    price_conditions: str | None
+    verification_url: str | None
+    verified_at: str | None
     notes: str | None
 
 

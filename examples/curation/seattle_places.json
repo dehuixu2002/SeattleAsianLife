@@ -1,0 +1,14 @@
+{
+  "osm:node/1730800437": {
+    "decision": "include",
+    "expected_name": "Uwajimaya",
+    "reference_url": "https://www.uwajimaya.com/visit/seattle/",
+    "reason": "The Seattle flagship is an Asian grocery at 600 5th Avenue South."
+  },
+  "osm:node/2965374552": {
+    "decision": "include",
+    "expected_name": "Wing Luke Museum",
+    "reference_url": "https://www.wingluke.org/visit",
+    "reason": "The museum covers Asian American and Pacific Islander history and culture at 719 South King Street."
+  }
+}

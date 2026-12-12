@@ -1,0 +1,32 @@
+{
+  "osm_parking:osm:way/50779390": {
+    "expected_name": "Central Plaza Garage (C01–C06)",
+    "verification_url": "https://transportation.uw.edu/park/visitor/self-serve",
+    "verified_at": "2026-12-12",
+    "access_status": "public",
+    "pricing_status": "paid",
+    "parking_rate": "$5/hour or $21.50/day at standard self-serve rates",
+    "restrictions": "Visitor self-serve parking is on C02, C03 and C04. Pay with PayByPhone. Evening, Saturday and event rates can differ.",
+    "address": "Central Plaza Garage, 15th Avenue NE and NE 41st Street"
+  },
+  "osm_parking:osm:way/746508593": {
+    "expected_name": "N01",
+    "verification_url": "https://www.burkemuseum.org/visit/directions-and-parking",
+    "verified_at": "2026-12-12",
+    "access_status": "unknown",
+    "pricing_status": "paid",
+    "parking_rate": "Paid visitor parking before the announced change. Check UW rates.",
+    "restrictions": "General public parking ends January 15, 2027. Four accessible stalls remain available on a first-come basis.",
+    "address": "Burke Museum, 17th Avenue NE and NE 45th Street"
+  },
+  "osm_parking:osm:way/360439967": {
+    "expected_name": "Uwajimaya Village Parking Lot",
+    "verification_url": "https://www.uwajimaya.com/faq/",
+    "verified_at": "2026-12-12",
+    "access_status": "permissive",
+    "pricing_status": "free_with_validation",
+    "parking_rate": "Paid parking. Up to 2 hours free with a $20 purchase and merchant validation.",
+    "restrictions": "Use the Uwajimaya Village surface lot and bring your ticket to the merchant for validation.",
+    "address": "714 6th Avenue South"
+  }
+}
