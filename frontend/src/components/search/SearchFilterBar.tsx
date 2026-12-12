@@ -47,7 +47,6 @@ function parseFiniteNonNegative(
   return { ok: true, value: numeric };
 }
 
-/** Foundation search & layer-toggle bar owned by David Xu (`dehuixu2002`). */
 export function SearchFilterBar({
   params,
   accessibilityParams,
@@ -270,7 +269,7 @@ export function SearchFilterBar({
           <input
             type="search"
             name="keyword"
-            placeholder="Try sushi, noodles, or a place"
+            placeholder="Try sushi or noodles"
             value={params.keyword ?? ""}
             onChange={(event) =>
               onParamsChange({ ...params, keyword: event.target.value, offset: 0 })

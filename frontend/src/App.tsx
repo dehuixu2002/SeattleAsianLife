@@ -20,7 +20,7 @@ export interface AppProps {
 }
 
 const EXPLORER_PANELS = [
-  ["filters", "Filters"], ["results", "Results"], ["details", "Details"],
+  ["results", "Places"], ["details", "Place details"],
 ] as const;
 type ExplorerPanel = (typeof EXPLORER_PANELS)[number][0];
 
@@ -60,6 +60,7 @@ export function App({ apiClient }: AppProps) {
   const placeExcluded = completedSearch && !paging && selectedPlaceId !== null &&
     !searchState.data?.places.some((place) => place.place_id === selectedPlaceId);
   const activePlaceId = placeExcluded ? null : selectedPlaceId;
+  const activePanel = activePlaceId ? panel : "results";
 
   const { detailState, inspectionState, reload: reloadDetail } = usePlaceDetail(client, activePlaceId);
   const { accessibilityState, reload: reloadAccessibility } = usePlaceAccessibility(
@@ -193,10 +194,25 @@ export function App({ apiClient }: AppProps) {
       ) : null}
 
       <main className="sal-layout">
-        <nav className="sal-explorer-navigation" aria-label="Explorer panels">
+        <SearchFilterBar
+          params={params}
+          accessibilityParams={accessibilityParams}
+          isLoading={searchState.status === "loading"}
+          onParamsChange={setParams}
+          onAccessibilityParamsChange={setAccessibilityParams}
+          onSubmit={() => {
+            setPaging(false);
+            void runSearch();
+            setPanel("results");
+            focusNarrowPanel("results");
+          }}
+          onReset={handleReset}
+        />
+        <nav className="sal-explorer-navigation" aria-label="Browse places">
           {EXPLORER_PANELS.map(([id, label]) => (
             <button type="button" className="sal-btn" key={id}
-              aria-controls={`explorer-${id}`} aria-pressed={panel === id}
+              aria-controls={`explorer-${id}`} aria-pressed={activePanel === id}
+              disabled={id === "details" && !activePlaceId}
               onClick={() => {
                 setPanel(id);
                 focusNarrowPanel(id);
@@ -221,26 +237,9 @@ export function App({ apiClient }: AppProps) {
           onSelectFacility={handleSelectFacility}
           onSelectOrigin={handleSelectOrigin}
         />
-        <div className="sal-stack sal-explorer-sidebar" data-view={panel}>
-          <div id="explorer-filters" className="sal-explorer-panel"
-            data-current={panel === "filters"} tabIndex={-1}>
-            <SearchFilterBar
-              params={params}
-              accessibilityParams={accessibilityParams}
-              isLoading={searchState.status === "loading"}
-              onParamsChange={setParams}
-              onAccessibilityParamsChange={setAccessibilityParams}
-              onSubmit={() => {
-                setPaging(false);
-                void runSearch();
-                setPanel("results");
-                focusNarrowPanel("results");
-              }}
-              onReset={handleReset}
-            />
-          </div>
+        <div className="sal-stack sal-explorer-sidebar">
           <div id="explorer-results" className="sal-explorer-panel"
-            data-current={panel === "results"} tabIndex={-1}>
+            data-current={activePanel === "results"} tabIndex={-1}>
             <SearchResultsList
               searchState={searchState}
               onRetry={retrySearch}
@@ -256,7 +255,7 @@ export function App({ apiClient }: AppProps) {
             />
           </div>
           <div id="explorer-details" className="sal-explorer-panel sal-stack"
-            data-current={panel === "details"} tabIndex={-1}>
+            data-current={activePanel === "details"} tabIndex={-1}>
             {activePlaceId ? (
               <button type="button" className="sal-btn sal-back-results" onClick={() => {
                 setPanel("results");
