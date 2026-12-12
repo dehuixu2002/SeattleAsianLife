@@ -94,6 +94,21 @@ export function usePlaceSearch(
     void runSearch(resetParams);
   }, [runSearch]);
 
+  const applyExternalResult = useCallback(
+    (nextParams: SearchPlacesParams, result: SearchResult) => {
+      abortRef.current?.abort();
+      submittedParams.current = nextParams;
+      setParams(nextParams);
+      setSearchState({
+        status: "success",
+        data: result,
+        error: null,
+        lastUpdatedAt: new Date().toISOString(),
+      });
+    },
+    [],
+  );
+
   useEffect(() => {
     if (autoLoad) {
       void runSearch(initialParams);
@@ -110,6 +125,7 @@ export function usePlaceSearch(
     setParams,
     searchState,
     runSearch,
+    applyExternalResult,
     goToPage: (offset: number) => void runSearch({ ...submittedParams.current, offset }),
     resetSearch,
   };

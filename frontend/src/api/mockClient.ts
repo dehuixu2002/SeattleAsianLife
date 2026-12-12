@@ -17,6 +17,13 @@ import {
   type CategoryAvailability,
   type AccessibilityQueryParams,
   type AccessibilitySummary,
+  type AiFacilityEvidence,
+  type AiOriginId,
+  type AiParsedFilters,
+  type AiPreferenceMode,
+  type AiRelaxationOption,
+  type AiSearchRequest,
+  type AiSearchResponse,
   type DataStatusResponse,
   type HealthStatusResponse,
   type InspectionHistoryResult,
@@ -457,5 +464,318 @@ export class MockPlacesApiClient implements PlacesApiClient {
   ): Promise<DataStatusResponse> {
     assertNotAborted(options.signal);
     return SYNTHETIC_DATA_STATUS;
+  }
+
+  async aiSearch(
+    request: AiSearchRequest,
+    options: ApiRequestOptions = {},
+  ): Promise<AiSearchResponse> {
+    assertNotAborted(options.signal);
+    const started = performance.now();
+    const rawQuery = request.query.trim();
+    const lower = rawQuery.toLowerCase();
+    const isZh = /[\u4e00-\u9fff]/.test(rawQuery);
+    const prev = request.previous_filters ?? null;
+
+    const cuisineMap: Array<[RegExp, string]> = [
+      [/寿司|sushi/, "sushi"],
+      [/点心|早茶|dim[\s_-]*sum/, "dim_sum"],
+      [/拉面|ramen/, "ramen"],
+      [/河粉|pho\b/, "pho"],
+      [/奶茶|boba|bubble[\s_-]*tea/, "bubble_tea"],
+      [/火锅|hot[\s_-]*pot/, "hotpot"],
+      [/面条|面|noodles?/, "noodles"],
+      [/中餐|chinese/, "chinese"],
+      [/日料|japanese/, "japanese"],
+      [/韩餐|korean/, "korean"],
+      [/泰餐|thai/, "thai"],
+    ];
+    let cuisine: string | null = prev?.cuisine ?? null;
+    for (const [pattern, token] of cuisineMap) {
+      if (pattern.test(lower)) {
+        cuisine = token;
+        break;
+      }
+    }
+
+    let max_price: number | null = prev?.max_price ?? null;
+    const priceMatch = rawQuery.match(/\$\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(?:美元|刀|块)/i);
+    if (priceMatch) {
+      max_price = Number(priceMatch[1] ?? priceMatch[2]);
+    }
+
+    let max_distance_m: number | null = prev?.max_distance_m ?? null;
+    const kmMatch = rawQuery.match(/(\d+(?:\.\d+)?)\s*(?:公里|km)\b/i);
+    const mMatch = rawQuery.match(/(\d+(?:\.\d+)?)\s*(?:米|m)\b/i);
+    if (kmMatch?.[1]) {
+      max_distance_m = Math.min(50_000, Number(kmMatch[1]) * 1000);
+    } else if (mMatch?.[1]) {
+      max_distance_m = Math.min(50_000, Number(mMatch[1]));
+    }
+
+    let origin_id: AiOriginId = prev?.origin_id ?? request.origin_context.active_origin_id;
+    if (/我附近|near\s*me|my\s*location/.test(lower)) {
+      origin_id = "device_location";
+    } else if (/uw|华大|red\s*square/.test(lower)) {
+      origin_id = "uw-red-square";
+    }
+
+    let facility_preference: AiPreferenceMode | null = prev?.facility_preference ?? null;
+    if (/自行车|单车|bike|bicycle|cycling/.test(lower)) {
+      facility_preference = "cycling";
+    } else if (/公交|轻轨|transit|bus|rail/.test(lower)) {
+      facility_preference = "transit";
+    } else if (/停车|车位|parking|driving/.test(lower)) {
+      facility_preference = "driving";
+    }
+
+    const parsed_filters: AiParsedFilters = {
+      keyword: prev?.keyword ?? null,
+      category: prev?.category ?? null,
+      cuisine,
+      max_price,
+      origin_id,
+      max_distance_m: origin_id === "none" ? null : max_distance_m,
+      facility_preference,
+      accessibility_radius_m: prev?.accessibility_radius_m ?? 500,
+    };
+
+    const unverifiable_notices: string[] = [];
+    if (/走路|步行|\d+\s*(?:分钟|min)/i.test(lower)) {
+      unverifiable_notices.push(
+        isZh
+          ? "无法按步行/驾车分钟数筛选：当前仅支持直线米数距离。"
+          : "Walking/travel minutes cannot be verified from straight-line distance.",
+      );
+    }
+    if (/空车位|保证.*车位|free\s*parking|guaranteed/i.test(lower)) {
+      unverifiable_notices.push(
+        isZh
+          ? "无法保证实时免费空车位：停车数据仅反映静态位置与政策。"
+          : "Live free parking occupancy cannot be guaranteed from static inventory.",
+      );
+    }
+
+    const resolveOrigin = (
+      id: AiOriginId,
+    ): { coords: [number, number] | null; label: string | null; needsLocation: boolean } => {
+      if (id === "uw-red-square") {
+        return { coords: [47.6559, -122.3095], label: "UW Red Square", needsLocation: false };
+      }
+      if (id === "uw-allen") {
+        return { coords: [47.6533, -122.3059], label: "UW Paul G. Allen Center", needsLocation: false };
+      }
+      if (id === "uw-odegaard") {
+        return { coords: [47.6564, -122.3104], label: "UW Odegaard Library", needsLocation: false };
+      }
+      if (id === "uw-hub") {
+        return { coords: [47.6555, -122.3051], label: "UW HUB", needsLocation: false };
+      }
+      if (id === "device_location") {
+        const exec = request.execution_origin;
+        if (request.origin_context.has_device_location && exec?.device_lat != null && exec?.device_lon != null) {
+          return {
+            coords: [exec.device_lat, exec.device_lon],
+            label: `My location (${exec.device_lat.toFixed(4)}, ${exec.device_lon.toFixed(4)})`,
+            needsLocation: false,
+          };
+        }
+        return { coords: null, label: "Current location (not set)", needsLocation: true };
+      }
+      if (id === "map_point") {
+        const exec = request.execution_origin;
+        if (request.origin_context.has_map_origin && exec?.map_lat != null && exec?.map_lon != null) {
+          return {
+            coords: [exec.map_lat, exec.map_lon],
+            label: `Map point (${exec.map_lat.toFixed(4)}, ${exec.map_lon.toFixed(4)})`,
+            needsLocation: false,
+          };
+        }
+        return { coords: null, label: "Map point (not set)", needsLocation: true };
+      }
+      return { coords: null, label: null, needsLocation: false };
+    };
+
+    const resolved = resolveOrigin(parsed_filters.origin_id);
+    if (resolved.needsLocation) {
+      return {
+        status: "needs_location",
+        parsed_filters,
+        search_result: null,
+        explanation: isZh
+          ? "你请求在「我附近」搜索，但尚未获取设备定位。请先点击 Locate me 或在地图上选点。"
+          : "Near-me search requested without device location. Click Locate me or pick a point on the map.",
+        facility_evidence: [],
+        relaxations: [],
+        warnings: [],
+        unverifiable_notices,
+        missing_location_options: ["locate_me", "pick_on_map"],
+        origin_label: resolved.label,
+        trace: {
+          model: "mock-ai-parser",
+          tools_called: [],
+          tool_calls_used: 0,
+          max_tool_calls: 8,
+          duration_ms: performance.now() - started,
+          error_type: null,
+        },
+        error_message: null,
+      };
+    }
+
+    const search_result = await this.searchPlaces(
+      {
+        keyword: parsed_filters.keyword ?? undefined,
+        category: parsed_filters.category ?? undefined,
+        cuisine: parsed_filters.cuisine ?? undefined,
+        max_price: parsed_filters.max_price ?? undefined,
+        origin_lat: resolved.coords?.[0] ?? null,
+        origin_lon: resolved.coords?.[1] ?? null,
+        max_distance_m: parsed_filters.max_distance_m ?? undefined,
+      },
+      options,
+    );
+
+    const tools_called = ["search_places"];
+    const facility_evidence: AiFacilityEvidence[] = [];
+    if (parsed_filters.facility_preference && search_result.places.length > 0) {
+      const top = search_result.places.slice(0, 3);
+      const pref = parsed_filters.facility_preference;
+      const summaries = await Promise.all(
+        top.map((place) => {
+          tools_called.push(`get_destination_accessibility:${place.place_id}`);
+          return this.getPlaceAccessibility(
+            place.place_id,
+            {
+              mode: pref,
+              radius_m: parsed_filters.accessibility_radius_m,
+              include_restricted_parking: request.include_restricted_parking,
+              include_unverified_parking: request.include_unverified_parking,
+            },
+            options,
+          );
+        }),
+      );
+      top.forEach((place, idx) => {
+        const acc = summaries[idx]!;
+        const list =
+          pref === "cycling"
+            ? acc.bicycle_parking
+            : pref === "transit"
+              ? acc.transit_stops
+              : acc.car_parking;
+        const catKey =
+          pref === "cycling"
+            ? "bicycle_parking"
+            : pref === "transit"
+              ? "transit"
+              : "car_parking";
+        const catStatus = acc.source_availability?.[catKey]?.status ?? acc.status;
+        const evidence_status =
+          list.length > 0
+            ? "confirmed"
+            : catStatus === "not_loaded" || catStatus === "error" || acc.status === "error"
+              ? "source_error"
+              : "unknown";
+        facility_evidence.push({
+          place_id: place.place_id,
+          place_name: place.name,
+          preference: pref,
+          evidence_status,
+          matched_count: list.length,
+          nearest_distance_m: list[0]?.distance_m ?? null,
+          facility_names: list.slice(0, 3).map((item) => item.name),
+          category_status: catStatus,
+          summary:
+            evidence_status === "confirmed"
+              ? `Confirmed ${list.length} nearby facilities.`
+              : evidence_status === "source_error"
+                ? `Source unavailable (${catStatus}).`
+                : "No matching facilities found nearby.",
+          accessibility: acc,
+        });
+      });
+    }
+
+    const relaxations: AiRelaxationOption[] = [];
+    if (search_result.total_count === 0) {
+      if (parsed_filters.max_distance_m != null && parsed_filters.max_distance_m < 50_000) {
+        const wider = Math.min(50_000, Math.max(parsed_filters.max_distance_m * 2, 2000));
+        const res = await this.searchPlaces(
+          {
+            cuisine: parsed_filters.cuisine ?? undefined,
+            max_price: parsed_filters.max_price ?? undefined,
+            origin_lat: resolved.coords?.[0] ?? null,
+            origin_lon: resolved.coords?.[1] ?? null,
+            max_distance_m: wider,
+          },
+          options,
+        );
+        if (res.total_count > 0) {
+          relaxations.push({
+            id: "widen-radius",
+            label: isZh
+              ? `放宽搜索半径至 ${wider} m（可多找到 ${res.total_count} 家）`
+              : `Widen radius to ${wider} m (+${res.total_count} places found)`,
+            changed_field: "max_distance_m",
+            extra_count: res.total_count,
+            filters: { ...parsed_filters, max_distance_m: wider },
+          });
+        }
+      }
+      if (relaxations.length < 2 && parsed_filters.max_price != null) {
+        const higher = Math.max(parsed_filters.max_price + 10, parsed_filters.max_price * 1.5);
+        const res = await this.searchPlaces(
+          {
+            cuisine: parsed_filters.cuisine ?? undefined,
+            max_price: higher,
+            origin_lat: resolved.coords?.[0] ?? null,
+            origin_lon: resolved.coords?.[1] ?? null,
+            max_distance_m: parsed_filters.max_distance_m ?? undefined,
+          },
+          options,
+        );
+        if (res.total_count > 0) {
+          relaxations.push({
+            id: "raise-budget",
+            label: isZh
+              ? `放宽预算至 $${higher}（可多找到 ${res.total_count} 家）`
+              : `Raise max price to $${higher} (+${res.total_count} places found)`,
+            changed_field: "max_price",
+            extra_count: res.total_count,
+            filters: { ...parsed_filters, max_price: higher },
+          });
+        }
+      }
+    }
+
+    return {
+      status: search_result.total_count > 0 ? "ok" : "empty",
+      parsed_filters,
+      search_result,
+      explanation:
+        search_result.total_count > 0
+          ? isZh
+            ? `共找到 ${search_result.total_count} 家符合条件的地点。`
+            : `Found ${search_result.total_count} matching places.`
+          : isZh
+            ? "未找到符合全部严格条件的地点，可选择下方单条件放宽备选。"
+            : "Found 0 matching places under strict constraints.",
+      facility_evidence,
+      relaxations,
+      warnings: [],
+      unverifiable_notices,
+      missing_location_options: [],
+      origin_label: resolved.label,
+      trace: {
+        model: "mock-ai-parser",
+        tools_called,
+        tool_calls_used: tools_called.length,
+        max_tool_calls: 8,
+        duration_ms: performance.now() - started,
+        error_type: null,
+      },
+      error_message: null,
+    };
   }
 }

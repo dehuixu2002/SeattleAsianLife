@@ -215,3 +215,113 @@ class DataStatus(WireModel):
     sources: list[Dataset]
     caveat: str
     generated_at: str
+
+
+AiOriginId = Literal[
+    "none",
+    "uw-red-square",
+    "uw-allen",
+    "uw-odegaard",
+    "uw-hub",
+    "device_location",
+    "map_point",
+]
+AiPreferenceMode = Literal["cycling", "transit", "driving"]
+
+
+class AiFilterDraftInput(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
+
+    keyword: str | None = None
+    category: PlaceCategory | None = None
+    cuisine: str | None = None
+    max_price: float | None = Field(default=None, ge=0)
+    origin_id: AiOriginId = "none"
+    max_distance_m: float | None = Field(default=None, ge=0, le=50_000)
+    facility_preference: AiPreferenceMode | None = None
+    accessibility_radius_m: float = Field(default=500.0, ge=0, le=5_000)
+
+
+class AiOriginContext(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
+
+    active_origin_id: AiOriginId = "none"
+    active_origin_label: str | None = None
+    has_device_location: bool = False
+    has_map_origin: bool = False
+
+
+class AiExecutionOrigin(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
+
+    device_lat: float | None = Field(default=None, ge=-90, le=90)
+    device_lon: float | None = Field(default=None, ge=-180, le=180)
+    map_lat: float | None = Field(default=None, ge=-90, le=90)
+    map_lon: float | None = Field(default=None, ge=-180, le=180)
+
+
+class AiSearchRequest(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
+
+    query: str = Field(..., min_length=1, max_length=1_000)
+    origin_context: AiOriginContext = Field(default_factory=AiOriginContext)
+    execution_origin: AiExecutionOrigin | None = None
+    previous_filters: AiFilterDraftInput | None = None
+    include_restricted_parking: bool = True
+    include_unverified_parking: bool = False
+
+
+class AiParsedFilters(WireModel):
+    keyword: str | None = None
+    category: PlaceCategory | None = None
+    cuisine: str | None = None
+    max_price: float | None = None
+    origin_id: AiOriginId = "none"
+    max_distance_m: float | None = None
+    facility_preference: AiPreferenceMode | None = None
+    accessibility_radius_m: float = 500.0
+
+
+class AiFacilityEvidence(WireModel):
+    place_id: str
+    place_name: str
+    preference: AiPreferenceMode
+    evidence_status: Literal["confirmed", "unknown", "source_error"]
+    matched_count: NonNegativeInt
+    nearest_distance_m: float | None = None
+    facility_names: list[str]
+    category_status: CategoryAvailabilityStatus | AccessibilityStatus
+    summary: str
+    accessibility: Accessibility | None = None
+
+
+class AiRelaxationOption(WireModel):
+    id: str
+    label: str
+    changed_field: str
+    extra_count: NonNegativeInt
+    filters: AiParsedFilters
+
+
+class AiTraceSummary(WireModel):
+    model: str | None = None
+    tools_called: list[str]
+    tool_calls_used: NonNegativeInt
+    max_tool_calls: NonNegativeInt
+    duration_ms: float
+    error_type: str | None = None
+
+
+class AiSearchResponse(WireModel):
+    status: Literal["ok", "empty", "needs_location", "model_error", "validation_error"]
+    parsed_filters: AiParsedFilters
+    search_result: PlaceSearch | None = None
+    explanation: str
+    facility_evidence: list[AiFacilityEvidence]
+    relaxations: list[AiRelaxationOption]
+    warnings: list[str]
+    unverifiable_notices: list[str]
+    missing_location_options: list[Literal["locate_me", "pick_on_map"]]
+    origin_label: str | None = None
+    trace: AiTraceSummary
+    error_message: str | None = None

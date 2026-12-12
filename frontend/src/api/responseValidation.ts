@@ -1,9 +1,11 @@
 import {
   AVAILABILITY_CATEGORIES,
   DATA_SOURCE_KEYS,
+  PLACE_CATEGORIES,
   PROPOSED_PARKING_FACILITY_TYPES,
   TRANSPORTATION_MODES,
   type AccessibilitySummary,
+  type AiSearchResponse,
   type DataStatusResponse,
   type HealthStatusResponse,
   type InspectionHistoryResult,
@@ -159,4 +161,80 @@ export function isDataStatusResponse(value: unknown): value is DataStatusRespons
       last_updated: nullable(string), note: nullable(string),
     }, { retrieved_at: nullable(string), license: nullable(string), attribution: nullable(string) })),
   });
+}
+
+const aiParsedFiltersCheck: Check = (value) =>
+  fields(value, {
+    keyword: nullable(string),
+    category: nullable(oneOf(...PLACE_CATEGORIES)),
+    cuisine: nullable(string),
+    max_price: nullable(number),
+    origin_id: oneOf(
+      "none",
+      "uw-red-square",
+      "uw-allen",
+      "uw-odegaard",
+      "uw-hub",
+      "device_location",
+      "map_point",
+    ),
+    max_distance_m: nullable(number),
+    facility_preference: nullable(oneOf("cycling", "transit", "driving")),
+    accessibility_radius_m: number,
+  });
+
+const aiFacilityEvidenceCheck: Check = (value) =>
+  fields(
+    value,
+    {
+      place_id: string,
+      place_name: string,
+      preference: oneOf("cycling", "transit", "driving"),
+      evidence_status: oneOf("confirmed", "unknown", "source_error"),
+      matched_count: nonnegativeInteger,
+      nearest_distance_m: nullable(number),
+      facility_names: array(string),
+      category_status: oneOf("available", "empty", "not_loaded", "error", "invalid_coordinates", "unavailable"),
+      summary: string,
+    },
+    { accessibility: nullable(isAccessibilitySummary) },
+  );
+
+const aiRelaxationCheck: Check = (value) =>
+  fields(value, {
+    id: string,
+    label: string,
+    changed_field: string,
+    extra_count: nonnegativeInteger,
+    filters: aiParsedFiltersCheck,
+  });
+
+const aiTraceCheck: Check = (value) =>
+  fields(value, {
+    model: nullable(string),
+    tools_called: array(string),
+    tool_calls_used: nonnegativeInteger,
+    max_tool_calls: nonnegativeInteger,
+    duration_ms: number,
+    error_type: nullable(string),
+  });
+
+export function isAiSearchResponse(value: unknown): value is AiSearchResponse {
+  return fields(
+    value,
+    {
+      status: oneOf("ok", "empty", "needs_location", "model_error", "validation_error"),
+      parsed_filters: aiParsedFiltersCheck,
+      search_result: nullable(isSearchResult),
+      explanation: string,
+      facility_evidence: array(aiFacilityEvidenceCheck),
+      relaxations: array(aiRelaxationCheck),
+      warnings: array(string),
+      unverifiable_notices: array(string),
+      missing_location_options: array(oneOf("locate_me", "pick_on_map")),
+      origin_label: nullable(string),
+      trace: aiTraceCheck,
+      error_message: nullable(string),
+    },
+  );
 }

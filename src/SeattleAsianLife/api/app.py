@@ -1,6 +1,5 @@
 """FastAPI application entry point and v1 routes."""
 
-import json
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -15,14 +14,17 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from SeattleAsianLife import __version__
-from SeattleAsianLife.accessibility import _STATIC_NOTICE, get_destination_accessibility
+from SeattleAsianLife.ai_search import ModelClient, run_ai_search
 from SeattleAsianLife.models import INSPECTION_DISCLAIMER, PlaceSearchRecord
 from SeattleAsianLife.search import search_places
 
+from .accessibility_service import compute_place_accessibility
 from .dependencies import DATASET_LABELS, SnapshotStore, load_snapshots
 from .schemas import (
     Accessibility,
     AccessibilityQuery,
+    AiSearchRequest,
+    AiSearchResponse,
     Dataset,
     DataStatus,
     ErrorEnvelope,
@@ -77,28 +79,6 @@ def _lookup_place(store: SnapshotStore, place_id: str) -> PlaceSearchRecord:
     return result["places"][0]
 
 
-def _decode_json_object(value: object) -> dict | None:
-    if value is None or isinstance(value, dict):
-        return value
-    if not isinstance(value, str) or not value.strip():
-        return None
-    try:
-        parsed = json.loads(value)
-    except ValueError:
-        return None
-    return parsed if isinstance(parsed, dict) else None
-
-
-def _normalize_facility_payload(facility: dict) -> dict:
-    if "source_provenance" not in facility and "conflict_details" not in facility:
-        return facility
-    normalized = dict(facility)
-    for json_field in ("source_provenance", "conflict_details"):
-        if json_field in normalized:
-            normalized[json_field] = _decode_json_object(normalized[json_field])
-    return normalized
-
-
 def _missing_inspection(place_id: str) -> dict:
     return {
         "place_id": place_id, "status": "unavailable", "match_status": "unmatched",
@@ -114,12 +94,17 @@ def _snapshot_store(request: Request) -> SnapshotStore:
 Store = Annotated[SnapshotStore, Depends(_snapshot_store)]
 
 
-def create_app(snapshot_loader: Callable[[], SnapshotStore] = load_snapshots) -> FastAPI:
+def create_app(
+    snapshot_loader: Callable[[], SnapshotStore] = load_snapshots,
+    *,
+    ai_model_client: ModelClient | None = None,
+) -> FastAPI:
     """Create an API backed by a cached snapshot loader, injectable for offline tests."""
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
         application.state.snapshots = snapshot_loader()
+        application.state.ai_model_client = ai_model_client
         yield
 
     application = FastAPI(title="SeattleAsianLife", version="1.0.0", lifespan=lifespan)
@@ -131,8 +116,8 @@ def create_app(snapshot_loader: Callable[[], SnapshotStore] = load_snapshots) ->
             "http://127.0.0.1:4173",
             "http://localhost:4173",
         ],
-        allow_methods=["GET"],
-        allow_headers=["Accept"],
+        allow_methods=["GET", "POST"],
+        allow_headers=["Accept", "Content-Type"],
     )
 
     @application.exception_handler(ApiError)
@@ -223,60 +208,23 @@ def create_app(snapshot_loader: Callable[[], SnapshotStore] = load_snapshots) ->
         place_id: str, query: Annotated[AccessibilityQuery, Query()], store: Store,
     ) -> dict:
         place = _lookup_place(store, place_id)
-        result = get_destination_accessibility(
-            place_id, (place.get("latitude"), place.get("longitude")), store.facilities,
-            mode=query.mode, radius_m=query.radius_m, source_statuses=store.source_availability,
+        return compute_place_accessibility(
+            store,
+            place,
+            mode=query.mode,
+            radius_m=query.radius_m,
+            include_restricted_parking=query.include_restricted_parking,
+            include_unverified_parking=query.include_unverified_parking,
         )
-        result["transit_stops"] = [
-            _normalize_facility_payload(facility) for facility in result["transit_stops"]
-        ]
-        result["bicycle_parking"] = [
-            _normalize_facility_payload(facility) for facility in result["bicycle_parking"]
-        ]
-        eligible_parking = []
-        for facility in result["car_parking"]:
-            access = facility.get("access_status")
-            verification = facility.get("verification_status")
-            if access in ("private", "prohibited"):
-                continue
-            if not query.include_restricted_parking and access in ("customers", "permit"):
-                continue
-            is_unverified = (
-                not access
-                or access == "unknown"
-                or not verification
-                or verification in ("unverified", "conflict_flagged")
-            )
-            if is_unverified and not query.include_unverified_parking:
-                continue
-            eligible_parking.append(_normalize_facility_payload(facility))
 
-        original_parking_count = len(result["car_parking"])
-        result["car_parking"] = eligible_parking
-        if len(eligible_parking) != original_parking_count:
-            if eligible_parking:
-                parking_message = None
-            elif query.include_unverified_parking:
-                parking_message = "No eligible nearby car parking matches the current filters."
-            else:
-                parking_message = "Unverified or legacy parking requires opt-in."
-            if parking := result.get("source_availability", {}).get("car_parking"):
-                parking.update(
-                    status="available" if eligible_parking else "empty",
-                    nearby_count=len(eligible_parking),
-                    message=parking_message,
-                )
-            if not (result["transit_stops"] or result["bicycle_parking"] or eligible_parking):
-                result.update(status="empty", message="No eligible nearby facilities.")
-            elif not (result["bicycle_parking"] or eligible_parking) and isinstance(
-                result.get("message"), str
-            ):
-                cleaned = result["message"].replace(_STATIC_NOTICE, "").strip()
-                if cleaned:
-                    result["message"] = cleaned
-                else:
-                    result.pop("message", None)
-        return dict(result)
+    @application.post(
+        "/api/v1/ai-search",
+        response_model=AiSearchResponse,
+        responses=invalid_query,
+    )
+    def ai_search(payload: AiSearchRequest, request: Request, store: Store) -> AiSearchResponse:
+        client: ModelClient | None = getattr(request.app.state, "ai_model_client", None)
+        return run_ai_search(store, payload, model_client=client)
 
     @application.get("/api/v1/health", response_model=Health)
     def health(store: Store) -> Health:

@@ -1,6 +1,8 @@
 import type {
   AccessibilityQueryParams,
   AccessibilitySummary,
+  AiSearchRequest,
+  AiSearchResponse,
   DataStatusResponse,
   HealthStatusResponse,
   InspectionHistoryResult,
@@ -35,4 +37,8 @@ export interface PlacesApiClient {
   ): Promise<AccessibilitySummary>;
   getHealth(options?: ApiRequestOptions): Promise<HealthStatusResponse>;
   getDataStatus(options?: ApiRequestOptions): Promise<DataStatusResponse>;
+  aiSearch?(
+    request: AiSearchRequest,
+    options?: ApiRequestOptions,
+  ): Promise<AiSearchResponse>;
 }

@@ -7,8 +7,10 @@ import { InspectionHistoryPlaceholder } from "./components/inspections/Inspectio
 import { MapViewPlaceholder } from "./components/map/MapViewPlaceholder";
 import { ParkingControlsPlaceholder } from "./components/parking/ParkingControlsPlaceholder";
 import { SearchResultsList } from "./components/results/SearchResultsList";
+import { AiSearchPanel } from "./components/search/AiSearchPanel";
 import { SearchFilterBar, UW_ORIGIN_PRESETS } from "./components/search/SearchFilterBar";
 import {
+  useAiSearch,
   useDataStatus,
   useGeolocationOrigin,
   usePlaceAccessibility,
@@ -19,6 +21,9 @@ import {
   DEFAULT_PARKING_LAYER_VISIBILITY,
   getVisibleFacilities,
   type AccessibilityQueryParams,
+  type AiOriginId,
+  type AiParsedFilters,
+  type AiRelaxationOption,
   type OriginSource,
   type ParkingLayerVisibility,
   type SearchPlacesParams,
@@ -41,11 +46,27 @@ export function App({ apiClient }: AppProps) {
   const [parkingVisibility, setParkingVisibility] =
     useState<ParkingLayerVisibility>(DEFAULT_PARKING_LAYER_VISIBILITY);
 
-  const { params, setParams, searchState, runSearch, goToPage, resetSearch } =
-    usePlaceSearch(client);
+  const {
+    params,
+    setParams,
+    searchState,
+    runSearch,
+    applyExternalResult,
+    goToPage,
+    resetSearch,
+  } = usePlaceSearch(client);
+  const {
+    aiState,
+    submitAiSearch,
+    updateDraftFilters,
+    markRelaxationApplied,
+    clearAiSearch,
+  } = useAiSearch(client);
   const [accessibilityParams, setAccessibilityParams] =
     useState<AccessibilityQueryParams>({});
   const [originSource, setOriginSource] = useState<OriginSource>("none");
+  const [deviceCoords, setDeviceCoords] = useState<[number, number] | null>(null);
+  const [mapCoords, setMapCoords] = useState<[number, number] | null>(null);
   const {
     geolocationState,
     locate,
@@ -106,7 +127,10 @@ export function App({ apiClient }: AppProps) {
 
   const handleReset = () => {
     clearGeolocationStatus();
+    clearAiSearch();
     setOriginSource("none");
+    setDeviceCoords(null);
+    setMapCoords(null);
     setSelectedPlaceId(null);
     setSelectedFacilityId(null);
     setAccessibilityParams({});
@@ -125,6 +149,7 @@ export function App({ apiClient }: AppProps) {
 
   const handleSelectOrigin = (lat: number, lon: number) => {
     cancelGeolocation();
+    setMapCoords([lat, lon]);
     setOriginSource("map");
     const nextParams = {
       ...latestParamsRef.current,
@@ -152,6 +177,7 @@ export function App({ apiClient }: AppProps) {
 
   const handleLocateMe = () => {
     locate((lat, lon) => {
+      setDeviceCoords([lat, lon]);
       setOriginSource("device");
       const nextParams = {
         ...latestParamsRef.current,
@@ -185,6 +211,115 @@ export function App({ apiClient }: AppProps) {
     if (preset) return preset.label;
     return `Map point (${originCoords[0].toFixed(4)}, ${originCoords[1].toFixed(4)})`;
   }, [originCoords, originSource]);
+
+  const activeOriginId: AiOriginId = useMemo(() => {
+    if (!originCoords) return "none";
+    if (originSource === "device") return "device_location";
+    if (originSource === "map") return "map_point";
+    const preset = UW_ORIGIN_PRESETS.find(
+      (item) =>
+        Math.abs(item.lat - originCoords[0]) < 1e-6 &&
+        Math.abs(item.lon - originCoords[1]) < 1e-6,
+    );
+    return (preset?.id as AiOriginId | undefined) ?? "map_point";
+  }, [originCoords, originSource]);
+
+  const mapAiFiltersToSearchState = useCallback(
+    (filters: AiParsedFilters): {
+      nextParams: SearchPlacesParams;
+      nextOriginSource: OriginSource;
+      nextAccessibility: AccessibilityQueryParams;
+    } => {
+      let origin_lat: number | null = null;
+      let origin_lon: number | null = null;
+      let nextOriginSource: OriginSource = "none";
+
+      if (filters.origin_id === "device_location" && deviceCoords) {
+        [origin_lat, origin_lon] = deviceCoords;
+        nextOriginSource = "device";
+      } else if (filters.origin_id === "map_point" && mapCoords) {
+        [origin_lat, origin_lon] = mapCoords;
+        nextOriginSource = "map";
+      } else {
+        const preset = UW_ORIGIN_PRESETS.find(
+          (item) => item.id === filters.origin_id,
+        );
+        if (preset) {
+          origin_lat = preset.lat;
+          origin_lon = preset.lon;
+          nextOriginSource = "preset";
+        }
+      }
+
+      const nextParams: SearchPlacesParams = {
+        ...latestParamsRef.current,
+        keyword: filters.keyword ?? "",
+        category: filters.category ?? "",
+        cuisine: filters.cuisine ?? "",
+        max_price: filters.max_price,
+        origin_lat,
+        origin_lon,
+        max_distance_m:
+          origin_lat !== null && origin_lon !== null
+            ? filters.max_distance_m
+            : null,
+        offset: 0,
+      };
+      const nextAccessibility: AccessibilityQueryParams = {
+        mode: filters.facility_preference ?? "",
+        radius_m: filters.accessibility_radius_m,
+      };
+      return { nextParams, nextOriginSource, nextAccessibility };
+    },
+    [deviceCoords, mapCoords],
+  );
+
+  const handleAiSubmit = async (query: string) => {
+    const response = await submitAiSearch(query, {
+      originContext: {
+        active_origin_id: activeOriginId,
+        active_origin_label: originLabel,
+        has_device_location: deviceCoords !== null,
+        has_map_origin: mapCoords !== null,
+      },
+      executionOrigin: {
+        device_lat: deviceCoords?.[0] ?? null,
+        device_lon: deviceCoords?.[1] ?? null,
+        map_lat: mapCoords?.[0] ?? null,
+        map_lon: mapCoords?.[1] ?? null,
+      },
+      includeRestrictedParking: parkingVisibility.showRestrictedCustomer,
+      includeUnverifiedParking: parkingVisibility.showUnverified,
+    });
+    if (
+      response &&
+      (response.status === "ok" || response.status === "empty") &&
+      response.search_result
+    ) {
+      const { nextParams, nextOriginSource, nextAccessibility } =
+        mapAiFiltersToSearchState(response.parsed_filters);
+      setOriginSource(nextOriginSource);
+      setAccessibilityParams(nextAccessibility);
+      applyExternalResult(nextParams, response.search_result);
+    }
+  };
+
+  const handleApplyAiDraft = (draft: AiParsedFilters) => {
+    const { nextParams, nextOriginSource, nextAccessibility } =
+      mapAiFiltersToSearchState(draft);
+    setOriginSource(nextOriginSource);
+    setAccessibilityParams(nextAccessibility);
+    void runSearch(nextParams);
+  };
+
+  const handleApplyAiRelaxation = (option: AiRelaxationOption) => {
+    markRelaxationApplied(option);
+    const { nextParams, nextOriginSource, nextAccessibility } =
+      mapAiFiltersToSearchState(option.filters);
+    setOriginSource(nextOriginSource);
+    setAccessibilityParams(nextAccessibility);
+    void runSearch(nextParams);
+  };
 
   return (
     <div className="sal-shell">
@@ -265,6 +400,20 @@ export function App({ apiClient }: AppProps) {
         onUseUwCampus={handleUseUwCampus}
         onSubmit={() => void runSearch()}
         onReset={handleReset}
+      />
+
+      <AiSearchPanel
+        aiState={aiState}
+        hasDeviceLocation={deviceCoords !== null}
+        hasMapOrigin={mapCoords !== null}
+        isLocating={geolocationState.status === "locating"}
+        onSubmitQuery={(query) => void handleAiSubmit(query)}
+        onUpdateDraft={updateDraftFilters}
+        onApplyDraft={handleApplyAiDraft}
+        onApplyRelaxation={handleApplyAiRelaxation}
+        onSelectPlace={handleSelectPlace}
+        onLocateMe={handleLocateMe}
+        onClear={clearAiSearch}
       />
 
       <main className="sal-layout">

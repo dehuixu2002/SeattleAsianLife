@@ -1,6 +1,8 @@
 import type {
   AccessibilityQueryParams,
   AccessibilitySummary,
+  AiSearchRequest,
+  AiSearchResponse,
   DataStatusResponse,
   HealthStatusResponse,
   InspectionHistoryResult,
@@ -13,6 +15,7 @@ import { normalizeApiBaseUrl } from "./config";
 import { ApiClientError, isAbortError, isApiErrorEnvelope } from "./errors";
 import {
   isAccessibilitySummary,
+  isAiSearchResponse,
   isDataStatusResponse,
   isHealthResponse,
   isInspectionHistory,
@@ -53,16 +56,30 @@ export class HttpPlacesApiClient implements PlacesApiClient {
     path: string,
     validate: (value: unknown) => value is T,
     options: ApiRequestOptions = {},
+    requestInit?: { method: "POST"; body: string },
   ): Promise<T> {
     const url = `${this.apiBaseUrl}${path}`;
     const fetchImpl = this.fetchImpl;
     let response: Response;
     try {
-      response = await fetchImpl(url, {
-        method: "GET",
-        headers: { Accept: "application/json" },
-        signal: options.signal,
-      });
+      response = await fetchImpl(
+        url,
+        requestInit
+          ? {
+              method: requestInit.method,
+              headers: {
+                Accept: "application/json",
+                "Content-Type": "application/json",
+              },
+              body: requestInit.body,
+              signal: options.signal,
+            }
+          : {
+              method: "GET",
+              headers: { Accept: "application/json" },
+              signal: options.signal,
+            },
+      );
     } catch (error) {
       if (isAbortError(error) || options.signal?.aborted) throw error;
       throw new ApiClientError({
@@ -177,6 +194,21 @@ export class HttpPlacesApiClient implements PlacesApiClient {
       "/api/v1/data-status",
       isDataStatusResponse,
       options,
+    );
+  }
+
+  async aiSearch(
+    request: AiSearchRequest,
+    options: ApiRequestOptions = {},
+  ): Promise<AiSearchResponse> {
+    return this.requestJson(
+      "/api/v1/ai-search",
+      isAiSearchResponse,
+      options,
+      {
+        method: "POST",
+        body: JSON.stringify(request),
+      },
     );
   }
 }

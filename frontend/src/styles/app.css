@@ -357,3 +357,174 @@ body {
   color: #b91c1c;
   font-size: 0.78rem;
 }
+
+.sal-ai-panel {
+  background: var(--surface);
+  border: 1px solid #d5c2e2;
+  border-radius: 10px;
+  padding: 0.9rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.sal-ai-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+}
+
+.sal-ai-input-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex: 1 1 320px;
+}
+
+.sal-ai-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #4b2e83;
+}
+
+.sal-ai-input-wrap input {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.9rem;
+}
+
+.sal-ai-body {
+  margin-top: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.sal-ai-explanation {
+  margin: 0;
+  white-space: pre-line;
+  font-size: 0.92rem;
+}
+
+.sal-ai-alert {
+  margin-top: 0.65rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 6px;
+  border: 1px solid var(--error-border);
+  background: var(--error-bg);
+  color: #991b1b;
+  font-size: 0.875rem;
+}
+
+.sal-ai-warnings {
+  margin: 0;
+  padding-left: 1.2rem;
+  color: #92400e;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  border-radius: 6px;
+  padding-top: 0.45rem;
+  padding-bottom: 0.45rem;
+  font-size: 0.85rem;
+}
+
+.sal-ai-missing-origin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 6px;
+  border: 1px solid #d5c2e2;
+  background: var(--accent-soft);
+  font-size: 0.875rem;
+}
+
+.sal-ai-draft {
+  padding: 0.7rem 0.8rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.sal-ai-draft-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.6rem;
+}
+
+.sal-ai-subheading {
+  margin: 0 0 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.sal-ai-evidence-list,
+.sal-ai-relaxation-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.sal-ai-evidence-item,
+.sal-ai-relaxation-item {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.5rem 0.65rem;
+  background: var(--surface);
+}
+
+.sal-ai-relaxation-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.sal-ai-evidence-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.sal-link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #4b2e83;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.sal-ai-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+}
+
+.sal-ai-badge--confirmed {
+  background: #dcfce7;
+  border-color: #22c55e;
+  color: #166534;
+}
+
+.sal-ai-badge--unknown {
+  background: var(--surface-muted);
+  color: var(--text-muted);
+}
+
+.sal-ai-badge--source_error {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+  color: #92400e;
+}
