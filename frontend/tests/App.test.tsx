@@ -228,3 +228,20 @@ it("offers manual selection when browser location is denied", async () => {
     else Reflect.deleteProperty(navigator, "geolocation");
   }
 });
+
+it("previews sample questions locally and applies filters only on request", async () => {
+  const user = userEvent.setup();
+  const client = new MockPlacesApiClient();
+  const search = vi.spyOn(client, "searchPlaces");
+  render(<App apiClient={client} />);
+  await screen.findByText("Places (9)");
+  search.mockClear();
+  await user.click(screen.getByRole("button", { name: /AI search/ }));
+  await user.type(screen.getByLabelText("Ask about Seattle"), "Anything open?{Enter}");
+  expect(screen.getByText(/Only the three sample/)).toBeVisible();
+  await user.click(screen.getByText("Show me dim sum in Seattle"));
+  expect(search).not.toHaveBeenCalled();
+  await user.click(screen.getByText(/Replace search filters/));
+  expect(search.mock.calls[0]?.[0]).toMatchObject({ cuisine: "dim_sum", offset: 0 });
+  expect(await screen.findByText("Places (1)")).toBeVisible();
+});

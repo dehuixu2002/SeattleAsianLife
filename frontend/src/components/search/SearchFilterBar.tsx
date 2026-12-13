@@ -238,7 +238,6 @@ export function SearchFilterBar({
 
   return (
     <form
-      className="sal-search-bar"
       aria-label="Place search filters"
       onSubmit={(event) => {
         event.preventDefault();

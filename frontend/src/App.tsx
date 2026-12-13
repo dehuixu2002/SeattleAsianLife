@@ -7,8 +7,9 @@ import { InspectionHistory } from "./components/inspections/InspectionHistory";
 import { MapView } from "./components/map/MapView";
 import { ParkingPanel } from "./components/parking/ParkingPanel";
 import { SearchResultsList } from "./components/results/SearchResultsList";
+import { AiSearchPreview } from "./components/search/AiSearchPreview";
 import { SearchFilterBar } from "./components/search/SearchFilterBar";
-import { usePlaceAccessibility, usePlaceDetail, usePlaceSearch } from "./hooks";
+import { DEFAULT_SEARCH_PARAMS, usePlaceAccessibility, usePlaceDetail, usePlaceSearch } from "./hooks";
 import {
   DEFAULT_PARKING_LAYER_VISIBILITY,
   getVisibleFacilities,
@@ -197,21 +198,31 @@ export function App({ apiClient, demo = false }: AppProps) {
       ) : null}
 
       <main className="sal-layout">
-        <SearchFilterBar
-          showBudget={client.mode === "mock" || demo}
-          params={params}
-          accessibilityParams={accessibilityParams}
-          isLoading={searchState.status === "loading"}
-          onParamsChange={setParams}
-          onAccessibilityParamsChange={setAccessibilityParams}
-          onSubmit={() => {
+        <div className="sal-search-bar">
+          <AiSearchPreview onApply={(filters) => {
+            const next = { ...DEFAULT_SEARCH_PARAMS, ...filters };
+            setParams(next);
             setPaging(false);
-            void runSearch();
             setPanel("results");
+            void runSearch(next);
             focusNarrowPanel("results");
-          }}
-          onReset={handleReset}
-        />
+          }} />
+          <SearchFilterBar
+            showBudget={client.mode === "mock" || demo}
+            params={params}
+            accessibilityParams={accessibilityParams}
+            isLoading={searchState.status === "loading"}
+            onParamsChange={setParams}
+            onAccessibilityParamsChange={setAccessibilityParams}
+            onSubmit={() => {
+              setPaging(false);
+              void runSearch();
+              setPanel("results");
+              focusNarrowPanel("results");
+            }}
+            onReset={handleReset}
+          />
+        </div>
         <nav className="sal-explorer-navigation" aria-label="Browse places">
           {EXPLORER_PANELS.map(([id, label]) => (
             <button type="button" className="sal-btn" key={id}
