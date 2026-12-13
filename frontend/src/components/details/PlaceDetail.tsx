@@ -1,3 +1,4 @@
+import { displayAddress } from "../common/PlaceIdentity";
 import type { PlaceDetailProps } from "../../types";
 
 /** Place details panel displaying canonical metadata and missing-attribute pills. */
@@ -33,13 +34,13 @@ export function PlaceDetail({
         </div>
       ) : place ? (
         <div>
-          <h2>{place.name}</h2>
+          <h2 className="sal-place-name">{place.name}</h2>
           <p className="sal-place-category">
             <span className="sal-badge">{place.category}</span>
             {place.cuisine ? ` · ${place.cuisine.replaceAll(";", ", ").replaceAll("_", " ")}` : ""}
           </p>
-          <p className="sal-muted">
-            {[place.address, place.city, place.zip_code].filter(Boolean).join(", ") || "Address unavailable"}
+          <p className="sal-muted sal-place-address">
+            {[displayAddress(place.address), place.city, place.zip_code].filter(Boolean).join(", ") || "Address unavailable"}
           </p>
           <p className="sal-muted">{place.price == null ? "Price not listed" : `Estimated $${place.price}`}</p>
           {place.opening_hours || place.website ? (

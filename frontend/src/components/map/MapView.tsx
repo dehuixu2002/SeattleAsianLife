@@ -1,3 +1,4 @@
+import { displayAddress } from "../common/PlaceIdentity";
 import { divIcon, latLngBounds, type LatLngTuple, type LeafletEventHandlerFnMap, type Map, type Marker as LeafletMarker } from "leaflet";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Circle, MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from "react-leaflet";
@@ -333,9 +334,9 @@ export function MapView({
               onSelect={() => pickingOrigin
                 ? pickOrigin(position[0], position[1]) : onSelectPlace(place.place_id)}
             >
-              <strong>{place.name}</strong>
+              <strong className="sal-place-name">{place.name}</strong>
               <div>{place.category}{place.cuisine ? ` · ${place.cuisine}` : ""}</div>
-              {place.address ? <div>{place.address}</div> : null}
+              {place.address ? <div className="sal-place-address">{displayAddress(place.address)}</div> : null}
             </MapPin>
           ))}
         </MapContainer>

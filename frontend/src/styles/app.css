@@ -623,3 +623,79 @@ body {
 .sal-ai-body input { flex: 1; min-width: 0; padding: 0.6rem; border: 1px solid #cdbbd5; border-radius: 9px; font: inherit; }
 .sal-ai-example { display: block; padding: 0.5rem 0; color: #175e56; text-decoration: underline; text-underline-offset: 3px; }
 .sal-ai-body [aria-live]:not(:empty) { border-top: 1px solid #cdbbd5; padding-top: 0.7rem; margin-top: 0.5rem; }
+
+.sal-results-heading, .sal-results-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.sal-results-heading h2 { margin: 0; font-size: 1.22rem; letter-spacing: -0.025em; }
+.sal-results-heading span { font-size: 0.78rem; color: var(--text-muted); }
+.sal-place-list { gap: 0; border-top: 1px solid #eee7ef; }
+.sal-place-list li + li { border-top: 1px solid #eee7ef; }
+.sal-place-list .sal-result-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.7rem;
+  padding: 1rem 0.3rem;
+  font: inherit;
+  color: var(--text);
+  border: 0;
+  border-radius: 10px;
+}
+.sal-place-list .sal-result-item:hover { background: #faf6fb; }
+.sal-place-list .sal-result-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.sal-place-art {
+  width: 3rem;
+  padding: 0.45rem;
+  border-radius: 15px;
+  background: #ece6fa;
+  color: #634398;
+}
+.sal-place-art[data-kind="cafe"] { background: #faebd9; color: #905022; }
+.sal-place-art[data-kind="restaurant"] { background: #fce5df; color: #ae4431; }
+.sal-place-art[data-kind="grocery"] { background: #dcf2e9; color: #216854; }
+.sal-place-copy { display: grid; gap: 0.22rem; overflow-wrap: anywhere; }
+.sal-place-kicker { font-size: 0.66rem; font-weight: 750; text-transform: uppercase; letter-spacing: 0.12em; color: #765585; }
+.sal-place-name, .sal-place-tags, .sal-place-location, .sal-place-address { text-transform: capitalize; }
+.sal-place-copy .sal-place-name { font-size: 1.07rem; letter-spacing: -0.02em; line-height: 1.22; }
+.sal-place-tags { font-size: 0.83rem; color: #594465; }
+.sal-place-location {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+  color: #645e6a;
+  font-size: 0.79rem;
+  margin-top: 0.12rem;
+}
+.sal-place-location svg { flex-shrink: 0; margin-top: 0.1rem; }
+.sal-place-distance { font-size: 0.78rem; color: #175e56; font-weight: 600; }
+.sal-place-arrow { font-size: 1.45rem; color: #836b90; align-self: center; }
+.sal-results-pages { border-top: 1px solid var(--border); padding-top: 0.7rem; }
+.sal-results-pages button {
+  background: var(--accent-soft);
+  border: 0;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.83rem;
+  font-weight: 600;
+  padding: 0.65rem 0.8rem;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.sal-results-pages button:disabled { color: #736b78; background: #f5f3f6; cursor: default; }
+.sal-results-pages button:enabled:hover { background: var(--accent); color: white; }
+.sal-place-list { container-type: inline-size; }
+.sal-place-tags { text-wrap: balance; }
+@container (max-width: 345px) {
+  .sal-place-list .sal-result-item {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.5rem;
+    padding-inline: 0.12rem;
+  }
+  .sal-place-art { width: 2.65rem; }
+  .sal-place-arrow { display: none; }
+}

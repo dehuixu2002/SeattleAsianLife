@@ -1,3 +1,4 @@
+import { displayAddress, PlaceIcon } from "../common/PlaceIdentity";
 import {
   DISTANCE_CAVEAT,
   METERS_PER_KM,
@@ -69,7 +70,10 @@ export function SearchResultsList({
 
   return (
     <section className="sal-panel" aria-label="Search results">
-      <h2>Places ({result.total_count})</h2>
+      <div className="sal-results-heading">
+        <h2>Places ({result.total_count})</h2>
+        {result.places.length > 0 && <span>{offset + 1}–{offset + result.places.length} shown</span>}
+      </div>
       {isLoading ? <p role="status">Refreshing search. Showing previous results.</p> : null}
       {result.places.some((place) => place.distance_m != null) ? (
         <p className="sal-muted">{result.distance_caveat || DISTANCE_CAVEAT}</p>
@@ -79,7 +83,7 @@ export function SearchResultsList({
           No places found. Try another search or loosen your filters.
         </p>
       ) : (
-        <ul className="sal-list sal-scroll-list">
+        <ul className="sal-list sal-scroll-list sal-place-list">
           {result.places.map((place) => {
             const isSelected = place.place_id === selectedPlaceId;
             return (
@@ -94,20 +98,25 @@ export function SearchResultsList({
                   aria-pressed={isSelected}
                   onClick={() => onSelectPlace(place.place_id)}
                 >
-                  <div>
-                    <strong>{place.name}</strong>
-                  </div>
-                  <div className="sal-muted">
-                    <span className="sal-badge">{place.category}</span>
-                    {place.cuisine ? ` ${place.cuisine.replaceAll(";", " · ").replaceAll("_", " ")}` : ""}
-                    {place.price != null ? ` · ~$${place.price.toFixed(0)}` : ""}
-                  </div>
-                  <div className="sal-muted">
-                    {place.address ?? place.city}
-                    {place.distance_m !== null && place.distance_m !== undefined
-                      ? ` · ${formatDistance(place.distance_m)}`
-                      : ""}
-                  </div>
+                  <PlaceIcon category={place.category} />
+                  <span className="sal-place-copy">
+                    <span className="sal-place-kicker">
+                      {place.category === "cafe" ? "Café" : place.category}
+                      {place.price != null ? ` · ~$${place.price.toFixed(0)}` : ""}
+                    </span>
+                    <strong className="sal-place-name">{place.name}</strong>
+                    {place.cuisine && <span className="sal-place-tags">
+                      {place.cuisine.split(";").map(token => token.trim().replaceAll("_", " ")).filter(Boolean).join(" · ")}
+                    </span>}
+                    {(place.address || place.city) && <span className="sal-place-location">
+                      <svg aria-hidden="true" width="14" height="16" viewBox="0 0 16 18" fill="none" stroke="currentColor" strokeWidth="1.5">
+                        <path d="M14 7q0 4-6 10Q2 11 2 7a6 6 0 1 1 12 0Z"/><circle cx="8" cy="7" r="2"/>
+                      </svg>
+                      {displayAddress(place.address) || place.city}
+                    </span>}
+                    {place.distance_m != null && <span className="sal-place-distance">{formatDistance(place.distance_m)}</span>}
+                  </span>
+                  <span className="sal-place-arrow" aria-hidden="true">›</span>
                 </button>
               </li>
             );
@@ -115,7 +124,7 @@ export function SearchResultsList({
         </ul>
       )}
       {limit != null && (offset > 0 || hasNextPage) ? (
-        <nav aria-label="Search results pagination">
+        <nav className="sal-results-pages" aria-label="Search results pagination">
           <button type="button" disabled={isLoading || offset === 0}
             onClick={() => onPageChange(Math.max(0, offset - limit))}>
             Previous page
