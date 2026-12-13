@@ -10,7 +10,7 @@ describe("Cycle 3 frontend bugfix regressions", () => {
     render(<App apiClient={new MockPlacesApiClient()} />);
     await userEvent.setup().click(screen.getByRole("button", { name: "Show filters" }));
 
-    await user.click(await screen.findByText("SYNTHETIC: U-District Noodle House"));
+    await user.click(await screen.findByTitle("SYNTHETIC: U-District Noodle House"));
 
     await waitFor(() => {
       expect(screen.getByText(/Transit: 2 · Bike: 1 · Parking: 1/)).toBeInTheDocument();
@@ -31,18 +31,19 @@ describe("Cycle 3 frontend bugfix regressions", () => {
     render(<App apiClient={new MockPlacesApiClient()} />);
     await userEvent.setup().click(screen.getByRole("button", { name: "Show filters" }));
 
-    await waitFor(() => expect(screen.getByText("Places (9)")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTitle("SYNTHETIC: U-District Noodle House")).toBeInTheDocument());
 
-    const radiusInput = screen.getByLabelText("Accessibility radius (m)");
+    await user.click(screen.getByTitle("SYNTHETIC: U-District Noodle House"));
+    const radiusInput = screen.getByLabelText("Distance from place (m)");
     fireEvent.change(radiusInput, { target: { value: "6000" } });
     expect(screen.getByText(/Enter a radius from 0 to 5000 m\./)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Search" })).toBeEnabled();
 
-    await user.type(screen.getByLabelText("Cuisine token"), "dim sum");
+    await user.type(screen.getByLabelText("Cuisine"), "dim sum");
     await user.click(screen.getByRole("button", { name: "Search" }));
 
     await waitFor(() => {
-      expect(screen.getByText("SYNTHETIC: Harbor Dim Sum")).toBeInTheDocument();
+      expect(screen.getByTitle("SYNTHETIC: Harbor Dim Sum")).toBeInTheDocument();
     });
   });
 });

@@ -13,19 +13,16 @@ export function DemoModeBanner({
     : "sal-banner sal-banner--live";
 
   const sources = dataStatusState.data?.sources ?? [];
-  const loadedCount = sources.filter((item) => item.status === "loaded").length;
-  const issueSources = sources
-    .filter((item) => item.status !== "loaded")
-    .map((item) => `${item.label} (${item.status})`);
-
-  const statusText =
-    dataStatusState.status === "loading"
-      ? "Checking dataset status..."
-      : dataStatusState.status === "error"
-        ? `Status check failed (${dataStatusState.error?.message ?? "unknown error"})`
-        : dataStatusState.data
-          ? `${dataStatusState.data.status.toUpperCase()} (${loadedCount}/${sources.length} loaded): ${dataStatusState.data.caveat}`
-          : "Dataset status not yet loaded.";
+  const loaded = (key: string) => sources.some(s => s.source_key === key && s.status === "loaded");
+  const bikeNote = sources.find(s => s.source_key === "seattle_bike")?.note;
+  const rows = [
+    ["Map", "OpenStreetMap contributors"],
+    ["Places", loaded("places") && (sources.find(s => s.source_key === "places")?.attribution || "Local place dataset")],
+    ["Food safety inspections", loaded("inspections") && "Public Health – Seattle & King County"],
+    ["Public transit", [loaded("metro_gtfs") && "King County Metro", loaded("sound_transit_gtfs") && "Sound Transit"].filter(Boolean).join(", ")],
+    ["Bike parking", [loaded("seattle_bike") && "City of Seattle", bikeNote?.includes("OpenStreetMap") && "OpenStreetMap contributors"].filter(Boolean).join(", ")],
+    ["Car parking", [(loaded("seattle_offstreet") || loaded("seattle_street")) && "City of Seattle", loaded("osm_parking") && "OpenStreetMap contributors"].filter(Boolean).join(", ")],
+  ];
 
   return (
     <section
@@ -33,37 +30,16 @@ export function DemoModeBanner({
       role="status"
       aria-label="API data mode notice"
     >
-      <div>
-        <strong>
-          {demo ? "Demo data (synthetic)" : isMock
-            ? "Synthetic Mock Mode (VITE_USE_MOCK_API=true)"
-            : "Live HTTP Mode"}
-        </strong>{" "}
-        <span>— {statusText}</span>
-        {issueSources.length > 0 ? (
-          <div className="sal-muted">
-            Inactive/error datasets: {issueSources.join(", ")}
-          </div>
-        ) : null}
-      </div>
-      {dataStatusState.data ? (
-        <details className="sal-source-status">
-          <summary>Data sources and coverage</summary>
-          <ul>
-            {dataStatusState.data.sources.map((source) => (
-              <li key={source.source_key}>
-                <strong>{source.label}</strong> &middot; {source.status.replaceAll("_", " ")}
-                {source.record_count != null ? ` (${source.record_count} records)` : ""}
-                {source.last_updated ? ` | Snapshot: ${source.last_updated}` : ""}
-                {source.retrieved_at ? ` | Retrieved: ${source.retrieved_at}` : ""}
-                {source.license ? ` | License: ${source.license}` : ""}
-                {source.attribution ? ` | ${source.attribution}` : ""}
-                {source.note ? ` | ${source.note}` : ""}
-              </li>
-            ))}
-          </ul>
-        </details>
-      ) : null}
+      {isMock && <strong>Demo data (synthetic)</strong>}
+      {dataStatusState.status === "error" && <p>Data availability could not be checked.</p>}
+      <details className="sal-source-status">
+        <summary className="sal-btn sal-panel-toggle">Data sources</summary>
+        <ul className="sal-sources-popover">
+          {rows.filter(([label, provider]) => provider && (!isMock || label === "Map")).map(([label, provider]) => (
+            <li key={String(label)}><strong>{label}</strong>: {provider}</li>
+          ))}
+        </ul>
+      </details>
       {onRefreshStatus ? (
         <button
           type="button"

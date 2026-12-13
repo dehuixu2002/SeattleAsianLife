@@ -16,6 +16,8 @@ const place = {
   source: "OpenStreetMap",
   source_id: "node/900001",
   distance_m: 10,
+  latitude: 47.65,
+  longitude: -122.31,
 };
 const search = { status: "results", places: [place], total_count: 1, distance_unit: "meters" };
 const source = "Public Health - Seattle & King County";
@@ -169,9 +171,9 @@ async function renderHttpApp() {
 it("submits one complete cuisine token from the input without rewriting its displayed text", async () => {
   const user = userEvent.setup();
   const fetchImpl = await renderHttpApp();
-  await screen.findByText(place.name);
+  await screen.findByTitle(place.name);
 
-  const input = screen.getByLabelText("Cuisine token");
+  const input = screen.getByLabelText("Cuisine");
   for (const [typed, expected] of [
     ["sushi", "sushi"], ["Dim  sum", "dim_sum"], ["dim_sum", "dim_sum"], ["sushi;japanese", "sushi;japanese"],
   ] as const) {
@@ -184,10 +186,10 @@ it("submits one complete cuisine token from the input without rewriting its disp
   }
 });
 
-it("renders a legal PR #36 inspection and keeps legacy parking unavailable until opt-in", async () => {
+it("renders a legal PR #36 inspection and keeps legacy parking unavailable on the map", async () => {
   const user = userEvent.setup();
   const fetchImpl = await renderHttpApp();
-  await user.click(await screen.findByText(place.name));
+  await user.click(await screen.findByTitle(place.name));
 
   const history = within(screen.getByRole("region", { name: "Inspection history placeholder" }));
   await history.findByText(/Events: 1/);
@@ -198,13 +200,5 @@ it("renders a legal PR #36 inspection and keeps legacy parking unavailable until
   expect(accessibilityPanel.queryByRole("button", { name: /Legacy garage/ })).toBeNull();
   expect(fetchImpl.mock.lastCall?.[0]).toMatch(/include_unverified_parking=false/);
 
-  const toggle = screen.getByLabelText(/Unverified SDOT\/OSM/);
-  await user.click(toggle);
-  const garage = await accessibilityPanel.findByRole("button", { name: /Legacy garage.*Unverified/ });
-  expect(fetchImpl.mock.lastCall?.[0]).toMatch(/include_unverified_parking=true/);
-  await user.click(garage);
-  expect(garage).toHaveAttribute("aria-pressed", "true");
-  await user.click(toggle);
-  await accessibilityPanel.findByText(/Parking: 0/);
-  expect(screen.queryByRole("button", { name: /Clear Selected Facility/ })).toBeNull();
+  expect(screen.queryByLabelText(/Unverified SDOT/)).toBeNull();
 });

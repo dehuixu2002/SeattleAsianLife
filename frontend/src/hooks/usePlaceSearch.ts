@@ -39,6 +39,7 @@ export function usePlaceSearch(
   const [params, setParams] = useState<SearchPlacesParams>(initialParams);
   const [searchState, setSearchState] =
     useState<AsyncState<SearchResult>>(INITIAL_STATE);
+  const [categories, setCategories] = useState<string[] | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const submittedParams = useRef(initialParams);
 
@@ -67,6 +68,13 @@ export function usePlaceSearch(
         if (controller.signal.aborted) {
           return;
         }
+        if (!targetParams.keyword && !targetParams.category && !targetParams.cuisine &&
+            targetParams.max_distance_m == null && targetParams.max_price == null &&
+            (result.status === "results" || result.status === "empty")) {
+          setCategories(result.places.length === result.total_count
+            ? [...new Set(result.places.map(place => place.category))]
+            : null);
+        }
         setSearchState({
           status: "success",
           data: result,
@@ -89,10 +97,10 @@ export function usePlaceSearch(
   );
 
   const resetSearch = useCallback(() => {
-    const resetParams = { ...DEFAULT_SEARCH_PARAMS };
+    const resetParams = { ...DEFAULT_SEARCH_PARAMS, ...options.initialParams };
     setParams(resetParams);
     void runSearch(resetParams);
-  }, [runSearch]);
+  }, [runSearch, options.initialParams]);
 
   useEffect(() => {
     if (autoLoad) {
@@ -106,6 +114,7 @@ export function usePlaceSearch(
   }, [client, autoLoad]);
 
   return {
+    categories,
     params,
     setParams,
     searchState,

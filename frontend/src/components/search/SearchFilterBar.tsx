@@ -50,6 +50,8 @@ function parseFiniteNonNegative(
 /** Foundation search & layer-toggle bar owned by David Xu (`dehuixu2002`). */
 export function SearchFilterBar({
   params,
+  categories,
+  hasSelectedPlace,
   accessibilityParams,
   isLoading,
   parkingVisibility,
@@ -59,13 +61,6 @@ export function SearchFilterBar({
   onSubmit,
   onReset,
 }: SearchFilterBarProps) {
-  const [priceText, setPriceText] = useState(() =>
-    params.max_price != null && Number.isFinite(params.max_price)
-      ? String(params.max_price)
-      : "",
-  );
-  const [priceError, setPriceError] = useState<string | null>(null);
-
   const [searchRadiusText, setSearchRadiusText] = useState(() =>
     params.max_distance_m != null && Number.isFinite(params.max_distance_m)
       ? String(params.max_distance_m)
@@ -84,8 +79,6 @@ export function SearchFilterBar({
   const radiusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestAccessParamsRef = useRef(accessibilityParams);
   latestAccessParamsRef.current = accessibilityParams;
-  const latestPriceTextRef = useRef(priceText);
-  latestPriceTextRef.current = priceText;
   const latestSearchRadiusTextRef = useRef(searchRadiusText);
   latestSearchRadiusTextRef.current = searchRadiusText;
   const latestRadiusTextRef = useRef(radiusText);
@@ -99,19 +92,6 @@ export function SearchFilterBar({
   };
 
   useEffect(() => clearRadiusTimer, []);
-
-  useEffect(() => {
-    const parsed = parseFiniteNonNegative(latestPriceTextRef.current, { errorMessage: "" });
-    if (parsed.ok && parsed.value === (params.max_price ?? null)) {
-      return;
-    }
-    setPriceText(
-      params.max_price != null && Number.isFinite(params.max_price)
-        ? String(params.max_price)
-        : "",
-    );
-    setPriceError(null);
-  }, [params.max_price]);
 
   useEffect(() => {
     const parsed = parseFiniteNonNegative(latestSearchRadiusTextRef.current, {
@@ -144,23 +124,6 @@ export function SearchFilterBar({
     );
     setRadiusError(null);
   }, [accessibilityParams.radius_m]);
-
-  const handlePriceChange = (raw: string) => {
-    setPriceText(raw);
-    const parsed = parseFiniteNonNegative(raw, {
-      errorMessage: "Enter a non-negative price.",
-    });
-    if (!parsed.ok) {
-      setPriceError(parsed.error);
-      return;
-    }
-    setPriceError(null);
-    onParamsChange({
-      ...params,
-      max_price: parsed.value,
-      offset: 0,
-    });
-  };
 
   const handleOriginPresetChange = (presetId: string) => {
     const preset = UW_ORIGIN_PRESETS.find((item) => item.id === presetId);
@@ -229,8 +192,6 @@ export function SearchFilterBar({
 
   const handleFormReset = () => {
     clearRadiusTimer();
-    setPriceText("");
-    setPriceError(null);
     setSearchRadiusText("");
     setSearchRadiusError(null);
     setRadiusText("");
@@ -244,7 +205,7 @@ export function SearchFilterBar({
       aria-label="Place search filters"
       onSubmit={(event) => {
         event.preventDefault();
-        if (priceError || searchRadiusError) {
+        if (searchRadiusError) {
           return;
         }
         if (radiusTimerRef.current !== null && !radiusError) {
@@ -294,7 +255,7 @@ export function SearchFilterBar({
             }
           >
             <option value="">All categories</option>
-            {PLACE_CATEGORIES.map((category) => (
+            {PLACE_CATEGORIES.filter(category => !categories || categories.includes(category)).map((category) => (
               <option key={category} value={category}>
                 {category}
               </option>
@@ -303,7 +264,7 @@ export function SearchFilterBar({
         </label>
 
         <label className="sal-field">
-          <span>Cuisine token</span>
+          <span>Cuisine</span>
           <input
             type="text"
             name="cuisine"
@@ -316,46 +277,7 @@ export function SearchFilterBar({
         </label>
 
         <label className="sal-field">
-          <span>Max price ($)</span>
-          <input
-            type="text"
-            inputMode="decimal"
-            name="max_price"
-            placeholder="Any"
-            aria-invalid={priceError !== null}
-            value={priceText}
-            onChange={(event) => handlePriceChange(event.target.value)}
-          />
-          {priceError ? (
-            <span className="sal-field-error" role="status">
-              {priceError}
-            </span>
-          ) : null}
-        </label>
-
-        <label className="sal-field">
-          <span>Travel mode</span>
-          <select
-            name="mode"
-            value={accessibilityParams.mode ?? ""}
-            onChange={(event) =>
-              onAccessibilityParamsChange({
-                ...accessibilityParams,
-                mode: event.target.value as typeof accessibilityParams.mode,
-              })
-            }
-          >
-            <option value="">All modes</option>
-            {TRANSPORTATION_MODES.map((mode) => (
-              <option key={mode} value={mode}>
-                {mode}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="sal-field">
-          <span>Starting origin</span>
+          <span>Starting point</span>
           <select
             name="origin_preset"
             value={selectedPresetId(params.origin_lat, params.origin_lon)}
@@ -396,8 +318,50 @@ export function SearchFilterBar({
           ) : null}
         </label>
 
+        <div className="sal-actions">
+          <button
+            type="submit"
+            className="sal-btn sal-btn--primary"
+            disabled={
+              isLoading ||
+              searchRadiusError !== null
+            }
+          >
+            {isLoading ? "Searching..." : "Search"}
+          </button>
+          <button type="button" className="sal-btn" onClick={handleFormReset}>
+            Reset
+          </button>
+        </div>
+      </div>
+
+      {hasSelectedPlace && (
+        <fieldset>
+          <legend>Facilities near the selected place</legend>
+          <div className="sal-search-grid">
         <label className="sal-field">
-          <span>Accessibility radius (m)</span>
+          <span>Facility type</span>
+          <select
+            name="mode"
+            value={accessibilityParams.mode ?? ""}
+            onChange={(event) =>
+              onAccessibilityParamsChange({
+                ...accessibilityParams,
+                mode: event.target.value as typeof accessibilityParams.mode,
+              })
+            }
+          >
+            <option value="">All facilities</option>
+            {TRANSPORTATION_MODES.filter(mode => mode !== "walking").map((mode) => (
+              <option key={mode} value={mode}>
+                {{ transit: "Transit stops", cycling: "Bike parking", driving: "Car parking" }[mode]}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="sal-field">
+          <span>Distance from place (m)</span>
           <input
             type="text"
             inputMode="decimal"
@@ -414,24 +378,7 @@ export function SearchFilterBar({
           ) : null}
         </label>
 
-        <div className="sal-actions">
-          <button
-            type="submit"
-            className="sal-btn sal-btn--primary"
-            disabled={
-              isLoading ||
-              priceError !== null ||
-              searchRadiusError !== null
-            }
-          >
-            {isLoading ? "Searching..." : "Search"}
-          </button>
-          <button type="button" className="sal-btn" onClick={handleFormReset}>
-            Reset
-          </button>
-        </div>
-      </div>
-
+          </div>
       <div className="sal-toggles" aria-label="Shared mobility layer visibility">
         <label>
           <input
@@ -472,20 +419,9 @@ export function SearchFilterBar({
           />{" "}
           Customer / Permit Parking
         </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={parkingVisibility.showUnverified}
-            onChange={(event) =>
-              onParkingVisibilityChange({
-                ...parkingVisibility,
-                showUnverified: event.target.checked,
-              })
-            }
-          />{" "}
-          Unverified SDOT/OSM (Verify signage)
-        </label>
       </div>
+        </fieldset>
+      )}
     </form>
   );
 }

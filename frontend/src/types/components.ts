@@ -14,6 +14,8 @@ export interface DemoModeBannerProps {
 }
 
 export interface SearchFilterBarProps {
+  categories: string[] | null;
+  hasSelectedPlace: boolean;
   params: SearchPlacesParams;
   accessibilityParams: AccessibilityQueryParams;
   isLoading: boolean;
@@ -48,10 +50,14 @@ export interface MapViewPlaceholderProps {
   originCoords?: [number, number] | null;
   onSelectPlace: (placeId: string | null) => void;
   onSelectFacility: (facilityId: string | null) => void;
+  onLocate?: () => void;
+  locationMessage?: string;
   onSelectOrigin?: (lat: number, lon: number) => void;
 }
 
 export interface PlaceDetailPlaceholderProps {
+  distanceMeters?: number | null;
+  hasStartingPoint?: boolean;
   selectedPlaceId: string | null;
   detailState: AsyncState<PlaceDetailSummary>;
 }

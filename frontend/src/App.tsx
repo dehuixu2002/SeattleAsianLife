@@ -5,8 +5,6 @@ import { DemoModeBanner } from "./components/common/DemoModeBanner";
 import { PlaceDetailPlaceholder } from "./components/details/PlaceDetailPlaceholder";
 import { InspectionHistoryPlaceholder } from "./components/inspections/InspectionHistoryPlaceholder";
 import { MapViewPlaceholder } from "./components/map/MapViewPlaceholder";
-import { ParkingControlsPlaceholder } from "./components/parking/ParkingControlsPlaceholder";
-import { SearchResultsList } from "./components/results/SearchResultsList";
 import { SearchFilterBar } from "./components/search/SearchFilterBar";
 import { useDataStatus, usePlaceAccessibility, usePlaceDetail, usePlaceSearch } from "./hooks";
 import {
@@ -28,8 +26,7 @@ export function App({ apiClient, demo }: AppProps) {
   );
 
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [resultsOpen, setResultsOpen] = useState(true);
-  const [detailsOpen, setDetailsOpen] = useState(true);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [locationMessage, setLocationMessage] = useState("");
   const locationRequest = useRef(0);
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
@@ -39,8 +36,8 @@ export function App({ apiClient, demo }: AppProps) {
   const [parkingVisibility, setParkingVisibility] =
     useState<ParkingLayerVisibility>(DEFAULT_PARKING_LAYER_VISIBILITY);
 
-  const { params, setParams, searchState, runSearch, goToPage, resetSearch } =
-    usePlaceSearch(client);
+  const { categories, params, setParams, searchState, runSearch, goToPage, resetSearch } =
+    usePlaceSearch(client, { initialParams: { limit: 200 } });
   const [accessibilityParams, setAccessibilityParams] =
     useState<AccessibilityQueryParams>({});
 
@@ -58,7 +55,7 @@ export function App({ apiClient, demo }: AppProps) {
       include_unverified_parking: parkingVisibility.showUnverified,
     },
   );
-  const { dataStatusState, refresh: refreshDataStatus } = useDataStatus(client);
+  const { dataStatusState } = useDataStatus(client);
 
   const visibleFacilities = useMemo(
     () => getVisibleFacilities(accessibilityState.data, parkingVisibility),
@@ -198,40 +195,15 @@ export function App({ apiClient, demo }: AppProps) {
         </svg>
       </header>
 
-      <DemoModeBanner
-        apiMode={client.mode}
-        demo={demo}
-        dataStatusState={dataStatusState}
-        onRefreshStatus={() => void refreshDataStatus()}
-      />
-
       <main className="sal-explorer">
-        <div className="sal-explorer-actions">
-          <strong>Choose your starting location</strong>
-          <button type="button" className="sal-btn" onClick={locate}>Use my location</button>
-          <button type="button" className="sal-btn" onClick={() => setResultsOpen(!resultsOpen)}
-            aria-expanded={resultsOpen} aria-controls="sal-results">
-            {resultsOpen ? "Hide places" : "Show places"}
-          </button>
-          <button type="button" className="sal-btn sal-btn--primary" onClick={() => setFiltersOpen(!filtersOpen)}
-            aria-expanded={filtersOpen} aria-controls="sal-filters">
-            {filtersOpen ? "Hide filters" : "Show filters"}
-          </button>
-          {activePlaceId && !detailsOpen ? (
-            <button type="button" className="sal-btn" onClick={() => setDetailsOpen(true)}>Show details</button>
-          ) : null}
-        </div>
-        {locationMessage ? <p role="status" className="sal-muted">{locationMessage}</p> : null}
-
-        <div className="sal-map-layout" data-show-results={resultsOpen}>
-          <div id="sal-results" hidden={!resultsOpen}>
-            <SearchResultsList
-              searchState={searchState}
-              selectedPlaceId={activePlaceId}
-              onSelectPlace={handleSelectPlace}
-              onPageChange={goToPage}
-            />
-          </div>
+        <div className="sal-map-layout">
+          {searchState.status === "error" && (
+            <p role="alert" className="sal-alert">{searchState.error?.message ?? "Search failed."}</p>
+          )}
+          {searchState.status === "loading" && <p role="status">Loading places...</p>}
+          {searchState.status === "success" && searchState.data?.total_count === 0 && (
+            <p role="status">No places matched your filters.</p>
+          )}
           <MapViewPlaceholder
             searchResult={searchState.data}
             selectedPlaceId={activePlaceId}
@@ -243,18 +215,39 @@ export function App({ apiClient, demo }: AppProps) {
             originCoords={originCoords}
             onSelectPlace={handleSelectPlace}
             onSelectFacility={handleSelectFacility}
+            onLocate={locate}
+            locationMessage={locationMessage}
             onSelectOrigin={handleSelectOrigin}
           />
 
+          {searchState.data && searchState.data.total_count > 200 && (
+            <nav className="sal-actions" aria-label="Map results pagination">
+              <button className="sal-btn" type="button" disabled={!searchState.data.offset}
+                onClick={() => goToPage(Math.max(0, (searchState.data?.offset ?? 0) - 200))}>Previous places</button>
+              <button className="sal-btn" type="button"
+                disabled={(searchState.data.offset ?? 0) + 200 >= searchState.data.total_count}
+                onClick={() => goToPage((searchState.data?.offset ?? 0) + 200)}>Next places</button>
+            </nav>
+          )}
+
         </div>
 
+        <button type="button" className="sal-btn sal-panel-toggle sal-reopen-detail"
+          onClick={() => setDetailsOpen(!detailsOpen)} aria-expanded={detailsOpen} aria-controls="sal-details">
+          {detailsOpen ? "Hide details" : "Show details"}
+        </button>
+        <button type="button" className="sal-btn sal-panel-toggle sal-filter-toggle"
+          onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen} aria-controls="sal-filters">
+          {filtersOpen ? "Close filters" : "Show filters"}
+        </button>
         <aside id="sal-filters" className="sal-drawer sal-drawer--filters" hidden={!filtersOpen}
           aria-label="Filters">
           <div className="sal-drawer-header">
             <h2>Filter places and transportation</h2>
-            <button type="button" className="sal-btn" onClick={() => setFiltersOpen(false)}>Close filters</button>
           </div>
           <SearchFilterBar
+            categories={categories}
+            hasSelectedPlace={activePlaceId !== null}
             params={params}
             accessibilityParams={accessibilityParams}
             isLoading={searchState.status === "loading"}
@@ -273,20 +266,17 @@ export function App({ apiClient, demo }: AppProps) {
           />
         </aside>
 
-        <aside className="sal-drawer sal-drawer--details" hidden={!activePlaceId || !detailsOpen}
+        <aside id="sal-details" className="sal-drawer sal-drawer--details" hidden={!detailsOpen}
           aria-label="Selected place">
           <div className="sal-drawer-header">
             <h2>Explore this place</h2>
-            <button type="button" className="sal-btn" onClick={() => setDetailsOpen(false)}>Hide details</button>
           </div>
+          {!activePlaceId ? <p>Choose a place on the map to see its details.</p> : <>
           <PlaceDetailPlaceholder
             selectedPlaceId={activePlaceId}
             detailState={detailState}
-          />
-
-          <InspectionHistoryPlaceholder
-            selectedPlaceId={activePlaceId}
-            inspectionState={inspectionState}
+            distanceMeters={searchState.data?.places.find((place) => place.place_id === activePlaceId)?.distance_m}
+            hasStartingPoint={originCoords !== null}
           />
 
           <AccessibilitySummaryPlaceholder
@@ -299,16 +289,21 @@ export function App({ apiClient, demo }: AppProps) {
             onSelectFacility={handleSelectFacility}
           />
 
-          <ParkingControlsPlaceholder
-            accessibilityState={accessibilityState}
-            visibleFacilities={visibleFacilities}
-            selectedFacilityId={activeFacilityId}
-            parkingVisibility={parkingVisibility}
-            onParkingVisibilityChange={setParkingVisibility}
-            onSelectFacility={handleSelectFacility}
+          <InspectionHistoryPlaceholder
+            selectedPlaceId={activePlaceId}
+            inspectionState={inspectionState}
           />
+
+          </>}
         </aside>
       </main>
+      <footer className="sal-footer">
+        <DemoModeBanner
+          apiMode={client.mode}
+          demo={demo}
+          dataStatusState={dataStatusState}
+        />
+      </footer>
     </div>
   );
 }

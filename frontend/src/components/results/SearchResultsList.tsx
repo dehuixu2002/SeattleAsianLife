@@ -93,35 +93,18 @@ export function SearchResultsList({
                   aria-pressed={isSelected}
                   onClick={() => onSelectPlace(place.place_id)}
                 >
-                  <div>
-                    <strong>{place.name}</strong>
-                  </div>
-                  <div className="sal-muted">
-                    <span className="sal-badge">{place.category}</span>
-                    {place.cuisine ? (
-                      <span>{place.cuisine}</span>
-                    ) : (
-                      <span>No cuisine tag</span>
-                    )}
-                    {" · "}
-                    <span>
-                      {place.price !== null && place.price !== undefined
-                        ? `$${place.price.toFixed(0)} est.`
-                        : "Price unavailable"}
+                  <strong className="sal-place-name">{place.name}</strong>
+                  <span className="sal-place-kind">
+                    {place.category} {place.cuisine ? " · " + place.cuisine.replaceAll(";", " · ").replaceAll("_", " ") : ""}
+                  </span>
+                  <span className="sal-place-address">{place.address ?? place.city ?? "Address unavailable"}</span>
+                  {place.distance_m != null && (
+                    <span className="sal-place-distance" title={formatDistance(place.distance_m)}>
+                      {place.distance_m < 1000 ? Math.round(place.distance_m) + " m" : (place.distance_m / 1000).toFixed(1) + " km"} from start
                     </span>
-                  </div>
-                  <div className="sal-muted">
-                    {place.address ?? place.city ?? "Address unavailable"}
-                    {place.distance_m !== null && place.distance_m !== undefined
-                      ? ` · ${formatDistance(place.distance_m)}`
-                      : ""}
-                    {place.latitude === null ||
-                    place.latitude === undefined ||
-                    place.longitude === null ||
-                    place.longitude === undefined
-                      ? " · Missing coordinates"
-                      : ""}
-                  </div>
+                  )}
+                  {place.price != null && <span>${place.price.toFixed(0)} est.</span>}
+                  {(place.latitude == null || place.longitude == null) && <span>Missing coordinates</span>}
                 </button>
               </li>
             );
