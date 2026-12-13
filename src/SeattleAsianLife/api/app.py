@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Annotated
 
 import pandas as pd
-from fastapi import Depends, FastAPI, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError, ResponseValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -19,6 +19,7 @@ from SeattleAsianLife.accessibility import _STATIC_NOTICE, get_destination_acces
 from SeattleAsianLife.models import INSPECTION_DISCLAIMER, PlaceSearchRecord
 from SeattleAsianLife.search import search_places
 
+from . import ai_search
 from .dependencies import DATASET_LABELS, SnapshotStore, load_snapshots
 from .schemas import (
     Accessibility,
@@ -166,6 +167,12 @@ def create_app(
     unavailable = {503: {"model": ErrorEnvelope, "description": "Unavailable or invalid source"}}
     unknown_place = {**unavailable, 404: {"model": ErrorEnvelope, "description": "Unknown place"}}
     invalid_query = {422: {"model": ErrorEnvelope, "description": "Invalid parameters"}}
+
+    @application.post("/api/v1/search-suggestion")
+    def search_suggestion(body: ai_search.Question) -> ai_search.Suggestion:
+        if demo:
+            raise HTTPException(503, "AI search is disabled in demo mode.")
+        return ai_search.suggest(body)
 
     @application.get(
         "/api/v1/places", response_model=PlaceSearch, responses={**invalid_query, **unavailable},
@@ -324,8 +331,9 @@ def create_app(
         @application.get("/", include_in_schema=False)
         def serve_spa_index() -> HTMLResponse:
             mode = "demo" if demo else "snapshot"
+            ai = "examples" if demo else ai_search.provider()
             html = index_file.read_text(encoding="utf-8").replace(
-                '<div id="root">', f'<div id="root" data-sal-mode="{mode}">'
+                '<div id="root">', f'<div id="root" data-sal-mode="{mode}" data-ai="{ai}">'
             )
             return HTMLResponse(html, headers={"Cache-Control": "no-store"})
 

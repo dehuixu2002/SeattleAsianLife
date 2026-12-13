@@ -19,3 +19,28 @@ it("shortens only recognized rack location codes", () => {
     .toBe("15th Ave NE · 420 block, west side");
   expect(bikeRackLabel("Library entrance")).toBe("Library entrance");
 });
+
+import { PlaceIcon } from "../src/components/common/PlaceIdentity";
+import { FacilityDirections } from "../src/components/common/FacilityDirections";
+
+it("uses full cuisine tokens while keeping mixed cafés recognizable", () => {
+  const { container, rerender } = render(<PlaceIcon category="restaurant" cuisine="japanese;ramen" />);
+  expect(container.querySelector("svg")).toHaveAttribute("data-kind", "ramen");
+  rerender(<PlaceIcon category="restaurant" cuisine="not_sushi;vietnamese" />);
+  expect(container.querySelector("svg")).toHaveAttribute("data-kind", "vietnamese");
+  rerender(<PlaceIcon category="cafe" cuisine="coffee_shop;sushi" />);
+  expect(container.querySelector("svg")).toHaveAttribute("data-kind", "cafe");
+});
+
+it("routes to each facility itself and avoids invalid coordinates", () => {
+  const facility = { facility_id: "a", name: "Garage", source: "test", source_id: "1",
+    latitude: 47.65, longitude: -122.31, distance_m: 40, facility_type: "parking_garage" as const };
+  const { rerender } = render(<FacilityDirections facility={facility} />);
+  const link = () => new URL(screen.getByRole("link", { name: "Get directions" }).getAttribute("href")!);
+  expect(link().searchParams.get("destination")).toBe("47.65,-122.31");
+  expect(link().searchParams.get("travelmode")).toBe("driving");
+  rerender(<FacilityDirections facility={{ ...facility, facility_type: "bicycle_rack" }} />);
+  expect(link().searchParams.get("travelmode")).toBe("bicycling");
+  rerender(<FacilityDirections facility={{ ...facility, latitude: NaN }} />);
+  expect(screen.queryByRole("link")).toBeNull();
+});

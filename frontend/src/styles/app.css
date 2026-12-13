@@ -819,3 +819,22 @@ body {
 .sal-selection-heading { margin-top: 0.3rem; }
 .sal-selection-heading .sal-btn { flex: none; }
 .sal-facility-list .sal-routes { color: #28518e; }
+
+.sal-place-art:is([data-kind="chinese"], [data-kind="dumplings"], [data-kind="hotpot"]) { background: #ffede2; color: #ad3e23; }
+.sal-place-art:is([data-kind="japanese"], [data-kind="sushi"]) { background: #ffe6ec; color: #962f50; }
+.sal-place-art:is([data-kind="vietnamese"], [data-kind="thai"]) { background: #def4e5; color: #20634d; }
+.sal-place-art:is([data-kind="indian"], [data-kind="ramen"]) { background: #fff0cf; color: #89500c; }
+.sal-place-art[data-kind="korean"] { background: #e2edff; color: #304e93; }
+.sal-place-art[data-kind="boba"] { background: #f2e6fd; color: #72418e; }
+a.sal-facility-directions {
+  display: block;
+  padding: 0.65rem 0.85rem;
+  margin: 0.6rem 0;
+  border-radius: 10px;
+  background: #216854;
+  color: white;
+  font-weight: 650;
+  text-align: center;
+  text-decoration: none;
+}
+a.sal-facility-directions:hover { background: #154636; }

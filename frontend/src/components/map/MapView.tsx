@@ -1,3 +1,4 @@
+import { FacilityDirections } from "../common/FacilityDirections";
 import { displayAddress } from "../common/displayAddress";
 import { divIcon, latLngBounds, type LatLngTuple, type LeafletEventHandlerFnMap, type Map, type Marker as LeafletMarker } from "leaflet";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -219,6 +220,7 @@ export function MapView({
           <div>{PIN_TYPES[kind][1]} · {Math.round(facility.distance_m)} m straight-line</div>
           {layer === "parking" ? <div>{parkingPrice(facility)}</div> : null}
           {layer === "parking" && facility.restrictions ? <div>{facility.restrictions}</div> : null}
+          <FacilityDirections facility={facility} />
           {facility.capacity != null ? <div>Static capacity: {facility.capacity}</div> : null}
         </MapPin>
       );

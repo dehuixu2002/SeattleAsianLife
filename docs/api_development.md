@@ -67,3 +67,24 @@ when a reviewed row has an evidence URL.
 | `source_provenance` | Original SDOT/OSM identifiers, source timestamps and conflicting field values. Static capacity describes recorded stalls. |
 
 `TASK-API-01/02` remain open for the production integrations and the enriched parking contract.
+
+### Optional OpenRouter search
+
+Run the integrated guide with `OPENROUTER_API_KEY` in the server environment.
+Keep the key out of Vite, Git and browser storage. The default model is
+`meta/muse-ember-1.1:free`. Set `SAL_OPENROUTER_MODEL=openrouter/free` to try
+automatic free routing. Availability depends on provider limits and privacy settings.
+Only free model IDs on the server allowlist are accepted. The request excludes
+providers flagged for training on the submitted content. This does not promise
+zero retention.
+
+The Ask button posts a question (up to 300 characters) to
+`POST /api/v1/search-suggestion`. Only the entered text and a fixed classification
+instruction/schema go to OpenRouter. Never include personal data in the question.
+The response proposes one category or cuisine. Explicit UW references add a
+2 km straight-line search around Red Square. The existing place search runs only
+on confirmation. Example buttons are local presets even when connected.
+Without a key or in demo mode the guide offers examples only.
+
+Use this on loopback. Before exposing the endpoint on a public host, add access
+controls and rate limits to protect the account quota.

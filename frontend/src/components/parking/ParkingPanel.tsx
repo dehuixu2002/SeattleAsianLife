@@ -1,3 +1,4 @@
+import { FacilityDirections } from "../common/FacilityDirections";
 import { bikeRackLabel } from "../common/displayAddress";
 import { parkingGroup, parkingPrice, type ParkingPanelProps } from "../../types";
 
@@ -30,6 +31,8 @@ export function ParkingPanel({ visibleFacilities, selectedFacilityId, onSelectFa
       {group === "restricted" ? <p>{selected.access_status === "permit" ? "Permit required" : "Customers only"}</p> : null}
       {parking ? <p>{parkingPrice(selected)}</p> : null}
       {selected.capacity != null ? <p>{selected.capacity} spaces recorded in the source data.</p> : null}
+      <FacilityDirections facility={selected} />
+      {parking && <p className="sal-muted">Directions lead to the mapped point. Check the entrance and posted restrictions.</p>}
       <details className="sal-disclosure">
         <summary>Data source</summary>
         <p>{selected.source}</p>

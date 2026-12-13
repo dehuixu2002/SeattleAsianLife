@@ -38,7 +38,7 @@ export function PlaceDetail({
       ) : place ? (
         <div className="sal-venue">
           <div className="sal-venue-title">
-            <PlaceIcon category={place.category} />
+            <PlaceIcon category={place.category} cuisine={place.cuisine} />
             <div>
               <span className="sal-place-kicker">{place.category === "cafe" ? "Café" : place.category}</span>
               <h2 className="sal-place-name">{place.name}</h2>

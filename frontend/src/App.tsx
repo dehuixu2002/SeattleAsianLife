@@ -200,7 +200,8 @@ export function App({ apiClient, demo = false }: AppProps) {
 
       <main className="sal-layout">
         <div className="sal-search-bar">
-          <AiSearchPreview onApply={(filters) => {
+          <AiSearchPreview connected={!demo && client.mode === "live" &&
+            document.getElementById("root")?.dataset.ai === "openrouter"} onApply={(filters) => {
             const next = { ...DEFAULT_SEARCH_PARAMS, ...filters };
             setParams(next);
             setPaging(false);

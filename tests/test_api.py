@@ -506,3 +506,38 @@ def test_street_rules_are_independent_from_unverified_lots(client):
     curb, = parking(include_street_parking=True)
     assert curb["restrictions"] == "Time Limited Parking | RPZ 30"
     assert parking(include_unverified_parking=True) == [curb]
+
+
+def test_openrouter_only_sends_question_and_constrains_output(client, monkeypatch):
+    import httpx
+
+    from SeattleAsianLife.api import ai_search
+
+    def fake_post(self, url, *, headers, json):
+        assert url == "https://openrouter.ai/api/v1/chat/completions"
+        assert headers["Authorization"] == "Bearer fixture"
+        assert json["model"] == ai_search.DEFAULT_MODEL
+        assert json["provider"]["data_collection"] == "deny"
+        assert json["messages"][1] == {"role": "user", "content": "UW附近想吃越南菜"}
+        return httpx.Response(200, request=httpx.Request("POST", url), json={
+            "choices": [{"message": {"content": '{"intent":"vietnamese"}'}}],
+        })
+
+    monkeypatch.setattr(httpx.Client, "post", fake_post)
+    monkeypatch.setenv("OPENROUTER_API_KEY", "fixture")
+    monkeypatch.delenv("SAL_OPENROUTER_MODEL", raising=False)
+    query = ai_search.Question(question="UW附近想吃越南菜")
+    assert ai_search.suggest(query).model_dump() == {
+        "intent": "vietnamese", "field": "cuisine", "near_uw": True,
+    }
+    monkeypatch.setenv("SAL_OPENROUTER_MODEL", "paid/model")
+    with pytest.raises(ai_search.HTTPException) as err:
+        ai_search.suggest(query)
+    assert err.value.status_code == 503
+
+
+def test_suggestion_requires_configuration_and_rejects_extra_data(client, monkeypatch):
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    url = f"{API}/search-suggestion"
+    assert client.post(url, json={"question": "sushi"}).status_code == 503
+    assert client.post(url, json={"question": "sushi", "lat": 47.6}).status_code == 422
