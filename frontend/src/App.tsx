@@ -129,7 +129,7 @@ export function App({ apiClient, demo = false }: AppProps) {
 
   const handleSelectOrigin = useCallback((lat: number, lon: number) => {
     setPaging(false);
-    const nextParams = { ...params, origin_lat: lat, origin_lon: lon, offset: 0 };
+    const nextParams = { ...params, starts: undefined, origin_lat: lat, origin_lon: lon, offset: 0 };
     setParams(nextParams);
     void runSearch(nextParams);
   }, [params, runSearch, setParams]);
@@ -203,11 +203,14 @@ export function App({ apiClient, demo = false }: AppProps) {
           <AiSearchPreview connected={!demo && client.mode === "live" &&
             document.getElementById("root")?.dataset.ai === "openrouter"} onApply={(filters) => {
             const next = { ...DEFAULT_SEARCH_PARAMS, ...filters };
+            setSelectedPlaceId(null);
+            setSelectedFacilityId(null);
+            setShowNearby(false);
             setParams(next);
             setPaging(false);
             setPanel("results");
             void runSearch(next);
-            focusNarrowPanel("results");
+            focusPanel("results");
           }} />
           <SearchFilterBar
             showBudget={client.mode === "mock" || demo}

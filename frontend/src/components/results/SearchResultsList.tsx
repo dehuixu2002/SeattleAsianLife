@@ -76,7 +76,14 @@ export function SearchResultsList({
         {result.places.length > 0 && <span>{offset + 1}–{offset + result.places.length} shown</span>}
       </div>
       {isLoading ? <p role="status">Refreshing search. Showing previous results.</p> : null}
-      {result.places.some((place) => place.distance_m != null) ? (
+      {result.starts?.length === 2 ? (
+        <div className="sal-meeting-info">
+          <strong>{result.starts[0]!.label} + {result.starts[1]!.label}</strong>
+          <div>Ranked by the longer of the two straight-line distances, shortest first.</div>
+        </div>
+      ) : result.starts?.length === 1 ? (
+        <p className="sal-muted">Nearest to {result.starts[0]!.label} · Straight-line distances</p>
+      ) : result.places.some((place) => place.distance_m != null) ? (
         <p className="sal-muted">{result.distance_caveat || DISTANCE_CAVEAT}</p>
       ) : null}
       {result.places.length === 0 ? (
@@ -85,7 +92,7 @@ export function SearchResultsList({
         </p>
       ) : (
         <ul className="sal-list sal-scroll-list sal-place-list">
-          {result.places.map((place) => {
+          {result.places.map((place, index) => {
             const isSelected = place.place_id === selectedPlaceId;
             return (
               <li key={place.place_id}>
@@ -115,7 +122,13 @@ export function SearchResultsList({
                       </svg>
                       {displayAddress(place.address) || place.city}
                     </span>}
-                    {place.distance_m != null && <span className="sal-place-distance">{formatDistance(place.distance_m)}</span>}
+                    {place.secondDistance != null && place.distance_m != null && result.starts ? (
+                      <span className="sal-meeting-distances">
+                        {offset === 0 && index === 0 && <strong>Best meeting point</strong>}
+                        <span>{result.starts[0]!.label} · {Math.round(place.distance_m)} m</span>
+                        <span>{result.starts[1]!.label} · {Math.round(place.secondDistance)} m</span>
+                      </span>
+                    ) : place.distance_m != null && <span className="sal-place-distance">{formatDistance(place.distance_m)}</span>}
                   </span>
                   <span className="sal-place-arrow" aria-hidden="true">›</span>
                 </button>

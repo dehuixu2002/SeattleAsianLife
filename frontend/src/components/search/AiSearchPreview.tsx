@@ -2,30 +2,45 @@ import { useState } from "react";
 import { PLACE_CATEGORIES, type PlaceCategory, type SearchPlacesParams } from "../../types";
 import { UW_ORIGIN_PRESETS } from "./SearchFilterBar";
 
-const redSquare = UW_ORIGIN_PRESETS[0];
+const [redSquare, allen, odegaard, hub, district] = UW_ORIGIN_PRESETS;
 
-// The three sample questions always work offline.
-const examples: { prompt: string; explanation: string; filters: SearchPlacesParams }[] = [
+function landmarks(input: string, nearUW: boolean) {
+  const locations = [
+    [district, /(?<![a-z])(?:ud|u[ -]?district|university district)(?![a-z])|大学区/i],
+    [redSquare, /red\s*square|红场|红广场/i],
+    [allen, /allen center|allen centre/i],
+    [odegaard, /odegaard/i],
+    [hub, /(?<![a-z])hub(?![a-z])/i],
+  ] as const;
+  const found = locations.map(([place, pattern]) => ({ place, index: input.search(pattern) }))
+    .filter(item => item.index >= 0).sort((a, b) => a.index - b.index).map(item => item.place);
+  if (nearUW && found.every(place => place === district)) found.push(redSquare);
+  return found;
+}
+
+// The sample questions always work offline.
+const examples: { prompt: string; filters: SearchPlacesParams }[] = [
+  {
+    prompt: "Vietnamese food between U District and UW Red Square",
+    filters: { category: "restaurant", cuisine: "vietnamese", starts: [district, redSquare],
+      origin_lat: district.lat, origin_lon: district.lon, limit: 5 },
+  },
   {
     prompt: "Where can I find a café near UW?",
-    explanation: "Cafés within 2 km of UW Red Square, measured in a straight line.",
     filters: { category: "cafe", origin_lat: redSquare.lat, origin_lon: redSquare.lon, max_distance_m: 2000 },
   },
   {
     prompt: "Show me dim sum in Seattle",
-    explanation: "Places tagged with dim sum, including those with other cuisines.",
     filters: { cuisine: "dim_sum" },
   },
   {
     prompt: "I need an Asian grocery store",
-    explanation: "Grocery stores across Seattle. Product availability is unknown.",
     filters: { category: "grocery" },
   },
 ];
 
 export function AiSearchPreview({ onApply, connected = false }: { connected?: boolean; onApply: (filters: SearchPlacesParams) => void }) {
   const [question, setQuestion] = useState("");
-  const [answer, setAnswer] = useState<typeof examples[number] | null>();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -33,7 +48,6 @@ export function AiSearchPreview({ onApply, connected = false }: { connected?: bo
     if (!connected) return preview(question);
     if (busy) return;
     setBusy(true);
-    setAnswer(undefined);
     setError("");
     try {
       const response = await fetch("/api/v1/search-suggestion", {
@@ -51,12 +65,20 @@ export function AiSearchPreview({ onApply, connected = false }: { connected?: bo
             : field !== "cuisine" || !/^[a-z_]{1,40}$/.test(intent))) throw new Error();
       const filters: SearchPlacesParams = field === "category"
         ? { category: intent as PlaceCategory } : { cuisine: intent };
-      if (near_uw) Object.assign(filters, {
-        origin_lat: redSquare.lat, origin_lon: redSquare.lon, max_distance_m: 2000,
+      const starts = landmarks(question, near_uw);
+      if (starts.length > 2 || (starts.length < 2 &&
+          /朋友|我们俩|friend|meet halfway|both of us/i.test(question))) {
+        setError("For two people, name two starting points, such as U District and UW Red Square.");
+        return;
+      }
+      const first = starts[0];
+      if (first) Object.assign(filters, {
+        starts, origin_lat: first.lat, origin_lon: first.lon, limit: 5,
       });
-      setAnswer({ prompt: question, filters,
-        explanation: `Suggested filter · ${intent.replaceAll("_", " ")} · ${near_uw
-          ? "within 2 km of UW Red Square (straight line)" : "across Seattle"}. Only these filters apply.` });
+      if (field === "cuisine" && /吃|restaurant|dinner|lunch/i.test(question)
+          && intent !== "bubble_tea") filters.category = "restaurant";
+      onApply(filters);
+      setOpen(false);
     } catch {
       setError("AI search is unavailable. Try a sample below or use regular search.");
     } finally {
@@ -66,7 +88,10 @@ export function AiSearchPreview({ onApply, connected = false }: { connected?: bo
   function preview(input: string) {
     setError("");
     setQuestion(input);
-    setAnswer(examples.find(({ prompt }) => prompt.toLowerCase() === input.trim().toLowerCase()) ?? null);
+    const example = examples.find(({ prompt }) => prompt.toLowerCase() === input.trim().toLowerCase());
+    if (!example) return setError("Only the sample questions work for now. Try one above.");
+    onApply(example.filters);
+    setOpen(false);
   }
   return (
     <div className="sal-ai">
@@ -85,7 +110,7 @@ export function AiSearchPreview({ onApply, connected = false }: { connected?: bo
             void ask();
           }}>
             <input disabled={busy} maxLength={300} aria-label="Ask about Seattle" placeholder="Ask about Seattle…" value={question}
-              onChange={(event) => { setError(""); setQuestion(event.target.value); setAnswer(undefined); }} />
+              onChange={(event) => { setError(""); setQuestion(event.target.value); }} />
             <button type="submit" className="sal-btn sal-btn--primary" disabled={busy || !question.trim()}>{busy ? "Asking…" : "Ask"}</button>
           </form>
           {examples.map(({ prompt }) => (
@@ -94,14 +119,6 @@ export function AiSearchPreview({ onApply, connected = false }: { connected?: bo
           ))}
           <div aria-live="polite">
             {error && <p>{error}</p>}
-            {answer === null && <p>Only the three sample questions work for now. Try one above.</p>}
-            {answer && <>
-              <p>{answer.explanation}</p>
-              <button type="button" className="sal-btn sal-btn--primary"
-                onClick={() => { onApply(answer.filters); setOpen(false); }}>
-                Replace search filters &amp; show places
-              </button>
-            </>}
           </div>
         </div>
       )}

@@ -1,3 +1,4 @@
+import { searchMeetingPlaces } from "../api/meeting";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isAbortError, normalizeApiError, type PlacesApiClient } from "../api";
 import type { AsyncState, SearchPlacesParams, SearchResult } from "../types";
@@ -61,9 +62,9 @@ export function usePlaceSearch(
         const requestParams = cuisine === "dim sum" || cuisine === "dim_sum"
           ? { ...targetParams, cuisine: "dim_sum" }
           : targetParams;
-        const result = await client.searchPlaces(requestParams, {
-          signal: controller.signal,
-        });
+        const result = requestParams.starts?.length
+          ? await searchMeetingPlaces(client, requestParams, controller.signal)
+          : await client.searchPlaces(requestParams, { signal: controller.signal });
         if (controller.signal.aborted) {
           return;
         }

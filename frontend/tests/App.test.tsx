@@ -229,7 +229,7 @@ it("offers manual selection when browser location is denied", async () => {
   }
 });
 
-it("previews sample questions locally and applies filters only on request", async () => {
+it("opens local sample results directly and ignores unknown questions", async () => {
   const user = userEvent.setup();
   const client = new MockPlacesApiClient();
   const search = vi.spyOn(client, "searchPlaces");
@@ -238,10 +238,10 @@ it("previews sample questions locally and applies filters only on request", asyn
   search.mockClear();
   await user.click(screen.getByRole("button", { name: /AI search/ }));
   await user.type(screen.getByLabelText("Ask about Seattle"), "Anything open?{Enter}");
-  expect(screen.getByText(/Only the three sample/)).toBeVisible();
-  await user.click(screen.getByText("Show me dim sum in Seattle"));
+  expect(screen.getByText(/Only the sample/)).toBeVisible();
   expect(search).not.toHaveBeenCalled();
-  await user.click(screen.getByText(/Replace search filters/));
+  await user.click(screen.getByText("Show me dim sum in Seattle"));
+  expect(screen.queryByText(/Replace search filters/)).toBeNull();
   expect(search.mock.calls[0]?.[0]).toMatchObject({ cuisine: "dim_sum", offset: 0 });
   expect(await screen.findByText("Places (1)")).toBeVisible();
 });

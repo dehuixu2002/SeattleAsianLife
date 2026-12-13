@@ -171,7 +171,12 @@ export function MapView({
     const position = coordinates(place);
     return position ? [{ place, position }] : [];
   }), [searchResult]);
-  const pagePoints = useMemo(() => mapPlaces.map(({ position }) => position), [mapPlaces]);
+  const other = searchResult?.starts?.[1];
+  const pagePoints = useMemo(() => {
+    const points = mapPlaces.map(({ position }) => position);
+    if (other) points.push([other.lat, other.lon]);
+    return points;
+  }, [mapPlaces, other]);
   const selectedOnPage = mapPlaces.find(({ place }) => place.place_id === selectedPlaceId);
   const selectedOffPage = selectedPlace?.place_id === selectedPlaceId && selectedPlace
     ? coordinates(selectedPlace)
@@ -319,9 +324,13 @@ export function MapView({
           {originCoords ? (
             <MapPin position={originCoords} kind="origin" label="Starting point" picking={pickingOrigin}
               onSelect={pickingOrigin ? () => pickOrigin(...originCoords) : undefined}>
-              <strong>Starting point</strong>
+              <strong>{searchResult?.starts?.[0]?.label ?? "Starting point"}</strong>
             </MapPin>
           ) : null}
+          {other && <MapPin position={[other.lat, other.lon]} kind="origin" label={other.label}
+            picking={pickingOrigin} onSelect={pickingOrigin ? () => pickOrigin(other.lat, other.lon) : undefined}>
+            <strong>{other.label}</strong>
+          </MapPin>}
           {showNearby ? drawFacilities(visibleFacilities.transit, "transit") : null}
           {showNearby ? drawFacilities(visibleFacilities.bicycleParking, "bike") : null}
           {showNearby ? drawFacilities(visibleFacilities.carParking, "parking") : null}

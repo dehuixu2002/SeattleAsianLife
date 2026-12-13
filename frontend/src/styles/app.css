@@ -838,3 +838,14 @@ a.sal-facility-directions {
   text-decoration: none;
 }
 a.sal-facility-directions:hover { background: #154636; }
+
+.sal-meeting-info {
+  background: #f0f7f5;
+  color: #214d43;
+  margin-top: 0.65rem;
+  padding: 0.7rem;
+  border-radius: 10px;
+  font-size: 0.83rem;
+}
+.sal-meeting-distances { display: grid; gap: 0.12rem; color: #205e51; font-size: 0.81rem; font-variant-numeric: tabular-nums; }
+.sal-meeting-distances strong { color: var(--accent); }

@@ -13,6 +13,8 @@ export const UW_ORIGIN_PRESETS = [
   { id: "uw-allen", label: "UW Paul G. Allen Center", lat: 47.6533, lon: -122.3059 },
   { id: "uw-odegaard", label: "UW Odegaard Library", lat: 47.6564, lon: -122.3104 },
   { id: "uw-hub", label: "UW HUB", lat: 47.6555, lon: -122.3051 },
+  // Sound Transit GTFS station N07, used as the U District reference point.
+  { id: "u-district", label: "U District Station", lat: 47.660301, lon: -122.314132 },
 ] as const;
 
 function selectedPresetId(lat?: number | null, lon?: number | null): string {
@@ -167,6 +169,7 @@ export function SearchFilterBar({
       setSearchRadiusError(null);
       onParamsChange({
         ...params,
+        starts: undefined,
         origin_lat: null,
         origin_lon: null,
         max_distance_m: null,
@@ -176,6 +179,8 @@ export function SearchFilterBar({
     }
     onParamsChange({
       ...params,
+      starts: params.starts?.[1] && params.starts[1].label !== preset.label
+        ? [preset, params.starts[1]] : undefined,
       origin_lat: preset.lat,
       origin_lon: preset.lon,
       offset: 0,
@@ -390,8 +395,24 @@ export function SearchFilterBar({
           </select>
         </label>
 
+        {params.origin_lat != null && params.origin_lon != null && (
+          <label className="sal-field">
+            <span>Second starting point</span>
+            <select value={params.starts?.[1]?.label ?? ""} onChange={event => {
+              const second = UW_ORIGIN_PRESETS.find(item => item.label === event.target.value);
+              const first = UW_ORIGIN_PRESETS.find(item =>
+                item.id === selectedPresetId(params.origin_lat, params.origin_lon)) ??
+                { label: "Custom starting point", lat: params.origin_lat!, lon: params.origin_lon! };
+              onParamsChange({ ...params, starts: second ? [first, second] : undefined, offset: 0 });
+            }}>
+              <option value="">Just me</option>
+              {UW_ORIGIN_PRESETS.filter(item => item.id !== selectedPresetId(params.origin_lat, params.origin_lon))
+                .map(item => <option key={item.id}>{item.label}</option>)}
+            </select>
+          </label>
+        )}
         <label className="sal-field">
-          <span>Distance from start (m)</span>
+          <span>{params.starts?.length === 2 ? "Maximum distance for each (m)" : "Distance from start (m)"}</span>
           <input
             type="text"
             inputMode="decimal"

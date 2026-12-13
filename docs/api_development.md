@@ -81,9 +81,11 @@ zero retention.
 The Ask button posts a question (up to 300 characters) to
 `POST /api/v1/search-suggestion`. Only the entered text and a fixed classification
 instruction/schema go to OpenRouter. Never include personal data in the question.
-The response proposes one category or cuisine. Explicit UW references add a
-2 km straight-line search around Red Square. The existing place search runs only
-on confirmation. Example buttons are local presets even when connected.
+The browser immediately searches the returned category or cuisine. It recognizes
+U District (Sound Transit station N07), UW Red Square, Allen Center, Odegaard and HUB.
+For two landmarks the browser ranks all located matches by the larger straight-line
+distance, breaking ties by total distance and ID before pagination. A manual distance
+limit applies to both. Example buttons are local presets even when connected.
 Without a key or in demo mode the guide offers examples only.
 
 Use this on loopback. Before exposing the endpoint on a public host, add access

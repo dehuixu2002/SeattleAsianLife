@@ -28,7 +28,14 @@ export interface PlaceRecord {
 }
 
 /** Implemented in Python (`PlaceSearchRecord` in `models.py`). */
+export interface Landmark {
+  label: string;
+  lat: number;
+  lon: number;
+}
+
 export interface PlaceSearchRecord extends PlaceRecord {
+  secondDistance?: number;
   distance_m?: number | null;
 }
 
@@ -40,6 +47,7 @@ export type SearchStatus = "results" | "empty" | "invalid_origin" | "error";
  * Architecture V2 pagination fields (`returned_count`, `limit`, `offset`).
  */
 export interface SearchResult {
+  starts?: Landmark[];
   status: SearchStatus;
   total_count: number;
   places: PlaceSearchRecord[];
@@ -65,6 +73,7 @@ export interface PlaceDetailSummary {
 
 /** Query parameters matching Python `search_places` and Architecture V2 `GET /api/v1/places`. */
 export interface SearchPlacesParams {
+  starts?: Landmark[];
   keyword?: string;
   category?: PlaceCategory | "";
   cuisine?: string;
