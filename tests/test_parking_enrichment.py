@@ -468,3 +468,35 @@ def test_operator_duplicate_requires_close_identity_and_quarantines_capacity(off
         assert "operator_confirmed_duplicate" in review.review_reason.tolist()
     else:
         assert "duplicate_identity_mismatch" in review.review_reason.tolist()
+
+
+@pytest.mark.parametrize("address,kind,expected", [
+    ("1 Example Ave", None, True),
+    ("2 Example Ave", None, False),
+    ("1 Example Ave", "car_parking_lot", False),
+])
+def test_city_operator_evidence_requires_address_and_compatible_type(
+    tmp_path, address, kind, expected,
+):
+    city = pd.DataFrame([{
+        "source_id": "1", "name": "Operator 1", "address": address,
+        "latitude": 47.61, "longitude": -122.34, "facility_type": kind, "capacity": 20,
+    }])
+    rule = {
+        "expected_name": "Operator 1", "expected_address": "1 Example Ave",
+        "display_name": "Reviewed Garage", "facility_type": "parking_garage",
+        "access_status": "public", "pricing_status": "unknown", "address": "1 Example Ave",
+        "parking_rate": "Check signs.", "restrictions": "Check opening hours.",
+        "verification_url": "https://example.org/garage", "verified_at": "2026-12-12",
+    }
+    path = tmp_path / "review.json"
+    path.write_text(json.dumps({"seattle_offstreet:1": rule}))
+    clean, review = resolve_offstreet_parking(city, [], curation=load_parking_curation(path))
+    if expected:
+        assert clean.loc[0, "name"] == "Reviewed Garage"
+        assert clean.loc[0, "facility_type"] == "parking_garage"
+        assert len(filter_recommended_parking(clean)) == 1
+        assert review.empty
+    else:
+        assert filter_recommended_parking(clean).empty
+        assert "curation_identity_mismatch" in review.review_reason.tolist()

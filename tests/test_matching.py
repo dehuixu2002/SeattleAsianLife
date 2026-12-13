@@ -316,3 +316,52 @@ def test_composed_and_decomposed_japanese_names_match():
 
     assert result.match_status == "confirmed"
     assert result.establishment_id == "e-ganko"
+
+
+@pytest.mark.parametrize("change", [
+    "none", "unit", "new_operator", "move", "shared", "zip", "renamed", "second_place",
+])
+def test_reviewed_alias_requires_both_stable_unique_identities(change):
+    from SeattleAsianLife.matching import apply_reviewed_aliases
+
+    place = {
+        "place_id": "a", "name": "Fixture Cafe", "city": "Seattle",
+        "address": "101 Pine Street Unit 7", "zip_code": "98101",
+    }
+    record = {
+        "establishment_id": "county-1", "business_name": "Fixture Cafe LLC",
+        "address": "101 Pine St #7", "city": "Seattle", "zip_code": "98101",
+    }
+    rules = {"a": {
+        **record, "name": place["name"], "verified_at": "2026-12-12",
+        "reference_url": "https://example.org/branch",
+    }}
+    places = [place]
+    records = [record.copy()]
+    if change == "unit":
+        place["address"] = "101 Pine St #8"
+    if change == "new_operator":
+        records[0]["establishment_id"] = "county-2"
+    if change == "move":
+        records.append({**record, "address": "102 Pine St"})
+    if change == "shared":
+        records.append({**record, "establishment_id": "county-2"})
+    if change == "zip":
+        place["zip_code"] = "98105"
+    if change == "renamed":
+        records[0]["business_name"] = "Another Cafe"
+    if change == "second_place":
+        places.append({**place, "place_id": "b"})
+
+    frame, history = pd.DataFrame(places), pd.DataFrame(records)
+    original = match_inspections(frame, history)
+    reviewed, skipped = apply_reviewed_aliases(frame, history, original, rules)
+    assert original.establishment_id.isna().all()
+    if change == "none":
+        assert reviewed.loc[0, "establishment_id"] == "county-1"
+        assert reviewed.loc[0, "match_method"] == "reviewed_branch_alias"
+        assert reviewed.loc[0, "match_status"] == "confirmed"
+        assert not skipped
+    else:
+        assert "a" in skipped
+        pd.testing.assert_frame_equal(original, reviewed)

@@ -483,12 +483,20 @@ def load_parking_curation(path: Path) -> dict[str, dict[str, str]]:
         if not isinstance(data, dict):
             raise ValueError("Expected an object keyed by facility ID")
         for facility_id, entry in data.items():
-            if not facility_id.strip() or not isinstance(entry, dict) or set(entry) not in (
-                fields, fields | {"duplicate_id", "duplicate_name", "duplicate_address"},
+            optional = {"expected_address", "facility_type", "display_name"}
+            if not facility_id.strip() or not isinstance(entry, dict) or (
+                set(entry) - optional not in (
+                    fields, fields | {"duplicate_id", "duplicate_name", "duplicate_address"},
+                )
             ):
                 raise ValueError(f"Missing or unexpected fields for {facility_id}")
             if not all(isinstance(value, str) and value.strip() for value in entry.values()):
                 raise ValueError(f"Evidence fields must be nonempty strings for {facility_id}")
+            if "facility_type" in entry and (
+                entry["facility_type"] not in {"parking_garage", "car_parking_lot"}
+                or "expected_address" not in entry
+            ):
+                raise ValueError(f"Invalid facility type or missing address for {facility_id}")
             url = urlsplit(entry["verification_url"])
             if url.scheme != "https" or not url.hostname:
                 raise ValueError(f"Expected an HTTPS evidence URL for {facility_id}")
@@ -510,7 +518,13 @@ def _apply_parking_curation(
     skipped = []
     for facility_id, entry in evidence.items():
         row = by_id.get(facility_id)
-        if not row or _norm(row["name"]) != _norm(entry["expected_name"]):
+        if (
+            not row or _norm(row["name"]) != _norm(entry["expected_name"])
+            or ("expected_address" in entry
+                and _norm(row["address"]) != _norm(entry["expected_address"]))
+            or ("facility_type" in entry and row["facility_type"] not in
+                {"offstreet_parking_unknown", entry["facility_type"]})
+        ):
             skipped.append({
                 "facility_id": facility_id, "review_reason": "curation_identity_mismatch",
             })
@@ -554,6 +568,11 @@ def _apply_parking_curation(
                 "access_status", "pricing_status", "parking_rate", "restrictions", "address",
             )
         })
+        if "display_name" in entry:
+            provenance["notes"] = f"Original source name: {row['name']}"
+            row["name"] = entry["display_name"]
+        if "facility_type" in entry:
+            row["facility_type"] = entry["facility_type"]
         row["verification_status"] = "manually_verified"
         row["source_provenance"] = json.dumps(provenance, sort_keys=True)
     return skipped

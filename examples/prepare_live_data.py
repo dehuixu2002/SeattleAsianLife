@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 import pandas as pd
 
 from SeattleAsianLife.inspection_processing import clean_inspections, load_inspections
-from SeattleAsianLife.matching import match_inspections
+from SeattleAsianLife.matching import apply_reviewed_aliases, match_inspections
 from SeattleAsianLife.models import DataLoadError
 from SeattleAsianLife.place_snapshots import (
     load_place_snapshot,
@@ -43,6 +43,10 @@ def build_bundle(args: argparse.Namespace, stage: Path) -> dict:
     raw, inspection_source = load_inspections(args.inspection_csv)
     inspections, inspection_review = clean_inspections(raw)
     matches = match_inspections(places, inspections)
+    evidence = Path(__file__).with_name("curation") / "seattle_inspections.json"
+    matches, skipped = apply_reviewed_aliases(
+        places, inspections, matches, json.loads(evidence.read_text(encoding="utf-8")),
+    )
     inspections.to_csv(stage / "inspections.csv", index=False)
     inspection_review.to_csv(stage / "inspection_review.csv", index=False)
     matches.to_csv(stage / "matches.csv", index=False)
@@ -84,6 +88,9 @@ def build_bundle(args: argparse.Namespace, stage: Path) -> dict:
             "latest_event_date": (
                 latest_event.date().isoformat() if pd.notna(latest_event) else None
             ),
+            "alias_sha256": sha256_file(evidence),
+            "reviewed_aliases": int(matches.match_method.eq("reviewed_branch_alias").sum()),
+            "skipped_aliases": skipped,
             "match_counts": matches["match_status"].value_counts().to_dict(),
             "raw_sha256": sha256_file(args.inspection_csv),
             "url": inspection_source["url"], "license": inspection_source["license"],

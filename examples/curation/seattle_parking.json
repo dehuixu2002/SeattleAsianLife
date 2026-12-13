@@ -41,5 +41,105 @@
     "duplicate_id": "seattle_offstreet:269436",
     "duplicate_name": "Public Market Garage",
     "duplicate_address": "1531 WESTERN AV, SEATTLE, WA   98101"
+  },
+  "seattle_offstreet:269347": {
+    "expected_name": "IMPark 65",
+    "verification_url": "https://www.seattle.gov/finance-and-administrative-services/parking",
+    "verified_at": "2026-12-12",
+    "access_status": "public",
+    "pricing_status": "unknown",
+    "parking_rate": "Check posted rates.",
+    "restrictions": "Enter on 6th Avenue between Columbia and Cherry. Check hours and event restrictions before arrival.",
+    "address": "700 5TH AVE, Seattle, WA 98104",
+    "expected_address": "700 5TH AVE, Seattle, WA 98104",
+    "facility_type": "parking_garage",
+    "display_name": "Seattle Municipal Tower Garage"
+  },
+  "seattle_offstreet:269365": {
+    "expected_name": "IMPark 66",
+    "verification_url": "https://www.seattle.gov/finance-and-administrative-services/parking",
+    "verified_at": "2026-12-12",
+    "access_status": "public",
+    "pricing_status": "unknown",
+    "parking_rate": "Check posted rates.",
+    "restrictions": "Entrances on 6th Avenue and Cherry Street. Check hours and event restrictions before arrival.",
+    "address": "609 6TH AVE, Seattle, WA 98104",
+    "expected_address": "609 6TH AVE, Seattle, WA 98104",
+    "facility_type": "parking_garage",
+    "display_name": "SeaPark Garage"
+  },
+  "seattle_offstreet:268804": {
+    "expected_name": "UNIVERSITY BOOK STORE PARKING",
+    "verification_url": "https://ubookstore.com/pages/locations",
+    "verified_at": "2026-12-12",
+    "access_status": "customers",
+    "pricing_status": "free_with_validation",
+    "parking_rate": "Validation covers 30 minutes without purchase or up to 2 hours with a $5 minimum purchase.",
+    "restrictions": "Ask store staff to validate the parking ticket. Enter from NE 43rd Street via 15th Ave NE.",
+    "address": "4315 15th Ave NE, Seattle, WA 98105",
+    "expected_address": "4315 15TH AVE NE, SEATTLE, WA 98105",
+    "facility_type": "car_parking_lot"
+  },
+  "osm_parking:osm:node/6987903819": {
+    "expected_name": "West Garage",
+    "verification_url": "https://uvillage.com/directions-and-parking/",
+    "verified_at": "2026-12-12",
+    "access_status": "customers",
+    "pricing_status": "unknown",
+    "parking_rate": "Check posted rates.",
+    "restrictions": "University Village customer parking. Enter at the light on 25th Avenue NE.",
+    "address": "University Village, 25th Avenue NE",
+    "display_name": "University Village West Garage"
+  },
+  "osm_parking:osm:way/53788266": {
+    "expected_name": "Otter Lot",
+    "verification_url": "https://zoo.org/directions/",
+    "verified_at": "2026-12-12",
+    "access_status": "customers",
+    "pricing_status": "paid",
+    "parking_rate": "$10 for 2 hours, then $2/hour, maximum $14 per day plus taxes and fees.",
+    "restrictions": "For zoo visitors. No overnight parking. Valid disabled parking placards exempt from parking fees.",
+    "address": "Woodland Park Zoo, Otter Lot"
+  },
+  "osm_parking:osm:way/53836263": {
+    "expected_name": "Penguin Lot",
+    "verification_url": "https://zoo.org/directions/",
+    "verified_at": "2026-12-12",
+    "access_status": "customers",
+    "pricing_status": "paid",
+    "parking_rate": "$10 for 2 hours, then $2/hour, maximum $14 per day plus taxes and fees.",
+    "restrictions": "For zoo visitors. No overnight parking. Valid disabled parking placards exempt from parking fees.",
+    "address": "Woodland Park Zoo, Penguin Lot"
+  },
+  "osm_parking:osm:way/53788276": {
+    "expected_name": "Flamingo Lot",
+    "verification_url": "https://zoo.org/directions/",
+    "verified_at": "2026-12-12",
+    "access_status": "customers",
+    "pricing_status": "paid",
+    "parking_rate": "$8 for 2 hours, then $3/hour, maximum $12 per day plus taxes and fees.",
+    "restrictions": "For zoo visitors. No overnight parking. Valid disabled parking placards exempt from parking fees.",
+    "address": "Woodland Park Zoo, Flamingo Lot"
+  },
+  "osm_parking:osm:way/356334617": {
+    "expected_name": "Smith Cove Cruise Terminal Parking",
+    "verification_url": "https://www.portseattle.org/faq/there-parking-cruise-terminal-how-much-does-it-cost",
+    "verified_at": "2026-12-12",
+    "access_status": "customers",
+    "pricing_status": "paid",
+    "parking_rate": "Pier 91 cruise parking starts at $27/day. Confirm your booking rate.",
+    "restrictions": "Cruise passenger parking. Check dates and reserve with the terminal operator.",
+    "address": "Pier 91, Smith Cove Cruise Terminal"
+  },
+  "osm_parking:osm:way/401489292": {
+    "expected_name": "Olsen-Myers Way Park & Ride",
+    "verification_url": "https://kingcounty.gov/en/dept/metro/rider-tools/parking-locations",
+    "verified_at": "2026-12-12",
+    "access_status": "customers",
+    "pricing_status": "unknown",
+    "parking_rate": "Check posted rates.",
+    "restrictions": "For transit customers and authorized users. Follow posted Metro limits.",
+    "address": "9240 2nd Ave SW, Seattle, WA 98106",
+    "display_name": "Olson Place & Myers Way Park & Ride"
   }
 }

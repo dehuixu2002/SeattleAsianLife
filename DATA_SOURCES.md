@@ -33,3 +33,26 @@ permission to redistribute a provider's database. Preserve original source attri
 - The [Seattle RPZ guidance](https://www.seattle.gov/documents/Departments/SDOT/ParkingProgram/rpz/RPZ_FactSheet_English.pdf)
   describes variable visitor restrictions. Display the complete SDOT restriction
   string and consult signs. Street inventory is opt-in.
+
+### Reviewed county establishment aliases
+
+The local bundle builder applies [branch evidence](examples/curation/seattle_inspections.json)
+after ordinary matching. Each entry pairs a specific place and King County establishment
+with the business's own location page and review date. The county source is
+[Food Establishment Inspection Data](https://data.kingcounty.gov/Health-Wellness/Food-Establishment-Inspection-Data/r878-4sxa).
+Only uncertain matches qualify. The normalized street and unit must identify one place
+and one establishment across the complete snapshot. Both names, city, ZIP and IDs
+must still match the reviewed evidence. A move, changed operator or shared address
+blocks the alias. Inspect `inspections.skipped_aliases` in the bundle report on refresh.
+The method `reviewed_branch_alias` records identity evidence only. It says nothing
+about current food safety. An absent county match does not mean a venue was never inspected.
+
+### Parking access evidence
+
+The [City of Seattle](https://www.seattle.gov/finance-and-administrative-services/parking)
+identifies the two public municipal garages by street address. A curated type
+requires an exact normalized source address and cannot replace a contradictory known type.
+Customer and visitor rules remain restricted. In particular, see the
+[Metro lot directory](https://kingcounty.gov/en/dept/metro/rider-tools/parking-locations)
+and [Metro parking regulations](https://cdn.kingcounty.gov/en/dept/metro/rider-tools/parking-locations/regulations)
+for the Olson Place park-and-ride. A verified record can still lack a current rate.
