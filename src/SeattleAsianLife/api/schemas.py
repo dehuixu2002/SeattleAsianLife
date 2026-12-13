@@ -42,6 +42,7 @@ class AccessibilityQuery(BaseModel):
     radius_m: float = Field(default=500, ge=0, le=5000)
     include_restricted_parking: bool = True
     include_unverified_parking: bool = False
+    include_street_parking: bool | None = None
 
 
 class WireModel(BaseModel):

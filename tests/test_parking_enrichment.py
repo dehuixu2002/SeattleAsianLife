@@ -438,3 +438,33 @@ def test_one_to_many_collision_and_empty_inputs():
     assert collision["type"] == "1:N"
     assert set(collision["osm_ids"]) == {"osm:way/901", "osm:way/902"}
     assert "conflict_flagged" in set(review["review_reason"])
+
+
+@pytest.mark.parametrize("offset,expected", [(0.00015, 1), (0.01, 2)])
+def test_operator_duplicate_requires_close_identity_and_quarantines_capacity(offset, expected):
+    city = pd.DataFrame([{
+        "source_id": "21", "name": "Public Market Garage", "address": "1 Western AV, Seattle, WA",
+        "latitude": 47.61 + offset, "longitude": -122.34,
+        "facility_type": "parking_garage", "capacity": 540,
+    }])
+    osm = {
+        "source_id": "osm:way/2", "name": "Pike Place Market Parking",
+        "address": "1 Western Avenue",
+        "parking": "multi-storey", "latitude": 47.61, "longitude": -122.34, "capacity": 575,
+    }
+    rule = {
+        "expected_name": osm["name"], "access_status": "public", "pricing_status": "paid",
+        "address": osm["address"], "parking_rate": "$8/hour", "restrictions": "Check hours",
+        "verification_url": "https://example.org/garage", "verified_at": "2026-12-12",
+        "duplicate_id": "seattle_offstreet:21", "duplicate_name": "Public Market Garage",
+        "duplicate_address": "1 Western AV, Seattle, WA",
+    }
+    clean, review = resolve_offstreet_parking(
+        city, [osm], curation={"osm_parking:osm:way/2": rule},
+    )
+    assert len(clean) == expected
+    if expected == 1:
+        assert clean.capacity.isna().all()
+        assert "operator_confirmed_duplicate" in review.review_reason.tolist()
+    else:
+        assert "duplicate_identity_mismatch" in review.review_reason.tolist()

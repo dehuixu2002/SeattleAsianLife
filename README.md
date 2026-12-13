@@ -149,23 +149,20 @@ python -m SeattleAsianLife.guide_export uw-discovery.html
 The packaged demo uses copies of the team's cleaned place, inspection, and match CSVs
 from `tests/fixtures`. Records are synthetic. Confirmed establishment matches link
 inspection histories to places. Unknown prices and coordinates remain unavailable.
-Open `uw-discovery.html` to browse the snapshot or run `SAL` for live filtering.
+Open `uw-discovery.html` for the exported preview. For the integrated React map and
+FastAPI server, install the API extra, then run:
 
-### Open the local website
-
-After installation, run `SAL`. To run directly from the repository in Ubuntu without installing, use `PYTHONPATH=src python3 -m SeattleAsianLife.web_server`. The command opens your browser and prints the local address. Press Ctrl+C in the terminal to stop the server.
-
-To open the guide with a published place snapshot, use:
-
-```bash
-./SAL --places-manifest data/processed/places/places.manifest.json
+```sh
+npm --prefix frontend ci
+npm --prefix frontend run build
+./SAL --demo
 ```
 
-The guide verifies the snapshot before opening and uses the shared search filters.
-Inspection and nearby facility data are unavailable in snapshot mode.
-When run from the project directory, `SAL` checks for a local UW or Seattle snapshot before using the bundled demo. Use `SAL --demo` to open the demo explicitly.
-
-This standalone Python and Leaflet guide is a prototype. TASK-D1 tracks the React UI and API integration.
+For real snapshots use `SEATTLEASIANLIFE_LIVE_BUNDLE=/path/to/bundle ./SAL`
+(see [data preparation](DATA_SOURCES.md)). Use `--no-browser` to print the loopback URL,
+`--places-manifest PATH` to override bundle mode, or `--legacy --demo` for the old guide.
+Use my location sends coordinates to the local search API only after a click.
+Map tiles are requested from the configured map provider.
 
 To run the browser regressions locally:
 

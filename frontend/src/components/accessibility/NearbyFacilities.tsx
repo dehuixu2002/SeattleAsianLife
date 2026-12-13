@@ -22,7 +22,7 @@ export function NearbyFacilities({
       enabled: parkingVisibility.showTransitAndBike },
     { key: "bicycle_parking", title: "Bike racks", items: visibleFacilities.bicycleParking,
       enabled: parkingVisibility.showTransitAndBike },
-    { key: "car_parking", title: "Parking", items: visibleFacilities.carParking,
+    { key: "car_parking", title: "Parking", items: visibleFacilities.carParking.filter((item) => item.facility_type !== "street_parking"),
       enabled: parkingVisibility.showPublicPermissive || parkingVisibility.showRestrictedCustomer ||
         parkingVisibility.showUnverified },
   ] as const;
@@ -42,6 +42,7 @@ export function NearbyFacilities({
           {access ? ` · ${access}` : ""}
           {parking && parkingGroup(facility) === "unverified" ? " · Check signs before parking" : ""}
           {parking ? ` · ${parkingPrice(facility)}` : ""}
+          {parking && facility.restrictions ? <div>{facility.restrictions}</div> : null}
         </div>
       </button>
     );
@@ -67,6 +68,16 @@ export function NearbyFacilities({
             Distances are straight-line estimates.
           </p>
           <div className="sal-facility-groups">
+            {parkingVisibility.showCurb && (
+              <details className="sal-facility-group">
+                <summary>Street segments · {Math.min(100, visibleFacilities.curbTotal ?? 0)} of {visibleFacilities.curbTotal ?? 0}</summary>
+                <p>These are curb rules, not available spaces. Check posted signs and permit hours.</p>
+                <div className="sal-facility-list">
+                  {visibleFacilities.carParking.filter((item) => item.facility_type === "street_parking")
+                    .map((item) => facilityRow(item, true))}
+                </div>
+              </details>
+            )}
             {groups.map(({ key, title, items, enabled }) => {
               const source = data.source_availability?.[key];
               const unavailable = source?.status === "error" || source?.status === "not_loaded" ||

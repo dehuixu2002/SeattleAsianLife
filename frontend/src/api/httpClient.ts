@@ -155,6 +155,7 @@ export class HttpPlacesApiClient implements PlacesApiClient {
       mode: params.mode,
       radius_m: params.radius_m,
       include_restricted_parking: params.include_restricted_parking,
+      include_street_parking: params.include_street_parking,
       include_unverified_parking: params.include_unverified_parking,
     });
     return this.requestJson(

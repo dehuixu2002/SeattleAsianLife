@@ -215,16 +215,17 @@ def _apply_bundle_metadata(store: SnapshotStore, report: dict) -> None:
     store.datasets.update(updates)
 
 
-def load_snapshots() -> SnapshotStore:
+def load_snapshots(settings: dict[str, str] | None = None) -> SnapshotStore:
     """Read configured canonical local files without downloading data."""
-    manifest_path = environ.get("SEATTLEASIANLIFE_PLACES_MANIFEST")
+    settings = dict(environ) if settings is None else settings
+    manifest_path = settings.get("SEATTLEASIANLIFE_PLACES_MANIFEST")
     configured = {
-        "facilities.csv": environ.get("SEATTLEASIANLIFE_FACILITIES_CSV"),
-        "inspections.csv": environ.get("SEATTLEASIANLIFE_INSPECTIONS_CSV"),
-        "matches.csv": environ.get("SEATTLEASIANLIFE_MATCHES_CSV"),
+        "facilities.csv": settings.get("SEATTLEASIANLIFE_FACILITIES_CSV"),
+        "inspections.csv": settings.get("SEATTLEASIANLIFE_INSPECTIONS_CSV"),
+        "matches.csv": settings.get("SEATTLEASIANLIFE_MATCHES_CSV"),
     }
     report = None
-    if bundle_path := environ.get("SEATTLEASIANLIFE_LIVE_BUNDLE"):
+    if bundle_path := settings.get("SEATTLEASIANLIFE_LIVE_BUNDLE"):
         bundle = Path(bundle_path)
         configured = {name: str(bundle / name) for name in _BUNDLE_CSVS}
         manifest_path = str(bundle / _BUNDLE_PLACES)
@@ -234,7 +235,7 @@ def load_snapshots() -> SnapshotStore:
             )
         except (DataLoadError, OSError, ValueError, KeyError, TypeError) as exc:
             raise DataLoadError(f"Cannot start with live bundle {bundle}: {exc}") from exc
-    elif report_path := environ.get("SEATTLEASIANLIFE_DATA_REPORT"):
+    elif report_path := settings.get("SEATTLEASIANLIFE_DATA_REPORT"):
         try:
             report = _read_bundle_report(Path(report_path), configured)
         except (DataLoadError, OSError, ValueError, KeyError, TypeError) as exc:
@@ -271,7 +272,7 @@ def load_snapshots() -> SnapshotStore:
                 status="error",
                 note=f"Place manifest failed to load ({type(exc).__name__}).",
             )
-    elif path := environ.get("SEATTLEASIANLIFE_PLACES_CSV"):
+    elif path := settings.get("SEATTLEASIANLIFE_PLACES_CSV"):
         try:
             store.places = _canonical_csv(path, PLACES_DTYPES, PLACES_COLUMNS)
             store.datasets["places"] = Dataset(

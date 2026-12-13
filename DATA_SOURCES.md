@@ -18,3 +18,18 @@ source where the terms permit. Include the source URL, retrieval or snapshot dat
 license, attribution, cleaning code revision and SHA-256 of each released file.
 The combined facility cache contains providers with different terms and is not a
 general-purpose data release.
+
+### Operator checks and conflicting records
+
+The local build uses cited facts in [place decisions](examples/curation/seattle_places.json)
+and [parking decisions](examples/curation/seattle_parking.json). Recheck links, addresses
+and rates on refresh. These decisions do not supply menu prices, live occupancy or
+permission to redistribute a provider's database. Preserve original source attribution.
+
+- A cited address fills missing details only for a matching name and ID near the
+  reviewed point. County inspection matching still requires its own evidence.
+- A cited parking duplicate must match both identities and addresses within 30 m.
+  The discarded row remains in the parking review CSV. Conflicting capacity is omitted.
+- The [Seattle RPZ guidance](https://www.seattle.gov/documents/Departments/SDOT/ParkingProgram/rpz/RPZ_FactSheet_English.pdf)
+  describes variable visitor restrictions. Display the complete SDOT restriction
+  string and consult signs. Street inventory is opt-in.

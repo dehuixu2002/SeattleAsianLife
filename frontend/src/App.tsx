@@ -17,6 +17,7 @@ import {
 } from "./types";
 
 export interface AppProps {
+  demo?: boolean;
   apiClient?: PlacesApiClient;
 }
 
@@ -35,7 +36,7 @@ function focusNarrowPanel(panel: ExplorerPanel) {
   }
 }
 
-export function App({ apiClient }: AppProps) {
+export function App({ apiClient, demo = false }: AppProps) {
   const client = useMemo(
     () => apiClient ?? createPlacesApiClient(),
     [apiClient],
@@ -69,6 +70,7 @@ export function App({ apiClient }: AppProps) {
       ...accessibilityParams,
       include_restricted_parking: parkingVisibility.showRestrictedCustomer,
       include_unverified_parking: parkingVisibility.showUnverified,
+      include_street_parking: !!parkingVisibility.showCurb,
     },
   );
 
@@ -123,12 +125,12 @@ export function App({ apiClient }: AppProps) {
     resetSearch();
   };
 
-  const handleSelectOrigin = (lat: number, lon: number) => {
+  const handleSelectOrigin = useCallback((lat: number, lon: number) => {
     setPaging(false);
     const nextParams = { ...params, origin_lat: lat, origin_lon: lon, offset: 0 };
     setParams(nextParams);
     void runSearch(nextParams);
-  };
+  }, [params, runSearch, setParams]);
 
   const originCoords = searchState.data?.origin ?? null;
 
@@ -190,12 +192,13 @@ export function App({ apiClient }: AppProps) {
         </svg>
       </header>
 
-      {client.mode === "mock" ? (
+      {demo || client.mode === "mock" ? (
         <p className="sal-sample-notice" role="status">Sample data for demonstration only.</p>
       ) : null}
 
       <main className="sal-layout">
         <SearchFilterBar
+          showBudget={client.mode === "mock" || demo}
           params={params}
           accessibilityParams={accessibilityParams}
           isLoading={searchState.status === "loading"}
@@ -230,7 +233,7 @@ export function App({ apiClient }: AppProps) {
           radiusM={accessibilityParams.radius_m ?? 500}
           visibleFacilities={visibleFacilities}
           showNearby={showNearby}
-          showProviderCredits={client.mode === "live"}
+          showProviderCredits={!demo && client.mode === "live"}
           onToggleNearby={() => setShowNearby(!showNearby)}
           parkingVisibility={parkingVisibility}
           onParkingVisibilityChange={setParkingVisibility}
@@ -283,7 +286,7 @@ export function App({ apiClient }: AppProps) {
               <summary>Transit, biking and parking</summary>
               <NearbyFacilities
                 onReload={() => void reloadAccessibility()}
-                showProviderCredits={client.mode === "live"}
+                showProviderCredits={!demo && client.mode === "live"}
                 selectedPlaceId={activePlaceId}
                 accessibilityState={accessibilityState}
                 visibleFacilities={visibleFacilities}
@@ -301,7 +304,7 @@ export function App({ apiClient }: AppProps) {
           </div>
         </div>
       </main>
-      {client.mode === "live" ? <DataSources /> : null}
+      {!demo && client.mode === "live" ? <DataSources /> : null}
     </div>
   );
 }

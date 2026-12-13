@@ -207,3 +207,24 @@ it("rejects invalid max_price and radius_m without sending requests or wiping va
   expect(radiusInput.value).toBe("");
   expect(priceInput.value).toBe("");
 });
+
+it("offers manual selection when browser location is denied", async () => {
+  const user = userEvent.setup();
+  const locate = vi.fn((_success, fail) => fail({ code: 1 }));
+  const original = Object.getOwnPropertyDescriptor(navigator, "geolocation");
+  Object.defineProperty(navigator, "geolocation", {
+    configurable: true, value: { getCurrentPosition: locate },
+  });
+  try {
+    render(<App />);
+    expect(locate).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: /Use my location/ }));
+    expect(await screen.findByText(/Location unavailable/)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Set starting point" }));
+    expect(screen.getByText(/Click the map/)).toBeVisible();
+    expect(locate).toHaveBeenCalledTimes(1);
+  } finally {
+    if (original) Object.defineProperty(navigator, "geolocation", original);
+    else Reflect.deleteProperty(navigator, "geolocation");
+  }
+});

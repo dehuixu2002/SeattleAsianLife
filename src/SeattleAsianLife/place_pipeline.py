@@ -43,8 +43,26 @@ def process_candidates(records: list[dict], boundary: dict, *, curated: dict | N
     except (KeyError, TypeError, ValueError) as exc:
         raise DataLoadError(f"Invalid Seattle boundary: {exc}") from exc
     eligible, review_rows, audit = [], [], []
+    by_id = {r.get("source_id"): r for r in records}
     for record in records:
+        rule = (curated or {}).get(record.get("source_id"), {})
         decision = classify_destination(record, curated)
+        if rule.get("duplicate_of") and decision["reason"] == "curated_exclude":
+            peer = by_id.get(rule["duplicate_of"])
+            if not (
+                peer and peer.get("address") and not record.get("address")
+                and peer["address"] == rule.get("retained_address")
+                and peer.get("name") == record.get("name")
+                and classify_destination(peer, curated)["status"] == "confirmed"
+                and all(validate_coordinates(r.get("latitude"), r.get("longitude"))
+                        for r in (record, peer))
+                and prepared_city.covers(Point(float(peer["longitude"]), float(peer["latitude"])))
+                and calculate_distance(
+                    (record["latitude"], record["longitude"]),
+                    (peer["latitude"], peer["longitude"]),
+                ) <= 100
+            ):
+                decision = classify_destination(record)
         row = {
             **record,
             "cuisine": decision["cuisine"] or None,
@@ -53,6 +71,14 @@ def process_candidates(records: list[dict], boundary: dict, *, curated: dict | N
             "classification_evidence": json.dumps(decision["evidence"], ensure_ascii=False),
         }
         located = validate_coordinates(row.get("latitude"), row.get("longitude"))
+        if located and decision["reason"] == "curated_include" and "location" in rule:
+            location = rule["location"]
+            if calculate_distance((row["latitude"], row["longitude"]), tuple(rule["anchor"])) > 40:
+                row["classification_status"] = decision["status"] = "uncertain"
+                row["classification_reason"] = decision["reason"] = "curation_location_mismatch"
+            elif all(not row.get(k) or str(row[k]).casefold() == v.casefold()
+                     for k, v in location.items()):
+                row.update(location)
         geographic = (
             "inside_seattle"
             if located
@@ -72,7 +98,10 @@ def process_candidates(records: list[dict], boundary: dict, *, curated: dict | N
             )
         else:
             # Preserve the original value for schema checks before cuisine normalization.
-            eligible.append({**row, "cuisine": record.get("cuisine")})
+            original = record.get("cuisine")
+            if isinstance(original, str) and decision["reason"] == "curated_include":
+                original = row["cuisine"]
+            eligible.append({**row, "cuisine": original})
     columns = list(dict.fromkeys(key for record in eligible for key in record))
     for column in ("name", "category", "source", "source_id"):
         if column not in columns:

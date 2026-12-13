@@ -483,7 +483,9 @@ def load_parking_curation(path: Path) -> dict[str, dict[str, str]]:
         if not isinstance(data, dict):
             raise ValueError("Expected an object keyed by facility ID")
         for facility_id, entry in data.items():
-            if not facility_id.strip() or not isinstance(entry, dict) or set(entry) != fields:
+            if not facility_id.strip() or not isinstance(entry, dict) or set(entry) not in (
+                fields, fields | {"duplicate_id", "duplicate_name", "duplicate_address"},
+            ):
                 raise ValueError(f"Missing or unexpected fields for {facility_id}")
             if not all(isinstance(value, str) and value.strip() for value in entry.values()):
                 raise ValueError(f"Evidence fields must be nonempty strings for {facility_id}")
@@ -514,11 +516,38 @@ def _apply_parking_curation(
             })
             continue
         provenance = json.loads(row["source_provenance"])
-        if row["conflict_details"] or provenance.get("access_conditions"):
+        if (
+            row["conflict_details"] or provenance.get("access_conditions")
+            or row["access_status"] in {"private", "prohibited"}
+            or (row["access_status"] in {"permit", "customers"}
+                and entry["access_status"] in {"public", "permissive"})
+        ):
             skipped.append({
                 "facility_id": facility_id, "review_reason": "curation_source_conflict",
             })
             continue
+        if duplicate_id := entry.get("duplicate_id"):
+            other = by_id.get(duplicate_id)
+            if (
+                other and other is not row and other in rows and duplicate_id not in evidence
+                and other["facility_type"] == row["facility_type"]
+                and calculate_distance(
+                    (other["latitude"], other["longitude"]), (row["latitude"], row["longitude"])
+                ) <= 30
+                and other["access_status"] == "unknown" and not other["conflict_details"]
+                and _norm(other["name"]) == _norm(entry["duplicate_name"])
+                and _norm(other["address"]) == _norm(entry["duplicate_address"])
+                and _norm(row["address"]) == _norm(entry["address"])
+            ):
+                skipped.append({**other, "review_reason": "operator_confirmed_duplicate",
+                                "canonical_id": facility_id})
+                rows.remove(other)
+                provenance["duplicate_id"] = duplicate_id
+                if other["capacity"] != row["capacity"]:
+                    row["capacity"] = None
+            else:
+                skipped.append({"facility_id": duplicate_id,
+                                "review_reason": "duplicate_identity_mismatch"})
         provenance.update({key: entry[key] for key in ("verification_url", "verified_at")})
         row.update({
             key: entry[key] for key in (

@@ -2,9 +2,12 @@
 
 import argparse
 import json
+import os
 import platform
 import shutil
+import socket
 import subprocess
+import threading
 import webbrowser
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -68,13 +71,8 @@ def open_guide(url):
         webbrowser.open_new_tab(url)
 
 
-def main():
-    """Serve the generated guide on a free loopback port until interrupted."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    source = parser.add_mutually_exclusive_group()
-    source.add_argument("--places-manifest", type=Path, help="Use a published place snapshot")
-    source.add_argument("--demo", action="store_true", help="Use the bundled demonstration data")
-    args = parser.parse_args()
+def _run_legacy(args, parser):
+    """Serve the original exported preview for offline compatibility."""
     snapshot = args.places_manifest
     if snapshot is None and not args.demo:
         for dataset in ("uw-places", "places"):
@@ -102,14 +100,122 @@ def main():
         with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
             url = f"http://localhost:{server.server_port}/"
             print(f"Seattle Asian Life: {url}\nPress Ctrl+C to stop.", flush=True)
-            try:
-                open_guide(url)
-            except (OSError, webbrowser.Error):
-                print("Open the address above in your browser.", flush=True)
+            if not args.no_browser:
+                _open_browser(url)
             try:
                 server.serve_forever()
             except KeyboardInterrupt:
                 pass
+
+
+def _open_browser(url):
+    try:
+        open_guide(url)
+    except (OSError, webbrowser.Error):
+        print("Open the address above in your browser.", flush=True)
+
+
+def _snapshot_sources(args, root):
+    sources = dict(os.environ)
+    processed = root / "data" / "processed"
+    if args.places_manifest:
+        sources.pop("SEATTLEASIANLIFE_LIVE_BUNDLE", None)
+        sources["SEATTLEASIANLIFE_PLACES_MANIFEST"] = str(args.places_manifest.resolve())
+    elif not (sources.get("SEATTLEASIANLIFE_LIVE_BUNDLE")
+              or sources.get("SEATTLEASIANLIFE_PLACES_MANIFEST")
+              or sources.get("SEATTLEASIANLIFE_PLACES_CSV")):
+        for dataset in ("uw-places", "places"):
+            candidate = processed / dataset / "places.manifest.json"
+            if candidate.is_file():
+                sources["SEATTLEASIANLIFE_PLACES_MANIFEST"] = str(candidate)
+                break
+    for variable, relative in (
+        ("FACILITIES_CSV", "transportation/facilities.csv"),
+        ("INSPECTIONS_CSV", "inspections/inspections.csv"),
+        ("MATCHES_CSV", "inspections/matches.csv"),
+    ):
+        candidate = processed / relative
+        if candidate.is_file():
+            sources.setdefault("SEATTLEASIANLIFE_" + variable, str(candidate))
+    return sources
+
+
+def _run_integrated(args, parser):
+    try:
+        import uvicorn
+
+        from .api.app import create_app
+        from .api.dependencies import load_snapshots
+    except ImportError as exc:
+        parser.error(f"Install the API dependencies with python -m pip install -e '.[api]': {exc}")
+
+    root = Path(__file__).resolve().parents[2]
+    dist = args.frontend_dir.resolve() if args.frontend_dir else root / "frontend" / "dist"
+    if not (dist / "index.html").is_file() or not (dist / "assets").is_dir():
+        parser.error("Build the website first: npm --prefix frontend ci and "
+                     "npm --prefix frontend run build")
+    sources = _snapshot_sources(args, root)
+    if args.demo:
+        demo_dir = Path(__file__).resolve().parent / "demo"
+        sources = {
+            "SEATTLEASIANLIFE_" + suffix: str(demo_dir / filename)
+            for suffix, filename in (
+                ("PLACES_CSV", "places.csv"), ("FACILITIES_CSV", "facilities.csv"),
+                ("INSPECTIONS_CSV", "inspections.csv"), ("MATCHES_CSV", "matches.csv"),
+            )
+        }
+    elif not (sources.get("SEATTLEASIANLIFE_LIVE_BUNDLE")
+              or sources.get("SEATTLEASIANLIFE_PLACES_MANIFEST")
+              or sources.get("SEATTLEASIANLIFE_PLACES_CSV")):
+        parser.error("No place snapshot found. Supply --places-manifest or use --demo.")
+
+    try:
+        store = load_snapshots(sources)
+    except DataLoadError as exc:
+        parser.error(str(exc))
+    if store.places is None:
+        parser.error(store.datasets["places"].note or "Could not load places.")
+    application = create_app(lambda: store, frontend_dir=dist, demo=args.demo)
+    config = uvicorn.Config(application, host="127.0.0.1", log_level="warning")
+    server = uvicorn.Server(config)
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        url = f"http://127.0.0.1:{listener.getsockname()[1]}/"
+
+        def announce():
+            while not server.started:
+                if done.wait(0.05):
+                    return
+            print(f"Seattle Asian Life: {url} ({len(store.places)} places)", flush=True)
+            print("Press Ctrl+C to stop.", flush=True)
+            if not args.no_browser:
+                _open_browser(url)
+
+        done = threading.Event()
+        notifier = threading.Thread(target=announce, daemon=True)
+        notifier.start()
+        try:
+            server.run(sockets=[listener])
+        except KeyboardInterrupt:
+            pass
+        finally:
+            done.set()
+
+
+def main():
+    """Open the integrated guide on a local loopback port."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--places-manifest", type=Path, help="Use a published place snapshot")
+    source.add_argument("--demo", action="store_true", help="Use the bundled demonstration data")
+    parser.add_argument("--legacy", action="store_true", help="Open the original static preview")
+    parser.add_argument("--no-browser", action="store_true", help="Print the URL only")
+    parser.add_argument("--frontend-dir", type=Path, help="Override the built frontend directory")
+    args = parser.parse_args()
+    if args.legacy:
+        _run_legacy(args, parser)
+    else:
+        _run_integrated(args, parser)
 
 
 if __name__ == "__main__":

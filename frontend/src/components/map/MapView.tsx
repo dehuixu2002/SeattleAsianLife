@@ -13,6 +13,7 @@ const PIN_TYPES = {
   bike: ["B", "Bicycle parking"],
   public: ["P", "Public parking"],
   restricted: ["R", "Restricted parking"],
+  curb: ["S", "Street restrictions"],
   unverified: ["?", "Unverified parking"],
 } as const;
 
@@ -130,6 +131,31 @@ export function MapView({
 }: MapViewProps) {
   const map = useRef<Map | null>(null);
   const pickButton = useRef<HTMLButtonElement>(null);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState(false);
+  const originHandler = useRef(onSelectOrigin);
+  useEffect(() => {
+    if (originHandler.current !== onSelectOrigin) {
+      originHandler.current = onSelectOrigin;
+      setLocating(false);
+    }
+  }, [onSelectOrigin]);
+  useEffect(() => {
+    if (!locating) return;
+    let active = true;
+    const failed = () => {
+      if (!active) return;
+      setLocating(false);
+      setLocationError(true);
+    };
+    if (!navigator.geolocation) failed();
+    else navigator.geolocation.getCurrentPosition(({ coords }) => {
+      if (!active) return;
+      setLocating(false);
+      originHandler.current?.(coords.latitude, coords.longitude);
+    }, failed, { timeout: 10000 });
+    return () => { active = false; };
+  }, [locating]);
   const loadedTile = useRef(false);
   const [pickingOrigin, setPickingOrigin] = useState(false);
   const [basemapUnavailable, setBasemapUnavailable] = useState(false);
@@ -174,7 +200,8 @@ export function MapView({
   function drawFacilities(facilities: NearbyFacilityRecord[], layer: "transit" | "bike" | "parking") {
     return facilities.map((facility) => {
       const position = coordinates(facility);
-      const kind = layer === "parking" ? parkingGroup(facility) : layer;
+      const kind = facility.facility_type === "street_parking"
+        ? "curb" : layer === "parking" ? parkingGroup(facility) : layer;
       if (!position || !kind) return null;
       return (
         <MapPin
@@ -190,6 +217,7 @@ export function MapView({
           <strong>{facility.name}</strong>
           <div>{PIN_TYPES[kind][1]} · {Math.round(facility.distance_m)} m straight-line</div>
           {layer === "parking" ? <div>{parkingPrice(facility)}</div> : null}
+          {layer === "parking" && facility.restrictions ? <div>{facility.restrictions}</div> : null}
           {facility.capacity != null ? <div>Static capacity: {facility.capacity}</div> : null}
         </MapPin>
       );
@@ -201,6 +229,13 @@ export function MapView({
       <div className="sal-map-toolbar">
         <h2>Explore Seattle</h2>
         <div className="sal-actions">
+          {onSelectOrigin && (
+            <button type="button" className="sal-btn sal-locate" aria-label={locating ? "Cancel location" : "Use my location"} onClick={() => {
+              setLocationError(false);
+              setPickingOrigin(false);
+              setLocating(!locating);
+            }}>{locating ? "Cancel location" : "Use my location"}</button>
+          )}
           {onSelectOrigin ? (
             <button
               ref={pickButton}
@@ -208,6 +243,8 @@ export function MapView({
               className={pickingOrigin ? "sal-btn sal-btn--primary" : "sal-btn"}
               aria-pressed={pickingOrigin}
               onClick={() => {
+                setLocating(false);
+                setLocationError(false);
                 map.current?.closePopup();
                 setPickingOrigin((previous) => !previous);
               }}
@@ -236,6 +273,7 @@ export function MapView({
           ) : null}
         </div>
       </div>
+      {locationError && <p role="status">Location unavailable. Set your starting point on the map.</p>}
       {pickingOrigin ? (
         <p className="sal-muted" role="status">Click the map to set your starting point. Press Escape to cancel.</p>
       ) : null}
@@ -247,6 +285,7 @@ export function MapView({
               ["showTransitAndBike", "Transit and bike racks"],
               ["showPublicPermissive", "Public parking"],
               ["showRestrictedCustomer", "Customer and permit parking"],
+              ["showCurb", "Street rules · check signs"],
               ["showUnverified", "Parking that needs verification"],
             ] as const).map(([key, label]) => (
               <label key={key}>
@@ -301,6 +340,9 @@ export function MapView({
           ))}
         </MapContainer>
       </div>
+      {showNearby && (visibleFacilities.curbTotal ?? 0) > 100 && (
+        <p role="status">Showing the nearest 100 of {visibleFacilities.curbTotal} street segments.</p>
+      )}
       {basemapUnavailable ? (
         <p className="sal-map-warning" role="status">Map tiles unavailable. Pins and results are still available.</p>
       ) : null}

@@ -28,5 +28,18 @@
     "parking_rate": "Paid parking. Up to 2 hours free with a $20 purchase and merchant validation.",
     "restrictions": "Use the Uwajimaya Village surface lot and bring your ticket to the merchant for validation.",
     "address": "714 6th Avenue South"
+  },
+  "osm_parking:osm:way/184870422": {
+    "expected_name": "Pike Place Market Parking",
+    "verification_url": "https://www.pikeplacemarket.org/parking-directions/",
+    "verified_at": "2026-12-12",
+    "access_status": "public",
+    "pricing_status": "paid",
+    "parking_rate": "$8 for the first hour at standard rates. Early and evening discounts have time limits.",
+    "restrictions": "Garage opens at 5 am and closes at 2 am. Check signs for special rates.",
+    "address": "1531 Western Avenue",
+    "duplicate_id": "seattle_offstreet:269436",
+    "duplicate_name": "Public Market Garage",
+    "duplicate_address": "1531 WESTERN AV, SEATTLE, WA   98101"
   }
 }

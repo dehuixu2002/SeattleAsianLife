@@ -48,6 +48,7 @@ function parseFiniteNonNegative(
 }
 
 export function SearchFilterBar({
+  showBudget = true,
   params,
   accessibilityParams,
   isLoading,
@@ -322,6 +323,7 @@ export function SearchFilterBar({
           />
         </label>
 
+        {showBudget && <>
         <label className="sal-field">
           <span>Max price ($)</span>
           <input
@@ -343,6 +345,7 @@ export function SearchFilterBar({
         <p id="sal-price-coverage" className="sal-search-note">
           A budget excludes places without a listed price.
         </p>
+        </>}
 
         <label className="sal-field">
           <span>How you’ll get there</span>
@@ -382,7 +385,7 @@ export function SearchFilterBar({
             params.origin_lon != null &&
             selectedPresetId(params.origin_lat, params.origin_lon) === "custom" ? (
               <option value="custom">
-                Point chosen on the map
+                Custom starting point
               </option>
             ) : null}
           </select>

@@ -417,7 +417,9 @@ export class MockPlacesApiClient implements PlacesApiClient {
     const car_parking = filter("car_parking", base.car_parking.filter((facility) =>
       eligibleParking(facility, {
         restricted: params.include_restricted_parking ?? true,
-        unverified: params.include_unverified_parking ?? false,
+        unverified: facility.facility_type === "street_parking"
+          ? params.include_street_parking ?? params.include_unverified_parking ?? false
+          : params.include_unverified_parking ?? false,
       }),
     ));
     const categoryStatuses = AVAILABILITY_CATEGORIES.map((category) => sourceAvailability[category]?.status);

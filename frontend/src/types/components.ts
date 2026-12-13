@@ -5,6 +5,7 @@ import type { PlaceDetailSummary, PlaceSearchRecord, SearchPlacesParams, SearchR
 import type { VisibleFacilities } from "./parkingPolicy";
 
 export interface SearchFilterBarProps {
+  showBudget?: boolean;
   params: SearchPlacesParams;
   accessibilityParams: AccessibilityQueryParams;
   isLoading: boolean;

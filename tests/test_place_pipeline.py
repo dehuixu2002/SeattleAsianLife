@@ -252,3 +252,34 @@ def test_explicit_cultural_and_access_evidence(candidate, boundary):
     inactive = {**candidate, "osm_tags": {"disused": "yes"}}
     clean, review, _, _ = process_candidates([inactive], boundary)
     assert clean.empty and review.loc[0, "review_reason"] == "explicitly_inactive"
+
+
+def test_cited_cuisine_preserves_existing_tokens_and_requires_address(candidate, boundary, rule):
+    candidate.update(cuisine="chinese;cantonese", address="1 Example St")
+    rule[candidate["source_id"]].update(add_cuisine="dim_sum", expected_address="1 Example St")
+    clean, _, _, _ = process_candidates([candidate], boundary, curated=rule)
+    assert clean.loc[0, "cuisine"] == "chinese;cantonese;dim_sum"
+    candidate["address"] = "2 Example St"
+    clean, review, _, _ = process_candidates([candidate], boundary, curated=rule)
+    assert clean.empty and review.loc[0, "review_reason"] == "curation_address_mismatch"
+
+
+def test_cited_address_does_not_follow_relocated_branch(candidate, boundary, rule):
+    location = {"address": "1 Example St", "city": "Seattle", "zip_code": "98105"}
+    rule[candidate["source_id"]].update(location=location, anchor=[47.65, -122.31])
+    clean, _, _, _ = process_candidates([candidate], boundary, curated=rule)
+    assert clean.loc[0, "address"] == "1 example st"
+    candidate["latitude"] += 0.01
+    clean, review, _, _ = process_candidates([candidate], boundary, curated=rule)
+    assert clean.empty and review.loc[0, "review_reason"] == "curation_location_mismatch"
+
+
+def test_cited_duplicate_requires_retained_branch(candidate, boundary, rule):
+    peer = {**candidate, "source_id": "osm:node/8", "address": "1 Example St"}
+    rule[candidate["source_id"]].update(
+        decision="exclude", duplicate_of=peer["source_id"], retained_address=peer["address"],
+    )
+    clean, _, _, _ = process_candidates([candidate, peer], boundary, curated=rule)
+    assert clean.source_id.tolist() == [peer["source_id"]]
+    clean, _, _, _ = process_candidates([candidate], boundary, curated=rule)
+    assert clean.source_id.tolist() == [candidate["source_id"]]

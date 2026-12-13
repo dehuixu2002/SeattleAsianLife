@@ -106,6 +106,7 @@ export interface AccessibilityQueryParams {
   radius_m?: number;
   include_restricted_parking?: boolean;
   include_unverified_parking?: boolean;
+  include_street_parking?: boolean;
 }
 
 /**
@@ -117,6 +118,7 @@ export interface ParkingLayerVisibility {
   showPublicPermissive: boolean;
   showRestrictedCustomer: boolean;
   showUnverified: boolean;
+  showCurb?: boolean;
 }
 
 export const DEFAULT_PARKING_LAYER_VISIBILITY: ParkingLayerVisibility = {
@@ -124,4 +126,5 @@ export const DEFAULT_PARKING_LAYER_VISIBILITY: ParkingLayerVisibility = {
   showPublicPermissive: true,
   showRestrictedCustomer: true,
   showUnverified: false,
+  showCurb: false,
 };

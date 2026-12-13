@@ -552,3 +552,38 @@ body {
   color: #b91c1c;
   font-size: 0.78rem;
 }
+
+.sal-panel, .sal-search-bar {
+  border-radius: 15px;
+  box-shadow: 0 5px 18px rgb(52 32 70 / 6%);
+}
+.sal-map-toolbar .sal-btn {
+  border-radius: 999px;
+  min-height: 2.65rem;
+}
+.sal-map-toolbar .sal-locate {
+  color: #174f48;
+  border-color: #a0ccc3;
+  background: #e6f6ef;
+}
+.sal-locate::before {
+  content: "◎";
+  margin-right: 0.35rem;
+}
+.sal-locate:hover { background: #caeee4; color: #103e39; }
+.sal-quick-search input[type="search"] {
+  border-radius: 12px;
+  padding-inline: 1rem;
+}
+.sal-result-item[aria-pressed="true"] {
+  box-shadow: inset 4px 0 var(--accent);
+}
+@media (max-width: 540px) {
+  .sal-map-toolbar .sal-actions {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sal-map-toolbar .sal-btn { font-size: 0.83rem; padding: 0.45rem; }
+}
+.sal-map-pin--curb { background: #475569; color: white; }

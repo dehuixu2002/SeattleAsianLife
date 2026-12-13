@@ -3,7 +3,7 @@
 import json
 
 from .data_processing import _ASIAN_CUISINES, classify_place, normalize_cuisine, normalize_text
-from .models import DataLoadError
+from .models import DataLoadError, validate_coordinates
 
 RULES_VERSION = "asian-destinations-v3"
 # Generic dishes, drinks and venue types are not geographic evidence by themselves.
@@ -31,6 +31,24 @@ def validate_curation_entry(source_id: str, entry: dict) -> None:
     """Require an identity check and cited evidence for every manual decision."""
     if not isinstance(entry, dict) or entry.get("decision") not in ("include", "exclude"):
         raise DataLoadError(f"Curation for {source_id} requires an include/exclude decision")
+    if "location" in entry:
+        location = entry["location"]
+        if (
+            entry["decision"] != "include" or not isinstance(location, dict)
+            or set(location) != {"address", "city", "zip_code"}
+            or not all(isinstance(v, str) and v.strip() for v in location.values())
+            or not str(entry.get("reference_url", "")).startswith("https://")
+            or not isinstance(entry.get("anchor"), list) or len(entry["anchor"]) != 2
+            or not validate_coordinates(*entry["anchor"])
+        ):
+            raise DataLoadError(f"Invalid cited location for {source_id}")
+    if "add_cuisine" in entry and (
+        entry["add_cuisine"] != "dim_sum" or entry["decision"] != "include"
+        or not str(entry.get("reference_url", "")).startswith("https://")
+        or not isinstance(entry.get("expected_address"), str)
+        or not entry["expected_address"].strip()
+    ):
+        raise DataLoadError(f"Invalid cited cuisine addition for {source_id}")
     for field in ("expected_name", "reference_url", "reason"):
         if not isinstance(entry.get(field), str) or not entry[field].strip():
             raise DataLoadError(f"Curation for {source_id} requires a nonblank {field}")
@@ -84,6 +102,10 @@ def classify_destination(row: dict, curated: dict | None = None) -> dict:
         validate_curation_entry(source_id, override)
         if normalize_text(override["expected_name"]) != normalize_text(row.get("name")):
             return result("uncertain", "curation_name_mismatch", [override["reference_url"]])
+        if token := override.get("add_cuisine"):
+            if normalize_text(override["expected_address"]) != normalize_text(row.get("address")):
+                return result("uncertain", "curation_address_mismatch", [override["reference_url"]])
+            cuisine = ";".join(dict.fromkeys(filter(None, [*(cuisine or "").split(";"), token])))
         return result(
             "confirmed" if override["decision"] == "include" else "rejected",
             "curated_" + override["decision"],

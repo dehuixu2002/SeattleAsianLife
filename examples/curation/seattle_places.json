@@ -10,5 +10,74 @@
     "expected_name": "Wing Luke Museum",
     "reference_url": "https://www.wingluke.org/visit",
     "reason": "The museum covers Asian American and Pacific Islander history and culture at 719 South King Street."
+  },
+  "osm:node/2434527322": {
+    "decision": "include",
+    "expected_name": "Dim Sum King",
+    "expected_address": "617 South Jackson Street",
+    "reference_url": "https://www.dimsumkingusa.com/locations",
+    "reason": "Restaurant lists dim sum at this address. Checked 2026-12-12.",
+    "add_cuisine": "dim_sum"
+  },
+  "osm:node/2434527363": {
+    "decision": "include",
+    "expected_name": "Homestyle Dim Sum",
+    "expected_address": "664 South Weller Street",
+    "reference_url": "https://www.homestyledimsum.com/",
+    "reason": "Restaurant lists dim sum at this address. Checked 2026-12-12.",
+    "add_cuisine": "dim_sum"
+  },
+  "osm:node/10778799243": {
+    "decision": "include",
+    "expected_name": "Boba Up",
+    "reference_url": "https://bobaupseattle.com/",
+    "reason": "Seattle branch address checked on the restaurant website 2026-12-12.",
+    "location": {
+      "address": "4141 University Way NE #103",
+      "city": "Seattle",
+      "zip_code": "98105"
+    },
+    "anchor": [
+      47.6580382,
+      -122.3133758
+    ]
+  },
+  "osm:node/14235589842": {
+    "decision": "include",
+    "expected_name": "Sodam Chicken",
+    "reference_url": "https://www.sodamchickencp.com/",
+    "reason": "Seattle branch address checked on the restaurant website 2026-12-12.",
+    "location": {
+      "address": "1818 East Madison Street",
+      "city": "Seattle",
+      "zip_code": "98122"
+    },
+    "anchor": [
+      47.6168259,
+      -122.307588
+    ]
+  },
+  "osm:node/1735843879": {
+    "decision": "include",
+    "expected_name": "I Love Sushi",
+    "reference_url": "https://ilovesushiseattle.com/about/",
+    "reason": "Seattle branch address checked on the restaurant website 2026-12-12.",
+    "location": {
+      "address": "1001 Fairview Ave N",
+      "city": "Seattle",
+      "zip_code": "98109"
+    },
+    "anchor": [
+      47.6287722,
+      -122.331801
+    ]
+  },
+  "osm:node/11638457718": {
+    "decision": "exclude",
+    "expected_name": "Xi'an Noodles",
+    "reference_url": "https://xiannoodles.com/",
+    "reason": "One Westlake store listed. Retain the addressed 400 Pine Street record osm:node/6824203385. Checked 2026-12-12.",
+    "duplicate_of": "osm:node/6824203385",
+    "retained_address": "400 Pine Street"
   }
 }

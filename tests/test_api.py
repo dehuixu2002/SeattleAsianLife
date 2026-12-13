@@ -476,3 +476,33 @@ def test_real_inspections_csv_integration_with_api(monkeypatch):
         assert uncertain.status_code == 200
         assert uncertain.json()["status"] == "uncertain"
         assert uncertain.json()["match_status"] == "uncertain"
+
+@pytest.mark.parametrize("demo,mode", [(False, "snapshot"), (True, "demo")])
+def test_frontend_and_api_share_an_origin(tmp_path, demo, mode):
+    index = tmp_path / "index.html"
+    index.write_text('<div id="root"></div>', encoding="utf-8")
+    assets = tmp_path / "assets"
+    assets.mkdir()
+    (assets / "guide.js").write_text("export {};", encoding="utf-8")
+
+    with TestClient(create_app(SnapshotStore, frontend_dir=tmp_path, demo=demo)) as http:
+        assert f'data-sal-mode="{mode}"' in http.get("/").text
+        assert http.get("/assets/guide.js").text == "export {};"
+        assert http.get(f"{API}/health").json()["status"] == "degraded"
+
+
+def test_street_rules_are_independent_from_unverified_lots(client):
+    frame = client.app.state.snapshots.facilities
+    mask = frame["facility_type"] == "car_parking_lot"
+    frame.loc[mask, "facility_type"] = "street_parking"
+    frame.loc[mask, "restrictions"] = "Time Limited Parking | RPZ 30"
+    path = f"{API}/places/{PLACE_ID}/accessibility"
+
+    def parking(**flags):
+        return client.get(path, params=flags).json()["car_parking"]
+
+    assert not parking()
+    assert not parking(include_street_parking=False, include_unverified_parking=True)
+    curb, = parking(include_street_parking=True)
+    assert curb["restrictions"] == "Time Limited Parking | RPZ 30"
+    assert parking(include_unverified_parking=True) == [curb]
