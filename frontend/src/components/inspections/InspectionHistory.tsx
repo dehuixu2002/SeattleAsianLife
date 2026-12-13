@@ -45,13 +45,13 @@ export function InspectionHistory({
               {events.map((event) => (
                 <li key={event.inspection_id} className="sal-event-card">
                   <div className="sal-muted">
-                    <strong>{event.inspection_date}</strong> · {event.inspection_result}
-                    {event.grade ? ` (Grade: ${event.grade})` : ""}
+                    <strong>{event.inspection_date}</strong> <span>{event.inspection_result}</span><br />
+                    {event.grade ? `Grade: ${event.grade} · ` : ""}
                     {event.inspection_score !== null && event.inspection_score !== undefined
-                      ? ` · Score: ${event.inspection_score}`
+                      ? `Score: ${event.inspection_score} · `
                       : ""}
-                    {` · Violations: ${event.violations.length}`}
-                    {event.source ? ` · Source: ${event.source}` : ""}
+                    {`Violations: ${event.violations.length}`}
+                    {event.source && event.source !== data.source ? ` · Source: ${event.source}` : ""}
                   </div>
                   {event.inspection_closed_business?.trim().toLowerCase() === "yes" ? (
                     <p className="sal-badge sal-badge--error">Closed at this inspection</p>
@@ -81,7 +81,7 @@ export function InspectionHistory({
               ))}
             </ul>
           ) : null}
-          <p className="sal-muted">{data.disclaimer || INSPECTION_DISCLAIMER}</p>
+          <p className="sal-history-note">{data.disclaimer || INSPECTION_DISCLAIMER}</p>
         </div>
       ) : null}
     </section>

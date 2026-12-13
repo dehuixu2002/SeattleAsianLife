@@ -1,3 +1,5 @@
+import { bikeRackLabel } from "../common/displayAddress";
+import { GuideIcon } from "../common/GuideIcon";
 import {
   parkingGroup,
   parkingPrice,
@@ -28,6 +30,8 @@ export function NearbyFacilities({
   ] as const;
 
   function facilityRow(facility: NearbyFacilityRecord, parking: boolean) {
+    const routeCount = new Set(facility.route_ids?.split(";").filter(Boolean)).size;
+    const bike = facility.facility_type === "bicycle_rack";
     const access = facility.access_status === "customers"
       ? "Customers only" : facility.access_status === "permit" ? "Permit required" : null;
     return (
@@ -35,13 +39,18 @@ export function NearbyFacilities({
         className="sal-result-item"
         aria-pressed={selectedFacilityId === facility.facility_id}
         onClick={() => onSelectFacility(facility.facility_id)}>
-        <strong>{facility.name}</strong>
+        <span className="sal-stop-line"><strong>{bike ? bikeRackLabel(facility.name) : facility.name}</strong>
+          <span>{Math.round(facility.distance_m)} m</span>
+        </span>
         <div className="sal-muted">
-          {Math.round(facility.distance_m)} m
-          {facility.route_ids ? ` · Routes ${facility.route_ids}` : ""}
-          {access ? ` · ${access}` : ""}
-          {parking && parkingGroup(facility) === "unverified" ? " · Check signs before parking" : ""}
-          {parking ? ` · ${parkingPrice(facility)}` : ""}
+          {routeCount > 0 && <div className="sal-routes">
+            {routeCount} {routeCount === 1 ? "route" : "routes"} listed
+          </div>}
+          {bike && facility.capacity != null && <div>Capacity · {facility.capacity}</div>}
+          {access && <div className="sal-access-note">{access}</div>}
+          {parking && parkingGroup(facility) === "unverified" && <div className="sal-access-note">Check signs before parking</div>}
+          {parking && parkingPrice(facility) !== "Parking price not listed" &&
+            <div>{parkingPrice(facility)}</div>}
           {parking && facility.restrictions ? <div>{facility.restrictions}</div> : null}
         </div>
       </button>
@@ -85,7 +94,9 @@ export function NearbyFacilities({
               return (
                 <details className="sal-facility-group" key={key}
                   open={items.some((item) => item.facility_id === selectedFacilityId)}>
-                  <summary>{title} <span>{items.length || ""}</span></summary>
+                  <summary><GuideIcon name={key} />{title}
+                    <span>{!enabled ? "Hidden" : unavailable ? "Unavailable" : items.length}</span>
+                  </summary>
                   {!enabled ? <p className="sal-muted">Hidden in map options.</p>
                     : unavailable ? <p className="sal-muted">{title} information is currently unavailable.</p>
                     : items.length === 0 ? <p className="sal-muted">None shown nearby.</p>

@@ -1,3 +1,4 @@
+import { GuideIcon } from "./components/common/GuideIcon";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPlacesApiClient, type PlacesApiClient } from "./api";
 import { NearbyFacilities } from "./components/accessibility/NearbyFacilities";
@@ -285,7 +286,7 @@ export function App({ apiClient, demo = false }: AppProps) {
             />
 
             <details className="sal-detail-disclosure" key={`inspections-${activePlaceId}`}>
-              <summary>Food inspections</summary>
+              <summary><GuideIcon name="inspection" />Food inspections</summary>
               <InspectionHistory
                 selectedPlaceId={activePlaceId}
                 inspectionState={inspectionState}
@@ -294,7 +295,7 @@ export function App({ apiClient, demo = false }: AppProps) {
             </details>
 
             <details className="sal-detail-disclosure" key={`travel-${activePlaceId}`} open={showNearby}>
-              <summary>Transit, biking and parking</summary>
+              <summary><GuideIcon name="travel" />Transit, biking and parking</summary>
               <NearbyFacilities
                 onReload={() => void reloadAccessibility()}
                 showProviderCredits={!demo && client.mode === "live"}

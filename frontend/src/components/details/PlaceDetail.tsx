@@ -1,7 +1,10 @@
+import { PlaceIcon } from "../common/PlaceIdentity";
+import { OpeningHours } from "./OpeningHours";
+import { GuideIcon } from "../common/GuideIcon";
 import { displayAddress } from "../common/displayAddress";
 import type { PlaceDetailProps } from "../../types";
 
-/** Place details panel displaying canonical metadata and missing-attribute pills. */
+/** Place details panel displaying visitor information. */
 export function PlaceDetail({
   selectedPlaceId,
   detailState,
@@ -33,31 +36,35 @@ export function PlaceDetail({
           <button type="button" className="sal-btn" onClick={onRetry}>Retry details</button>
         </div>
       ) : place ? (
-        <div>
-          <h2 className="sal-place-name">{place.name}</h2>
-          <p className="sal-place-category">
-            <span className="sal-badge">{place.category}</span>
-            {place.cuisine ? ` · ${place.cuisine.replaceAll(";", ", ").replaceAll("_", " ")}` : ""}
-          </p>
-          <p className="sal-muted sal-place-address">
-            {[displayAddress(place.address), place.city, place.zip_code].filter(Boolean).join(", ") || "Address unavailable"}
-          </p>
-          <p className="sal-muted">{place.price == null ? "Price not listed" : `Estimated $${place.price}`}</p>
-          {place.opening_hours || place.website ? (
-            <p className="sal-muted">
-              {place.opening_hours ? `Hours: ${place.opening_hours}` : ""}
-              {place.opening_hours && place.website ? " · " : ""}
-              {place.website && /^https?:\/\//i.test(place.website) ? (
-                <a href={place.website} target="_blank" rel="noopener noreferrer">
-                  Website
-                </a>
-              ) : null}
-            </p>
-          ) : null}
-          {directions ? (
-            <a className="sal-btn sal-directions" href={directions} target="_blank"
-              rel="noopener noreferrer">Get directions <span aria-hidden="true">↗</span></a>
-          ) : null}
+        <div className="sal-venue">
+          <div className="sal-venue-title">
+            <PlaceIcon category={place.category} />
+            <div>
+              <span className="sal-place-kicker">{place.category === "cafe" ? "Café" : place.category}</span>
+              <h2 className="sal-place-name">{place.name}</h2>
+            </div>
+          </div>
+          {place.cuisine && <div className="sal-venue-tags">
+            {place.cuisine.split(";").filter(token => token.trim()).map((token, i) =>
+              <span key={i}>{token.trim().replaceAll("_", " ")}</span>)}
+          </div>}
+          <div className="sal-info-line">
+            <GuideIcon name="pin" />
+            <div className="sal-place-address">
+              <strong>{displayAddress(place.address) || "Street address unavailable"}</strong>
+              <div>{[place.city, place.zip_code].filter(Boolean).join(" ")}</div>
+            </div>
+          </div>
+          {place.opening_hours && <OpeningHours value={place.opening_hours} />}
+          {place.price != null && <div className="sal-muted">Estimated ${place.price}</div>}
+          <div className="sal-venue-links">
+            {directions && <a className="sal-btn sal-directions" href={directions} target="_blank"
+              rel="noopener noreferrer">Get directions <span aria-hidden="true">↗</span></a>}
+            {place.website && /^https?:\/\//i.test(place.website) &&
+              <a className="sal-btn" href={place.website} target="_blank" rel="noopener noreferrer">
+                Website <span aria-hidden="true">↗</span>
+              </a>}
+          </div>
         </div>
       ) : null}
     </section>

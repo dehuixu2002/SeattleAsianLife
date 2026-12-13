@@ -1,3 +1,4 @@
+import { GuideIcon } from "./GuideIcon";
 import type { NearbyFacilityRecord } from "../../types";
 
 const METRO_TERMS = "https://kingcounty.gov/en/dept/metro/rider-tools/mobile-and-web-apps#toc-transit-data-terms-of-use";
@@ -24,7 +25,7 @@ export function DataSources() {
   return (
     <footer className="sal-data-footer">
       <details className="sal-disclosure">
-        <summary>Data sources</summary>
+        <summary><GuideIcon name="sources" />Data sources</summary>
         <ul>
           <li><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · Map, places and parking (ODbL)</li>
           <li><a href="https://data.kingcounty.gov/Health-Wellness/Food-Establishment-Inspection-Data/r878-4sxa">Public Health – Seattle &amp; King County</a> · Food inspections</li>
