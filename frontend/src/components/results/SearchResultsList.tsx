@@ -1,4 +1,5 @@
-import { displayAddress, PlaceIcon } from "../common/PlaceIdentity";
+import { displayAddress } from "../common/displayAddress";
+import { PlaceIcon } from "../common/PlaceIdentity";
 import {
   DISTANCE_CAVEAT,
   METERS_PER_KM,

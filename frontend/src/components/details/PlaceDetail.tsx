@@ -1,4 +1,4 @@
-import { displayAddress } from "../common/PlaceIdentity";
+import { displayAddress } from "../common/displayAddress";
 import type { PlaceDetailProps } from "../../types";
 
 /** Place details panel displaying canonical metadata and missing-attribute pills. */

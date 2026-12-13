@@ -1,4 +1,4 @@
-import { displayAddress } from "../common/PlaceIdentity";
+import { displayAddress } from "../common/displayAddress";
 import { divIcon, latLngBounds, type LatLngTuple, type LeafletEventHandlerFnMap, type Map, type Marker as LeafletMarker } from "leaflet";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Circle, MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from "react-leaflet";

@@ -1,13 +1,3 @@
-const directions: Record<string, string> = {
-  northeast: "NE", northwest: "NW", southeast: "SE", southwest: "SW",
-};
-
-export function displayAddress(value?: string | null) {
-  return value?.trim()
-    .replace(/\b(northeast|northwest|southeast|southwest)\b/gi, word => directions[word.toLowerCase()] ?? word)
-    .replace(/\bunit\s+([\da-z-]+)$/i, (_, unit: string) => "·\u00a0Unit\u00a0" + unit.toUpperCase());
-}
-
 export function PlaceIcon({ category }: { category: string }) {
   const art = {
     cafe: <><path d="M8 15h20v5a10 10 0 0 1-20 0z" fill="white"/><path d="M28 16h2a4 4 0 0 1 0 8h-3M7 32h24M15 11c-4-4 3-4 0-8M22 11c-4-4 3-4 0-8"/><path d="M12 19h12" strokeWidth="3"/></>,
