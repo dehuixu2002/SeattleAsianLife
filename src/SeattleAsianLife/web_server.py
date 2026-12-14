@@ -193,6 +193,7 @@ def _run_integrated(args, parser):
         url = f"http://127.0.0.1:{listener.getsockname()[1]}/"
 
         def announce():
+            """Print the bound loopback URL once Uvicorn starts and optionally open it."""
             while not server.started:
                 if done.wait(0.05):
                     return

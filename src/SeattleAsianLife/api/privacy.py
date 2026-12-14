@@ -15,6 +15,14 @@ class StripQuery(logging.Filter):
     """Remove query strings from Uvicorn's access record before formatting."""
 
     def filter(self, record: logging.LogRecord) -> bool:
+        """Strip URL query strings from Uvicorn access log arguments before formatting.
+
+        Args:
+            record: Standard library logging record for an incoming HTTP request.
+
+        Returns:
+            Always ``True`` so the sanitized record proceeds to log handlers.
+        """
         args = record.args
         if isinstance(args, tuple) and len(args) == 5 and isinstance(args[2], str):
             record.args = (*args[:2], args[2].partition("?")[0], *args[3:])

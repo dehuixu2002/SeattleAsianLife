@@ -167,6 +167,17 @@ def create_app(
 
     @application.post("/api/v1/search-suggestion")
     def search_suggestion(body: ai_search.Question) -> ai_search.Suggestion:
+        """Classify a short place query via OpenRouter when enabled outside demo mode.
+
+        Args:
+            body: Sanitized natural-language search question.
+
+        Returns:
+            Suggestion mapping the inferred intent to category, cuisine, and UW proximity.
+
+        Raises:
+            HTTPException: If running in demo mode or OpenRouter is unavailable.
+        """
         if demo:
             raise HTTPException(503, "AI search is disabled in demo mode.")
         return ai_search.suggest(body)
@@ -282,6 +293,19 @@ def create_app(
     def advanced_search(
         payload: AiSearchRequest, request: Request, store: Store,
     ) -> AiSearchResponse:
+        """Run the bilingual AI search agent using local snapshots and bounded tool calls.
+
+        Args:
+            payload: Structured AI search query, sanitized origin flags, and draft filters.
+            request: FastAPI request providing app-level model client injection.
+            store: Loaded dataset snapshots in read-only memory.
+
+        Returns:
+            AiSearchResponse with validated filters, matched candidates, evidence, and trace.
+
+        Raises:
+            HTTPException: If invoked in demo mode or blocked by PII input checks.
+        """
         if demo:
             raise HTTPException(503, "AI search is disabled in demo mode.")
         client: ModelClient | None = getattr(request.app.state, "ai_model_client", None)

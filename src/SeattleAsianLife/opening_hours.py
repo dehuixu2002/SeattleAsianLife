@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Literal
 from zoneinfo import ZoneInfo
 
@@ -129,7 +129,7 @@ def _build_weekly_schedule(raw: str) -> dict[int, list[tuple[int, int]]] | None:
             days = list(range(7))
             rhs = clause
         else:
-            # Handle comma-spaced lists before times like "Tu-Fr 11:00-15:00" or "Sa, Su 12:00-21:30"
+            # Handle comma-spaced lists like "Sa, Su 12:00-21:30"
             match = re.match(
                 r"^((?:Mo|Tu|We|Th|Fr|Sa|Su)(?:\s*[-,]\s*(?:Mo|Tu|We|Th|Fr|Sa|Su))*)\s+(.+)$",
                 clause,

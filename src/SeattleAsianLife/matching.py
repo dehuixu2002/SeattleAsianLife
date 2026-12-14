@@ -326,7 +326,10 @@ def apply_reviewed_aliases(
         if (
             records.empty or not records.establishment_id.eq(est_id).fillna(False).all()
             or not records.address.map(_address).eq(address).all()
-            or not records["business_name"].map(_normalize).eq(_normalize(rule["business_name"])).all()
+            or not records["business_name"]
+            .map(_normalize)
+            .eq(_normalize(rule["business_name"]))
+            .all()
             or not records["city"].map(_normalize).eq(_normalize(rule["city"])).all()
             or not records["zip_code"].map(_zip_code).eq(_zip_code(rule["zip_code"])).all()
         ):

@@ -18,16 +18,22 @@ _CUISINES = {
 
 
 class Question(BaseModel):
+    """User-submitted natural-language search question sent to OpenRouter."""
+
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     question: str = Field(min_length=1, max_length=300)
 
 
 class Intent(BaseModel):
+    """Validated JSON schema payload returned by the intent classifier."""
+
     model_config = ConfigDict(extra="forbid")
     intent: str
 
 
 class Suggestion(BaseModel):
+    """Normalized filter suggestion resolved from an AI search question."""
+
     intent: str
     field: Literal["category", "cuisine"]
     near_uw: bool

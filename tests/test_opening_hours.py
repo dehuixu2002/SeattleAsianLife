@@ -14,25 +14,37 @@ LA = ZoneInfo("America/Los_Angeles")
 
 def test_evaluates_weekday_ranges_and_multiple_intervals():
     rule = "Mo-Fr 11:00-14:30, 17:00-21:30; Sa,Su 12:00-22:00"
-    assert evaluate_opening_hours(rule, now=datetime(2026, 12, 14, 12, 0, tzinfo=LA)).status == "open"
+    assert (
+        evaluate_opening_hours(rule, now=datetime(2026, 12, 14, 12, 0, tzinfo=LA)).status
+        == "open"
+    )
     lunch_break = evaluate_opening_hours(rule, now=datetime(2026, 12, 14, 15, 0, tzinfo=LA))
     assert lunch_break.status == "closed"
     assert lunch_break.next_open == "Opens at 5:00 PM"
     closing = evaluate_opening_hours(rule, now=datetime(2026, 12, 14, 21, 0, tzinfo=LA))
     assert closing.status == "open"
     assert closing.closing_soon is True
-    assert evaluate_opening_hours(rule, now=datetime(2026, 12, 19, 21, 50, tzinfo=LA)).status == "open"
+    assert (
+        evaluate_opening_hours(rule, now=datetime(2026, 12, 19, 21, 50, tzinfo=LA)).status
+        == "open"
+    )
 
 
 def test_evaluates_overnight_spillover_247_and_off_days():
-    assert evaluate_opening_hours("24/7", now=datetime(2026, 12, 14, 3, 0, tzinfo=LA)).status == "open"
+    assert (
+        evaluate_opening_hours("24/7", now=datetime(2026, 12, 14, 3, 0, tzinfo=LA)).status
+        == "open"
+    )
 
     overnight = "Mo-Th,Su 16:00-23:00; Fr,Sa 16:00-02:00"
     # Sunday 01:15 AM belongs to Saturday 16:00-02:00 shift.
     sunday_early = evaluate_opening_hours(overnight, now=datetime(2026, 12, 20, 1, 15, tzinfo=LA))
     assert sunday_early.status == "open"
     assert sunday_early.closing_soon is True
-    assert evaluate_opening_hours(overnight, now=datetime(2026, 12, 20, 2, 5, tzinfo=LA)).status == "closed"
+    assert (
+        evaluate_opening_hours(overnight, now=datetime(2026, 12, 20, 2, 5, tzinfo=LA)).status
+        == "closed"
+    )
 
     with_off = "We-Mo 11:00-20:00; Tu off"
     tuesday = evaluate_opening_hours(with_off, now=datetime(2026, 12, 15, 12, 0, tzinfo=LA))
@@ -45,9 +57,11 @@ def test_dst_transitions_and_unknown_rules_stay_conservative():
     rule = "Mo-Su 11:00-21:00"
     # Convert UTC timestamps across summer PDT (UTC-7) and winter PST (UTC-8).
     # 18:30 UTC in July is 11:30 PDT (open).
-    assert evaluate_opening_hours(rule, now=datetime(2026, 7, 10, 18, 30, tzinfo=ZoneInfo("UTC"))).status == "open"
+    july_dt = datetime(2026, 7, 10, 18, 30, tzinfo=ZoneInfo("UTC"))
+    assert evaluate_opening_hours(rule, now=july_dt).status == "open"
     # 18:30 UTC in Dec is 10:30 PST (closed, before 11:00 AM Seattle time).
-    assert evaluate_opening_hours(rule, now=datetime(2026, 12, 14, 18, 30, tzinfo=ZoneInfo("UTC"))).status == "closed"
+    dec_dt = datetime(2026, 12, 14, 18, 30, tzinfo=ZoneInfo("UTC"))
+    assert evaluate_opening_hours(rule, now=dec_dt).status == "closed"
 
     for ambiguous in (
         None,
@@ -59,7 +73,7 @@ def test_dst_transitions_and_unknown_rules_stay_conservative():
         "Mo off",
         "by appointment",
     ):
-        # Verify unsupported rules remain unknown (or only explicit known closed on matching off-day).
+        # Unsupported rules remain unknown (or only explicit known closed on matching off-day).
         ev = evaluate_opening_hours(ambiguous, now=datetime(2026, 12, 15, 12, 0, tzinfo=LA))
         if ambiguous == "Mo off":
             assert ev.status == "unknown"  # Tuesday has no rule in "Mo off"

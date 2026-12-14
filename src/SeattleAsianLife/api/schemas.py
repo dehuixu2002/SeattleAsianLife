@@ -84,6 +84,8 @@ class ErrorEnvelope(WireModel):
 
 
 class MenuSample(WireModel):
+    """Verified single-dish official menu sample citation and verification date."""
+
     item: str
     reference_url: str
     verified_at: str

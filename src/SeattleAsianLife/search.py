@@ -73,7 +73,10 @@ def search_places(
     if (
         not isinstance(open_now, bool)
         or (max_price is not None and not _nonnegative_number(max_price))
-        or (max_distance_m is not None and (center is None or not _nonnegative_number(max_distance_m)))
+        or (
+            max_distance_m is not None
+            and (center is None or not _nonnegative_number(max_distance_m))
+        )
     ):
         result.update(
             status="error",
