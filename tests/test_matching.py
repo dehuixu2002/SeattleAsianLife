@@ -382,3 +382,17 @@ def test_brand_suggestions_are_review_only_and_require_unique_locations():
     assert matches.loc[0, "match_status"] == "uncertain"
     shared = pd.concat([county, county.assign(establishment_id="c")])
     assert suggest_branch_aliases(places, shared, matches) == []
+
+
+def test_zip_plus_four_matches_five_digit_county_zip():
+    places = pd.DataFrame([{
+        "place_id": "p-zip4", "name": "Yoka Tea",
+        "address": "1101 34th Avenue", "city": "Seattle", "zip_code": "98122-5138",
+    }])
+    inspections = pd.DataFrame([{
+        "establishment_id": "e-yoka", "business_name": "YOKA TEA",
+        "address": "1101 34TH AVE", "city": "SEATTLE", "zip_code": "98122",
+    }])
+    result = match_inspections(places, inspections).iloc[0]
+    assert result.match_status == "confirmed"
+    assert result.establishment_id == "e-yoka"

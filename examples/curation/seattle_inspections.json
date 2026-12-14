@@ -1218,5 +1218,825 @@
     "zip_code": "98133",
     "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&trade_name=NO9+ALLEY+HOT+POT+LLC&street_address=930+N+130TH+ST",
     "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_10147476169": {
+    "name": "thanh tâm",
+    "establishment_id": "PFE-PR-3130015",
+    "business_name": "THANH TAM RESTAURANT",
+    "address": "1200 S JACKSON ST, #8",
+    "city": "Seattle",
+    "zip_code": "98144",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=1200+S+JACKSON+ST",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_1158402196": {
+    "name": "chuanzong red pepper",
+    "establishment_id": "PFE-PR-3130708",
+    "business_name": "RED PEPPER",
+    "address": "4545 UNIVERSITY WAY NE",
+    "city": "SEATTLE",
+    "zip_code": "98105",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=4545+UNIVERSITY+WAY+NE",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_1159430106": {
+    "name": "seattle best tea co.",
+    "establishment_id": "PFE-PR-3148866",
+    "business_name": "Seattle Best Tea",
+    "address": "4505 University WAY NE",
+    "city": "Seattle",
+    "zip_code": "98105",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=4505+UNIVERSITY+WAY+NE",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_11637192225": {
+    "name": "cỏ may bánh mì & tea",
+    "establishment_id": "PFE-PR-3145646",
+    "business_name": "COMAY BISTRO",
+    "address": "1823 EASTLAKE AVE E, 160",
+    "city": "SEATTLE",
+    "zip_code": "98102",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=1823+EASTLAKE+AVE+E",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_11932313745": {
+    "name": "meet fresh",
+    "establishment_id": "PFE-PR-503164",
+    "business_name": "Teassert LLC",
+    "address": "223 5TH AVE S",
+    "city": "Seattle",
+    "zip_code": "98104",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=223+5TH+AVE+S",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_12001583448": {
+    "name": "pho cyclo and lounge",
+    "establishment_id": "PFE-PR-3136449",
+    "business_name": "PHO CYCLO CAFE",
+    "address": "2414 1ST AVE S",
+    "city": "SEATTLE",
+    "zip_code": "98134",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=2414+1ST+AVE+S",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_12063264751": {
+    "name": "panda express",
+    "establishment_id": "PFE-PR-3150258",
+    "business_name": "Panda Express #3829",
+    "address": "1827 15TH AVE W, A23",
+    "city": "SEATTLE",
+    "zip_code": "98119",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=1827+15TH+AVE+W",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_1216903483": {
+    "name": "fusion bistro",
+    "establishment_id": "PFE-PR-3149967",
+    "business_name": "Fusion Bistro Indian Cuisine",
+    "address": "601 2nd AVE",
+    "city": "SEATTLE",
+    "zip_code": "98104",
+    "reference_url": "https://fusionbistroindiancuisine.com",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_12396686599": {
+    "name": "coco fresh tea & juice",
+    "establishment_id": "PFE-PR-3149909",
+    "business_name": "COCO FRESH",
+    "address": "4700 BROOKLYN AVE NE",
+    "city": "Seattle",
+    "zip_code": "98105",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=4700+BROOKLYN+AVE+NE",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_1248749815": {
+    "name": "sabbverr",
+    "establishment_id": "PFE-PR-3129536",
+    "business_name": "ZAP VERR THAI RESTAURANT & LOUNGE",
+    "address": "3410 FREMONT AVE N",
+    "city": "Seattle",
+    "zip_code": "98103",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=3410+FREMONT+AVE+N",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_13227004618": {
+    "name": "mikan bento",
+    "establishment_id": "PFE-PR-3150377",
+    "business_name": "Mikan Sushi Bento",
+    "address": "400 Fairview AVE N, 108",
+    "city": "Seattle",
+    "zip_code": "98109",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=400+FAIRVIEW+AVE+N",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_1328054593": {
+    "name": "panwa thai",
+    "establishment_id": "PFE-PR-501678",
+    "business_name": "KPN THAI INC",
+    "address": "812 12TH AVE",
+    "city": "Seattle",
+    "zip_code": "98122",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=812+12TH+AVE",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_13323283501": {
+    "name": "sumo sushi & grill ayce",
+    "establishment_id": "PFE-PR-3149179",
+    "business_name": "SUMO EXPRESS",
+    "address": "5000 University WAY NE, G",
+    "city": "SEATTLE",
+    "zip_code": "98105",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=5000+UNIVERSITY+WAY+NE",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_1411681473": {
+    "name": "h mart grab & go",
+    "establishment_id": "PFE-PR-3147297",
+    "business_name": "HMART DELI",
+    "address": "4223 UNIVERSITY WAY NE",
+    "city": "SEATTLE",
+    "zip_code": "98105",
+    "reference_url": "https://data.kingcounty.gov/resource/r878-4sxa.json?business_id=PFE-PR-3147297",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_1627742116": {
+    "name": "beyond the bowl",
+    "establishment_id": "PFE-PR-502748",
+    "business_name": "LUX RESTAURANT LLC",
+    "address": "12518 LAKE CITY WAY NE",
+    "city": "Seattle",
+    "zip_code": "98125",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=12518+LAKE+CITY+WAY+NE",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_1735895560": {
+    "name": "8 ping yang",
+    "establishment_id": "PFE-PR-3140054",
+    "business_name": "8 at Ping Yang",
+    "address": "1412 E UNION ST",
+    "city": "SEATTLE",
+    "zip_code": "98122",
+    "reference_url": "https://8pingyang.com",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_1783136680": {
+    "name": "pidgin cooperative and bottle shop",
+    "establishment_id": "PFE-PR-3130507",
+    "business_name": "PIDGIN COOPERATIVE, INC.",
+    "address": "3909 18TH AVE W",
+    "city": "SEATTLE",
+    "zip_code": "98119",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=3909+18TH+AVE+W",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2120255297": {
+    "name": "cedar's",
+    "establishment_id": "PFE-PR-3130192",
+    "business_name": "CEDARS BROOKLYN DELI",
+    "address": "4759 BROOKLYN AVE NE",
+    "city": "SEATTLE",
+    "zip_code": "98105",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=4759+BROOKLYN+AVE+NE",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2131716758": {
+    "name": "pinto bistro thai & sushi bar",
+    "establishment_id": "PFE-PR-500346",
+    "business_name": "PINTO THAI SUSHI RESTAURANT",
+    "address": "408 BROADWAY E",
+    "city": "SEATTLE",
+    "zip_code": "98102",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=408+BROADWAY+E",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2135541966": {
+    "name": "ooink ramen",
+    "establishment_id": "PFE-PR-3144106",
+    "business_name": "OOINK",
+    "address": "3630 STONE WAY N",
+    "city": "SEATTLE",
+    "zip_code": "98103",
+    "reference_url": "https://www.ooinkramen.com",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2148533236": {
+    "name": "sushi samurai",
+    "establishment_id": "PFE-PR-3139818",
+    "business_name": "SUSHI SAMURAI, THE",
+    "address": "1817 QUEEN ANNE AVE N, A",
+    "city": "SEATTLE",
+    "zip_code": "98109",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=1817+QUEEN+ANNE+AVE+N",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2158750345": {
+    "name": "fern",
+    "establishment_id": "PFE-PR-3143986",
+    "business_name": "FERN THAI EATERY & BAR",
+    "address": "1400 10TH AVE",
+    "city": "SEATTLE",
+    "zip_code": "98122",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=1400+10TH+AVE",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2159322663": {
+    "name": "pho saigon",
+    "establishment_id": "PFE-PR-3135900",
+    "business_name": "PHO SAIGON RESTAURANT",
+    "address": "1016 MADISON ST",
+    "city": "SEATTLE",
+    "zip_code": "98104",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=1016+MADISON+ST",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2167340900": {
+    "name": "café turko",
+    "establishment_id": "PFE-PR-3145481",
+    "business_name": "CAFE TURKO",
+    "address": "750 N 34TH ST",
+    "city": "SEATTLE",
+    "zip_code": "98103",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=750+N+34TH+ST",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2285097131": {
+    "name": "ray's rice and noodle bar",
+    "establishment_id": "PFE-PR-3145173",
+    "business_name": "RAY'S RICE & NOODLE BAR",
+    "address": "8317 GREENWOOD AVE N",
+    "city": "SEATTLE",
+    "zip_code": "98103",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=8317+GREENWOOD+AVE+N",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2322640329": {
+    "name": "u dupbop",
+    "establishment_id": "PFE-PR-502538",
+    "business_name": "U DUP BOP",
+    "address": "4124 UNIVERSITY WAY NE",
+    "city": "Seattle",
+    "zip_code": "98105",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=4124+UNIVERSITY+WAY+NE",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2323846819": {
+    "name": "ku sushi and izakaya",
+    "establishment_id": "PFE-PR-3136360",
+    "business_name": "KU",
+    "address": "5210 UNIVERSITY WAY NE",
+    "city": "SEATTLE",
+    "zip_code": "98105",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=5210+UNIVERSITY+WAY+NE",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2327596786": {
+    "name": "pho viet anh",
+    "establishment_id": "PFE-PR-3133053",
+    "business_name": "PHO VIETANH",
+    "address": "2621 5TH AVE",
+    "city": "SEATTLE",
+    "zip_code": "98121",
+    "reference_url": "https://phovietanh.com",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2327716600": {
+    "name": "kedai mekan",
+    "establishment_id": "PFE-PR-3140699",
+    "business_name": "KEDAI MAKAN BELLTOWN",
+    "address": "2234 1ST AVE",
+    "city": "SEATTLE",
+    "zip_code": "98121",
+    "reference_url": "https://www.kedaimakansea.com/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2327723437": {
+    "name": "bento world sushi & teryaki",
+    "establishment_id": "PFE-PR-3130552",
+    "business_name": "BENTO WORLD",
+    "address": "306 LENORA ST",
+    "city": "Seattle",
+    "zip_code": "98121",
+    "reference_url": "https://bentoworld.square.site/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2327741601": {
+    "name": "phở bắc",
+    "establishment_id": "PFE-PR-3147885",
+    "business_name": "PHO BAC DT",
+    "address": "1923 7th AVE",
+    "city": "SEATTLE",
+    "zip_code": "98101",
+    "reference_url": "https://www.thephobac.com/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2328579708": {
+    "name": "banh mi xo",
+    "establishment_id": "PFE-PR-3141257",
+    "business_name": "BANH MI KING LLC",
+    "address": "9003 35th AVE SW",
+    "city": "SEATTLE",
+    "zip_code": "98126",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=9003+35TH+AVE+SW",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2374421533": {
+    "name": "cherry street thai",
+    "establishment_id": "PFE-PR-3133118",
+    "business_name": "CHERRY STREET THAI CUISINE",
+    "address": "2724 E CHERRY ST",
+    "city": "SEATTLE",
+    "zip_code": "98122",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=2724+E+CHERRY+ST",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2375463070": {
+    "name": "than vi",
+    "establishment_id": "PFE-PR-3129420",
+    "business_name": "TASTY RESTAURANT",
+    "address": "1046 S JACKSON ST",
+    "city": "SEATTLE",
+    "zip_code": "98104",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=1046+S+JACKSON+ST",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2380088343": {
+    "name": "djan's",
+    "establishment_id": "PFE-PR-3135051",
+    "business_name": "DJAN'S DINING",
+    "address": "264 NE 45TH ST",
+    "city": "SEATTLE",
+    "zip_code": "98105",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=264+NE+45TH+ST",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2396891274": {
+    "name": "vo ca phe",
+    "establishment_id": "PFE-PR-3139589",
+    "business_name": "VOI CA PHE",
+    "address": "6105 13TH AVE S",
+    "city": "SEATTLE",
+    "zip_code": "98108",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=6105+13TH+AVE+S",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2397396617": {
+    "name": "bang bar",
+    "establishment_id": "PFE-PR-3137153",
+    "business_name": "BANG BAR THAI",
+    "address": "4750 CALIFORNIA AVE SW",
+    "city": "SEATTLE",
+    "zip_code": "98116",
+    "reference_url": "https://bangbarthai.com/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2400859108": {
+    "name": "racha thai",
+    "establishment_id": "PFE-PR-3139318",
+    "business_name": "RACHA THAI RESTAURANT",
+    "address": "12 MERCER ST",
+    "city": "SEATTLE",
+    "zip_code": "98109",
+    "reference_url": "https://rachathai.com/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2422371777": {
+    "name": "india bistro",
+    "establishment_id": "PFE-PR-3129173",
+    "business_name": "INDIAN BISTRO",
+    "address": "2301 NW MARKET ST",
+    "city": "SEATTLE",
+    "zip_code": "98107",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=2301+NW+MARKET+ST",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2434520616": {
+    "name": "onibaba",
+    "establishment_id": "PFE-PR-3127617",
+    "business_name": "ONIBABA BY TSUKUSHINBO",
+    "address": "515 S MAIN ST",
+    "city": "SEATTLE",
+    "zip_code": "98104",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=515+S+MAIN+ST",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2434527194": {
+    "name": "phó ba",
+    "establishment_id": "PFE-PR-3132199",
+    "business_name": "PHO BA",
+    "address": "415 7TH AVE S",
+    "city": "Seattle",
+    "zip_code": "98104",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=415+7TH+AVE+S",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2434527231": {
+    "name": "mochinut and chung chun rice dog",
+    "establishment_id": "PFE-PR-3129203",
+    "business_name": "CHUNG CHUN RICE HOT DOG",
+    "address": "502 S KING ST",
+    "city": "SEATTLE",
+    "zip_code": "98104",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=502+S+KING+ST",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2434527259": {
+    "name": "ping's dumpling house & market",
+    "establishment_id": "PFE-PR-3130504",
+    "business_name": "PING'S FOOD MART",
+    "address": "508 S KING ST",
+    "city": "SEATTLE",
+    "zip_code": "98104",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=508+S+KING+ST",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2434527288": {
+    "name": "king's barbecue house",
+    "establishment_id": "PFE-PR-3130540",
+    "business_name": "KING'S BARBEQUE HOUSE",
+    "address": "518 6TH AVE S",
+    "city": "Seattle",
+    "zip_code": "98104",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=518+6TH+AVE+S",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2434527297": {
+    "name": "szechuan fish",
+    "establishment_id": "PFE-PR-3132971",
+    "business_name": "SZECHUAN FISH CORP",
+    "address": "522 S KING ST",
+    "city": "SEATTLE",
+    "zip_code": "98104",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=522+S+KING+ST",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2461755971": {
+    "name": "kizuki ramen & izakaya - northgate",
+    "establishment_id": "PFE-PR-3143369",
+    "business_name": "KIZUKI RAMEN & IZAKAYA",
+    "address": "319 NE THORNTON PL",
+    "city": "SEATTLE",
+    "zip_code": "98125",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=319+NE+THORNTON+PL",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2461869619": {
+    "name": "yummy café",
+    "establishment_id": "PFE-PR-3131930",
+    "business_name": "YUMMY CAFE, LLC",
+    "address": "4008 NE 55TH ST",
+    "city": "SEATTLE",
+    "zip_code": "98105",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=4008+NE+55TH+ST",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2462270122": {
+    "name": "thai one on",
+    "establishment_id": "PFE-PR-3129567",
+    "business_name": "AA RUM SAI LLC",
+    "address": "12343 LAKE CITY WAY NE",
+    "city": "Seattle",
+    "zip_code": "98125",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=12343+LAKE+CITY+WAY+NE",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2462448956": {
+    "name": "roy",
+    "establishment_id": "PFE-PR-3130384",
+    "business_name": "Roy Southern Thai Cuisine",
+    "address": "6114 PHINNEY AVE N",
+    "city": "SEATTLE",
+    "zip_code": "98103",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=6114+PHINNEY+AVE+N",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2746747243": {
+    "name": "meekong kitchen",
+    "establishment_id": "PFE-PR-3141268",
+    "business_name": "MEEKONG BAR",
+    "address": "2525 4TH AVE",
+    "city": "SEATTLE",
+    "zip_code": "98121",
+    "reference_url": "https://meekongbar.com/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_3336970592": {
+    "name": "matsu",
+    "establishment_id": "PFE-PR-3143778",
+    "business_name": "GIRIN RESTAURANT",
+    "address": "501 STADIUM PL S",
+    "city": "SEATTLE",
+    "zip_code": "98104",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=501+STADIUM+PL+S",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_3390526763": {
+    "name": "masala of india",
+    "establishment_id": "PFE-PR-3142270",
+    "business_name": "MASALA OF INDIA CUISINE",
+    "address": "507 NE NORTHGATE WAY, #G",
+    "city": "SEATTLE",
+    "zip_code": "98125",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=507+NE+NORTHGATE+WAY",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_3527251986": {
+    "name": "zsx",
+    "establishment_id": "PFE-PR-3131473",
+    "business_name": "ZSX & SZECHUAN RICE NOODLE",
+    "address": "628 S WELLER ST",
+    "city": "SEATTLE",
+    "zip_code": "98104",
+    "reference_url": "https://data.kingcounty.gov/resource/r878-4sxa.json?business_id=PFE-PR-3131473",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_440842896": {
+    "name": "maharaja cuisine of india",
+    "establishment_id": "PFE-PR-3127839",
+    "business_name": "MAHARAJA CUSINE OF INDIA",
+    "address": "4542 CALIFORNIA AVE SW",
+    "city": "SEATTLE",
+    "zip_code": "98116",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=4542+CALIFORNIA+AVE+SW",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_4484429404": {
+    "name": "seattle dumpling company",
+    "establishment_id": "PFE-PR-3129307",
+    "business_name": "SEATTLE DUMPLING CO",
+    "address": "1916 PIKE PL, 14",
+    "city": "Seattle",
+    "zip_code": "98101",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=1916+PIKE+PL",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_4489455713": {
+    "name": "meesha 127",
+    "establishment_id": "PFE-PR-3143295",
+    "business_name": "MEESHA",
+    "address": "127 N 36TH ST",
+    "city": "SEATTLE",
+    "zip_code": "98103",
+    "reference_url": "https://meeshaforyou.com/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_457773043": {
+    "name": "gim wah",
+    "establishment_id": "PFE-PR-3127458",
+    "business_name": "GIM WAH RESTAURANT",
+    "address": "3418 W MCGRAW ST",
+    "city": "SEATTLE",
+    "zip_code": "98199",
+    "reference_url": "https://gimwahrestaurant.gotoeat.net/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_477872229": {
+    "name": "smile thai cuisine",
+    "establishment_id": "PFE-PR-3130548",
+    "business_name": "SMILETHAI THAI CUSINE",
+    "address": "6411 LATONA AVE NE",
+    "city": "SEATTLE",
+    "zip_code": "98115",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=6411+LATONA+AVE+NE",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_5067774421": {
+    "name": "wasabi",
+    "establishment_id": "PFE-PR-3134280",
+    "business_name": "WASABI SUSHI & IZAKAYA",
+    "address": "2311 2ND AVE",
+    "city": "SEATTLE",
+    "zip_code": "98121",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=2311+2ND+AVE",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_5267648595": {
+    "name": "ba bar",
+    "establishment_id": "PFE-PR-3144976",
+    "business_name": "BA BAR- SOUTH LAKE UNION",
+    "address": "500 TERRY AVE N",
+    "city": "SEATTLE",
+    "zip_code": "98109",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=500+TERRY+AVE+N",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_5313211309": {
+    "name": "jae's asian bistro and sushi",
+    "establishment_id": "PFE-PR-3127812",
+    "business_name": "JAE'S ASIAN BISTRO",
+    "address": "2801 E MADISON ST",
+    "city": "SEATTLE",
+    "zip_code": "98112",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=2801+E+MADISON+ST",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_5427474621": {
+    "name": "sugo",
+    "establishment_id": "PFE-PR-3145626",
+    "business_name": "SUGO HANDROLL",
+    "address": "2001 WESTERN AVE, #110",
+    "city": "SEATTLE",
+    "zip_code": "98121",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=2001+WESTERN+AVE",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_5478759536": {
+    "name": "paju",
+    "establishment_id": "PFE-PR-3149906",
+    "business_name": "PAJU SEATTLE LLC",
+    "address": "513 WESTLAKE AVE N",
+    "city": "SEATTLE",
+    "zip_code": "98109",
+    "reference_url": "https://www.pajurestaurant.com",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_5599290423": {
+    "name": "menya muso tsukemen & ramen",
+    "establishment_id": "PFE-PR-502121",
+    "business_name": "MENYA MUSO",
+    "address": "2720 4th AVE, Unit 116",
+    "city": "Seattle",
+    "zip_code": "98121",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=2720+4TH+AVE",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_5628929430": {
+    "name": "vinason pho",
+    "establishment_id": "PFE-PR-3147541",
+    "business_name": "VINASON KITCHEN",
+    "address": "1521 1ST AVE S",
+    "city": "SEATTLE",
+    "zip_code": "98134",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=1521+1ST+AVE+S",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_5680765222": {
+    "name": "moriyama",
+    "establishment_id": "PFE-PR-3146848",
+    "business_name": "MORIYAMA SUSHI",
+    "address": "1823 EASTLAKE AVE E, 153",
+    "city": "SEATTLE",
+    "zip_code": "98102",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=1823+EASTLAKE+AVE+E",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_5695379352": {
+    "name": "wabi sabi",
+    "establishment_id": "PFE-PR-3139643",
+    "business_name": "WABI-SABI SUSHI BAR",
+    "address": "4909 RAINIER AVE S",
+    "city": "SEATTLE",
+    "zip_code": "98118",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=4909+RAINIER+AVE+S",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_5824799759": {
+    "name": "ramie",
+    "establishment_id": "PFE-PR-3143663",
+    "business_name": "BA SA RESTAURANT 2 LLC",
+    "address": "1529 14TH AVE",
+    "city": "SEATTLE",
+    "zip_code": "98122",
+    "reference_url": "https://ramieseattle.com",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_6023025385": {
+    "name": "hood famous cafe and bar",
+    "establishment_id": "PFE-PR-3146562",
+    "business_name": "HOOD FAMOUS CAFE & BAR",
+    "address": "504 5TH AVE S, 107A",
+    "city": "SEATTLE",
+    "zip_code": "98104",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=504+5TH+AVE+S",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_6033281785": {
+    "name": "menya musashi niten ichiryu",
+    "establishment_id": "PFE-PR-3145359",
+    "business_name": "MENYA MUSO",
+    "address": "1510 BELMONT AVE",
+    "city": "SEATTLE",
+    "zip_code": "98122",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=1510+BELMONT+AVE",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_6238815765": {
+    "name": "diy tea lab",
+    "establishment_id": "PFE-PR-3146221",
+    "business_name": "JUST POKE & DIY TEA LAB",
+    "address": "734 N 34TH ST",
+    "city": "SEATTLE",
+    "zip_code": "98103",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=734+N+34TH+ST",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_675546473": {
+    "name": "happy lemon",
+    "establishment_id": "PFE-PR-3149057",
+    "business_name": "Happy Lemon Bubble Tea",
+    "address": "9025 25TH AVE SW",
+    "city": "SEATTLE",
+    "zip_code": "98106",
+    "reference_url": "https://data.kingcounty.gov/resource/r878-4sxa.json?business_id=PFE-PR-3149057",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_8681347917": {
+    "name": "hello em việt coffee & roastery",
+    "establishment_id": "PFE-PR-3147578",
+    "business_name": "HELLO EM COFFEE",
+    "address": "1227 S WELLER ST",
+    "city": "SEATTLE",
+    "zip_code": "98144",
+    "reference_url": "https://www.helloem.coffee",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_9723488412": {
+    "name": "umami kushi",
+    "establishment_id": "PFE-PR-3146081",
+    "business_name": "UMAMI KUSHI LLC",
+    "address": "9099 SEWARD PARK AVE S",
+    "city": "SEATTLE",
+    "zip_code": "98118",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=9099+SEWARD+PARK+AVE+S",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_9979923422": {
+    "name": "diy tea lab",
+    "establishment_id": "PFE-PR-3145584",
+    "business_name": "JUST POKE & DIY TEA LAB",
+    "address": "2215 NW MARKET ST",
+    "city": "SEATTLE",
+    "zip_code": "98107",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=2215+NW+MARKET+ST",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_way_221921385": {
+    "name": "tuk tuk thai",
+    "establishment_id": "PFE-PR-3131592",
+    "business_name": "TUK TUK THAI KITCHEN",
+    "address": "1625 W DRAVUS ST",
+    "city": "Seattle",
+    "zip_code": "98119",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=1625+W+DRAVUS+ST",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_way_222417743": {
+    "name": "modern japanese",
+    "establishment_id": "PFE-PR-3143121",
+    "business_name": "MODERN",
+    "address": "6108 PHINNEY AVE N",
+    "city": "SEATTLE",
+    "zip_code": "98103",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=6108+PHINNEY+AVE+N",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_way_222545123": {
+    "name": "phở viet nam",
+    "establishment_id": "PFE-PR-3133016",
+    "business_name": "PHO VIETNAM",
+    "address": "7040 15TH AVE NW",
+    "city": "Seattle",
+    "zip_code": "98117",
+    "reference_url": "https://data.kingcounty.gov/resource/r878-4sxa.json?business_id=PFE-PR-3133016",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_way_224037414": {
+    "name": "musashi's",
+    "establishment_id": "PFE-PR-3129548",
+    "business_name": "MUSASHI'S SUSHI & GRILL",
+    "address": "1400 N 45TH ST",
+    "city": "SEATTLE",
+    "zip_code": "98103",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=1400+N+45TH+ST",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_way_224037472": {
+    "name": "sisi kay thai",
+    "establishment_id": "PFE-PR-503833",
+    "business_name": "Sisi Kay Thai Eatery and Bar",
+    "address": "1612 N 45TH ST",
+    "city": "Seattle",
+    "zip_code": "98103",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=1612+N+45TH+ST",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_way_397023122": {
+    "name": "kudedon sushi",
+    "establishment_id": "PFE-PR-3148311",
+    "business_name": "KUDEDON",
+    "address": "1323 4TH AVE",
+    "city": "SEATTLE",
+    "zip_code": "98101",
+    "reference_url": "https://kudedon.com",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_way_434605699": {
+    "name": "the patio",
+    "establishment_id": "PFE-PR-3127355",
+    "business_name": "PATIO FINE THAI CUISINE",
+    "address": "524 15TH AVE E",
+    "city": "SEATTLE",
+    "zip_code": "98112",
+    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=524+15TH+AVE+E",
+    "verified_at": "2026-12-14"
   }
 }

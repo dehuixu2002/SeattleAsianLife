@@ -88,6 +88,13 @@ def _normalize(value: object) -> str:
     return re.sub(r"\s+", " ", "".join(characters)).strip()
 
 
+def _zip_code(value: object) -> str:
+    """Normalize US ZIP and ZIP+4 codes to their 5-digit primary postal prefix."""
+    normalized = _normalize(value)
+    match = re.match(r"^(\d{5})\s+\d{4}$", normalized)
+    return match.group(1) if match else normalized
+
+
 def _address(value: object) -> str:
     result = _normalize(value)
     # Common street suffix and directional abbreviations should not block exact matches.
@@ -140,7 +147,7 @@ def _latest_business_observations(inspections: pd.DataFrame) -> pd.DataFrame:
     frame["_name"] = frame.business_name.map(_normalize)
     frame["_address"] = frame.address.map(_address)
     frame["_city"] = frame.get("city", pd.Series("", index=frame.index)).map(_normalize)
-    frame["_zip"] = frame.get("zip_code", pd.Series("", index=frame.index)).map(_normalize)
+    frame["_zip"] = frame.get("zip_code", pd.Series("", index=frame.index)).map(_zip_code)
     identity = ["_name", "_address", "_city", "_zip"]
 
     if "inspection_date" in frame:
@@ -196,7 +203,7 @@ def match_inspections(places: pd.DataFrame, inspections: pd.DataFrame) -> pd.Dat
     rows = []
     for place in places.to_dict("records"):
         name, address = _normalize(place.get("name")), _address(place.get("address"))
-        city, zip_code = _normalize(place.get("city")), _normalize(place.get("zip_code"))
+        city, zip_code = _normalize(place.get("city")), _zip_code(place.get("zip_code"))
         by_name = businesses[businesses["_name"] == name] if name else businesses.iloc[0:0]
         by_address = (
             businesses[businesses["_address"] == address] if address else businesses.iloc[0:0]
@@ -302,7 +309,7 @@ def apply_reviewed_aliases(
             or str(branch.iloc[0].place_id) != place_id
             or _normalize(branch.iloc[0]["name"]) != _normalize(rule["name"])
             or _normalize(branch.iloc[0].get("city")) != _normalize(rule["city"])
-            or _normalize(branch.iloc[0].get("zip_code")) != _normalize(rule["zip_code"])
+            or _zip_code(branch.iloc[0].get("zip_code")) != _zip_code(rule["zip_code"])
         ):
             skipped[place_id] = "place_identity_changed_or_shared"
             continue
@@ -319,10 +326,9 @@ def apply_reviewed_aliases(
         if (
             records.empty or not records.establishment_id.eq(est_id).fillna(False).all()
             or not records.address.map(_address).eq(address).all()
-            or any(
-                not records[field].map(_normalize).eq(_normalize(rule[field])).all()
-                for field in ("business_name", "city", "zip_code")
-            )
+            or not records["business_name"].map(_normalize).eq(_normalize(rule["business_name"])).all()
+            or not records["city"].map(_normalize).eq(_normalize(rule["city"])).all()
+            or not records["zip_code"].map(_zip_code).eq(_zip_code(rule["zip_code"])).all()
         ):
             skipped[place_id] = "county_identity_changed_or_shared"
             continue
