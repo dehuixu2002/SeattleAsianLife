@@ -1229,16 +1229,6 @@
     "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=1200+S+JACKSON+ST",
     "verified_at": "2026-12-14"
   },
-  "sal_osm_node_1158402196": {
-    "name": "chuanzong red pepper",
-    "establishment_id": "PFE-PR-3130708",
-    "business_name": "RED PEPPER",
-    "address": "4545 UNIVERSITY WAY NE",
-    "city": "SEATTLE",
-    "zip_code": "98105",
-    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=4545+UNIVERSITY+WAY+NE",
-    "verified_at": "2026-12-14"
-  },
   "sal_osm_node_1159430106": {
     "name": "seattle best tea co.",
     "establishment_id": "PFE-PR-3148866",
@@ -1257,16 +1247,6 @@
     "city": "SEATTLE",
     "zip_code": "98102",
     "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=1823+EASTLAKE+AVE+E",
-    "verified_at": "2026-12-14"
-  },
-  "sal_osm_node_11932313745": {
-    "name": "meet fresh",
-    "establishment_id": "PFE-PR-503164",
-    "business_name": "Teassert LLC",
-    "address": "223 5TH AVE S",
-    "city": "Seattle",
-    "zip_code": "98104",
-    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=223+5TH+AVE+S",
     "verified_at": "2026-12-14"
   },
   "sal_osm_node_12001583448": {
@@ -1527,26 +1507,6 @@
     "city": "SEATTLE",
     "zip_code": "98101",
     "reference_url": "https://www.thephobac.com/",
-    "verified_at": "2026-12-14"
-  },
-  "sal_osm_node_2328579708": {
-    "name": "banh mi xo",
-    "establishment_id": "PFE-PR-3141257",
-    "business_name": "BANH MI KING LLC",
-    "address": "9003 35th AVE SW",
-    "city": "SEATTLE",
-    "zip_code": "98126",
-    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=9003+35TH+AVE+SW",
-    "verified_at": "2026-12-14"
-  },
-  "sal_osm_node_2374421533": {
-    "name": "cherry street thai",
-    "establishment_id": "PFE-PR-3133118",
-    "business_name": "CHERRY STREET THAI CUISINE",
-    "address": "2724 E CHERRY ST",
-    "city": "SEATTLE",
-    "zip_code": "98122",
-    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=2724+E+CHERRY+ST",
     "verified_at": "2026-12-14"
   },
   "sal_osm_node_2375463070": {
@@ -1977,16 +1937,6 @@
     "city": "Seattle",
     "zip_code": "98119",
     "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=1625+W+DRAVUS+ST",
-    "verified_at": "2026-12-14"
-  },
-  "sal_osm_way_222417743": {
-    "name": "modern japanese",
-    "establishment_id": "PFE-PR-3143121",
-    "business_name": "MODERN",
-    "address": "6108 PHINNEY AVE N",
-    "city": "SEATTLE",
-    "zip_code": "98103",
-    "reference_url": "https://data.seattle.gov/resource/wnbq-64tb.json?%24select=business_legal_name%2Ctrade_name%2Cstreet_address%2Ccity%2Czip&street_address=6108+PHINNEY+AVE+N",
     "verified_at": "2026-12-14"
   },
   "sal_osm_way_222545123": {

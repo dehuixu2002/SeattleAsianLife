@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -396,3 +397,22 @@ def test_zip_plus_four_matches_five_digit_county_zip():
     result = match_inspections(places, inspections).iloc[0]
     assert result.match_status == "confirmed"
     assert result.establishment_id == "e-yoka"
+
+
+def test_inspection_curation_excludes_unverified_and_conflicting_links():
+    curation_path = (
+        Path(__file__).resolve().parents[1] / "examples" / "curation" / "seattle_inspections.json"
+    )
+    entries = json.loads(curation_path.read_text(encoding="utf-8"))
+    for rejected in (
+        "sal_osm_node_1158402196",
+        "sal_osm_node_11932313745",
+        "sal_osm_node_2328579708",
+        "sal_osm_node_2374421533",
+        "sal_osm_way_222417743",
+    ):
+        assert rejected not in entries
+    for place_id, record in entries.items():
+        assert record["establishment_id"], f"{place_id} missing establishment_id"
+        assert record["reference_url"], f"{place_id} missing reference_url"
+        assert record["verified_at"], f"{place_id} missing verified_at"
