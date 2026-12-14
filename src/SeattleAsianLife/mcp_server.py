@@ -124,6 +124,19 @@ class SeattleAsianLifeMcpServer:
         self.store = store
 
     def call_tool(self, name: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Dispatch one MCP tool call against the loaded `SnapshotStore`.
+
+        Args:
+            name: Registered tool name (`search_seattle_places`, `get_place_food_safety`, etc.).
+            arguments: Optional JSON object containing tool parameters.
+
+        Returns:
+            JSON-serializable dict representing tool output.
+
+        Raises:
+            KeyError: When `name` does not match a known MCP tool.
+            ValueError: When input arguments are invalid or snapshots are missing.
+        """
         args = arguments or {}
         if name == "get_dataset_coverage_summary":
             return self._dataset_summary()
@@ -267,6 +280,7 @@ class SeattleAsianLifeMcpServer:
         if mode is not None and mode not in TRANSPORTATION_MODES:
             raise ValueError(f"Unsupported mode: {mode!r}")
         def flag(key: str, default: bool = False) -> bool:
+            """Extract and validate a strict boolean argument from MCP arguments."""
             value = args.get(key, default)
             if not isinstance(value, bool):
                 raise ValueError(f"{key} must be boolean.")
@@ -287,6 +301,17 @@ class SeattleAsianLifeMcpServer:
         }
 
     def read_resource(self, uri: str) -> dict[str, Any]:
+        """Return structured taxonomy and caveat documents for a supported MCP URI.
+
+        Args:
+            uri: Requested MCP resource URI (`sal://schema/taxonomy`).
+
+        Returns:
+            JSON-serializable dictionary of supported tokens, presets, and policy caveats.
+
+        Raises:
+            KeyError: When `uri` is unknown.
+        """
         if uri != TAXONOMY_RESOURCE_URI:
             raise KeyError(f"Unknown resource: {uri}")
         return {
@@ -306,6 +331,14 @@ class SeattleAsianLifeMcpServer:
         }
 
     def handle_message(self, payload: dict[str, Any]) -> dict[str, Any] | None:
+        """Process a single parsed JSON-RPC 2.0 MCP message or notification.
+
+        Args:
+            payload: Decoded JSON-RPC request or notification dict.
+
+        Returns:
+            JSON-RPC response dictionary, or None for one-way notifications.
+        """
         method = payload.get("method")
         msg_id = payload.get("id")
         params = payload.get("params") or {}
@@ -315,9 +348,11 @@ class SeattleAsianLifeMcpServer:
             return None
 
         def ok(result: Any) -> dict[str, Any]:
+            """Build a successful JSON-RPC 2.0 response envelope."""
             return {"jsonrpc": "2.0", "id": msg_id, "result": result}
 
         def err(code: int, message: str) -> dict[str, Any]:
+            """Build a JSON-RPC 2.0 error response envelope."""
             return {"jsonrpc": "2.0", "id": msg_id, "error": {"code": code, "message": message}}
 
         if method == "initialize":
@@ -401,6 +436,7 @@ class SeattleAsianLifeMcpServer:
         return err(-32601, f"Method not found: {method}")
 
     def serve_stdio(self, stdin: TextIO = sys.stdin, stdout: TextIO = sys.stdout) -> None:
+        """Run a line-delimited JSON-RPC 2.0 MCP loop reading `stdin` and writing `stdout`."""
         for line in stdin:
             stripped = line.strip()
             if not stripped:
@@ -425,6 +461,7 @@ class SeattleAsianLifeMcpServer:
 
 
 def main() -> None:
+    """CLI entrypoint starting the read-only MCP stdio server from local snapshots."""
     store = load_snapshots()
     SeattleAsianLifeMcpServer(store).serve_stdio()
 

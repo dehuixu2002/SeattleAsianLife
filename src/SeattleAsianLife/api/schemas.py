@@ -22,6 +22,8 @@ DatasetStatus = Literal["loaded", "not_loaded", "error"]
 
 
 class PlaceQuery(BaseModel):
+    """Query parameter schema for searching curated Seattle Asian places."""
+
     model_config = ConfigDict(allow_inf_nan=False)
 
     keyword: str | None = Field(default=None, max_length=200)
@@ -40,6 +42,8 @@ class PlaceQuery(BaseModel):
 
 
 class AccessibilityQuery(BaseModel):
+    """Query parameter schema for destination transit, bike, and parking lookups."""
+
     model_config = ConfigDict(allow_inf_nan=False)
 
     mode: TransportationMode | None = None
@@ -52,21 +56,29 @@ class AccessibilityQuery(BaseModel):
 
 
 class WireModel(BaseModel):
+    """Base strict Pydantic model rejecting implicit coercion and NaN/Inf floats."""
+
     model_config = ConfigDict(strict=True, allow_inf_nan=False)
 
 
 class ErrorDetail(WireModel):
+    """Field-level validation error entry inside an API error payload."""
+
     field: str | None = None
     reason: str
 
 
 class ErrorPayload(WireModel):
+    """Machine-readable error code, message, and optional field details."""
+
     code: str
     message: str
     details: list[ErrorDetail] | None = None
 
 
 class ErrorEnvelope(WireModel):
+    """Top-level error response envelope returned by REST v1 endpoints."""
+
     error: ErrorPayload
 
 
@@ -77,6 +89,8 @@ class MenuSample(WireModel):
 
 
 class Place(WireModel):
+    """Canonical destination place record with optional origin distance."""
+
     menu_sample: MenuSample | None = None
     place_id: str
     name: str
@@ -98,6 +112,8 @@ class Place(WireModel):
 
 
 class PlaceSearch(WireModel):
+    """Paginated place search response with distance units and caveats."""
+
     status: Literal["results", "empty"]
     places: list[Place]
     total_count: NonNegativeInt
@@ -111,12 +127,16 @@ class PlaceSearch(WireModel):
 
 
 class Violation(WireModel):
+    """Single King County food-safety violation line item."""
+
     violation_type: str | None
     violation_description: str | None
     violation_points: float | None
 
 
 class InspectionEvent(WireModel):
+    """Single historical King County inspection event for an establishment."""
+
     inspection_id: str
     establishment_id: str
     inspection_serial_num: str
@@ -135,6 +155,8 @@ class InspectionEvent(WireModel):
 
 
 class InspectionSummary(WireModel):
+    """Place-level food-safety match summary with mandatory disclaimer."""
+
     place_id: str
     status: InspectionStatus
     match_status: MatchStatus
@@ -147,11 +169,15 @@ class InspectionSummary(WireModel):
 
 
 class InspectionHistory(InspectionSummary):
+    """Full chronological King County inspection history for a matched place."""
+
     latest_inspection: InspectionEvent | None = None
     inspections: list[InspectionEvent]
 
 
 class Facility(WireModel):
+    """Transit stop, bike rack, or car parking facility with Parking V2 fields."""
+
     facility_id: str
     facility_type: FacilityType | Literal["offstreet_parking_unknown"]
     name: str
@@ -175,6 +201,8 @@ class Facility(WireModel):
 
 
 class CategoryAvailability(WireModel):
+    """Load status and nearby match count for one mobility facility group."""
+
     status: CategoryAvailabilityStatus
     record_count: NonNegativeInt
     nearby_count: NonNegativeInt
@@ -182,6 +210,8 @@ class CategoryAvailability(WireModel):
 
 
 class Accessibility(WireModel):
+    """Nearby transit, bike, and eligible car parking summary around a destination."""
+
     place_id: str
     status: AccessibilityStatus
     radius_m: float | None
@@ -200,6 +230,8 @@ class Accessibility(WireModel):
 
 
 class PlaceDetail(WireModel):
+    """Detailed place view combining metadata, inspection summary, and missing fields."""
+
     place: Place
     inspection_summary: InspectionSummary
     missing_fields: list[str]
@@ -209,12 +241,16 @@ class PlaceDetail(WireModel):
 
 
 class Health(WireModel):
+    """Liveness and package version check payload."""
+
     status: Literal["ok", "degraded"]
     package_version: str
     api_version: Literal["v1"] = "v1"
 
 
 class Dataset(WireModel):
+    """Load status and provenance metadata for a single snapshot dataset."""
+
     source_key: DatasetKey
     label: str
     status: DatasetStatus
@@ -227,6 +263,8 @@ class Dataset(WireModel):
 
 
 class DataStatus(WireModel):
+    """Aggregated readiness report across all configured snapshot sources."""
+
     status: Literal["ready", "partial", "unavailable"]
     sources: list[Dataset]
     caveat: str
@@ -239,6 +277,9 @@ AiOriginId = Literal[
     "uw-allen",
     "uw-odegaard",
     "uw-hub",
+    "uw-u-district-station",
+    "capitol-hill",
+    "chinatown-id",
     "device_location",
     "map_point",
 ]
@@ -247,6 +288,8 @@ AiInspectionPreference = Literal["satisfactory", "verified"]
 
 
 class AiFilterDraftInput(BaseModel):
+    """Editable filter state sent alongside follow-up AI search queries."""
+
     model_config = ConfigDict(allow_inf_nan=False)
 
     keyword: str | None = None
@@ -254,6 +297,7 @@ class AiFilterDraftInput(BaseModel):
     cuisine: str | None = None
     max_price: float | None = Field(default=None, ge=0)
     origin_id: AiOriginId = "none"
+    secondary_origin_id: AiOriginId | None = None
     max_distance_m: float | None = Field(default=None, ge=0, le=50_000)
     facility_preference: AiPreferenceMode | None = None
     accessibility_radius_m: float = Field(default=500.0, ge=0, le=5_000)
@@ -261,6 +305,8 @@ class AiFilterDraftInput(BaseModel):
 
 
 class AiOriginContext(BaseModel):
+    """Sanitized origin identifier and boolean flags forwarded to the AI prompt."""
+
     model_config = ConfigDict(allow_inf_nan=False)
 
     active_origin_id: AiOriginId = "none"
@@ -270,15 +316,21 @@ class AiOriginContext(BaseModel):
 
 
 class AiExecutionOrigin(BaseModel):
+    """Client-side device or map coordinates executed locally outside the LLM prompt."""
+
     model_config = ConfigDict(allow_inf_nan=False)
 
     device_lat: float | None = Field(default=None, ge=-90, le=90)
     device_lon: float | None = Field(default=None, ge=-180, le=180)
     map_lat: float | None = Field(default=None, ge=-90, le=90)
     map_lon: float | None = Field(default=None, ge=-180, le=180)
+    secondary_lat: float | None = Field(default=None, ge=-90, le=90)
+    secondary_lon: float | None = Field(default=None, ge=-180, le=180)
 
 
 class AiSearchRequest(BaseModel):
+    """Request payload for the user-triggered bilingual AI Search endpoint."""
+
     model_config = ConfigDict(allow_inf_nan=False)
 
     query: str = Field(..., min_length=1, max_length=1_000)
@@ -290,11 +342,14 @@ class AiSearchRequest(BaseModel):
 
 
 class AiParsedFilters(WireModel):
+    """Validated canonical filter constraints extracted from an AI query."""
+
     keyword: str | None = None
     category: PlaceCategory | None = None
     cuisine: str | None = None
     max_price: float | None = None
     origin_id: AiOriginId = "none"
+    secondary_origin_id: AiOriginId | None = None
     max_distance_m: float | None = None
     facility_preference: AiPreferenceMode | None = None
     accessibility_radius_m: float = 500.0
@@ -302,6 +357,8 @@ class AiParsedFilters(WireModel):
 
 
 class AiInspectionEvidence(WireModel):
+    """Per-candidate King County food-safety inspection evidence from tool execution."""
+
     place_id: str
     place_name: str
     match_status: MatchStatus
@@ -313,6 +370,8 @@ class AiInspectionEvidence(WireModel):
 
 
 class AiFacilityEvidence(WireModel):
+    """Per-candidate mobility facility verification result from tool execution."""
+
     place_id: str
     place_name: str
     preference: AiPreferenceMode
@@ -326,6 +385,8 @@ class AiFacilityEvidence(WireModel):
 
 
 class AiRelaxationOption(WireModel):
+    """Single-constraint relaxation probe proposed when strict search yields zero hits."""
+
     id: str
     label: str
     changed_field: str
@@ -333,7 +394,23 @@ class AiRelaxationOption(WireModel):
     filters: AiParsedFilters
 
 
+class AiMeetingCandidate(WireModel):
+    """Meeting-point candidate ranked across two independent origin locations."""
+
+    place_id: str
+    place_name: str
+    cuisine: str | None = None
+    price: float | None = None
+    distance_a_m: float
+    distance_b_m: float
+    max_distance_m: float
+    total_distance_m: float
+    opening_hours: str | None = None
+
+
 class AiTraceSummary(WireModel):
+    """Execution telemetry recording model, tool calls, latency, and error type."""
+
     model: str | None = None
     tools_called: list[str]
     tool_calls_used: NonNegativeInt
@@ -343,6 +420,8 @@ class AiTraceSummary(WireModel):
 
 
 class AiSearchResponse(WireModel):
+    """Structured response from an AI Search run including evidence and relaxations."""
+
     status: Literal["ok", "empty", "needs_location", "model_error", "validation_error"]
     parsed_filters: AiParsedFilters
     search_result: PlaceSearch | None = None
@@ -354,5 +433,7 @@ class AiSearchResponse(WireModel):
     unverifiable_notices: list[str]
     missing_location_options: list[Literal["locate_me", "pick_on_map"]]
     origin_label: str | None = None
+    secondary_origin_label: str | None = None
+    meeting_candidates: list[AiMeetingCandidate] = Field(default_factory=list)
     trace: AiTraceSummary
     error_message: str | None = None

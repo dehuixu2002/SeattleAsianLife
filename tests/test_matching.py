@@ -365,3 +365,20 @@ def test_reviewed_alias_requires_both_stable_unique_identities(change):
     else:
         assert "a" in skipped
         pd.testing.assert_frame_equal(original, reviewed)
+
+
+def test_brand_suggestions_are_review_only_and_require_unique_locations():
+    from SeattleAsianLife.matching import suggest_branch_aliases
+
+    address = {"address": "12 Pike St", "city": "Seattle", "zip_code": "98101"}
+    places = pd.DataFrame([{**address, "place_id": "a", "name": "Phở West"}])
+    county = pd.DataFrame([{
+        **address, "establishment_id": "b", "business_name": "Example LLC DBA Pho West Cafe",
+    }])
+    matches = pd.DataFrame([{
+        "place_id": "a", "establishment_id": None, "match_status": "uncertain",
+    }])
+    assert suggest_branch_aliases(places, county, matches)[0]["establishment_id"] == "b"
+    assert matches.loc[0, "match_status"] == "uncertain"
+    shared = pd.concat([county, county.assign(establishment_id="c")])
+    assert suggest_branch_aliases(places, shared, matches) == []

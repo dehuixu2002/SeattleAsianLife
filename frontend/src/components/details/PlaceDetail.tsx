@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { PlaceIcon } from "../common/PlaceIdentity";
 import { OpeningHours } from "./OpeningHours";
 import { GuideIcon } from "../common/GuideIcon";
@@ -6,10 +7,11 @@ import type { PlaceDetailProps } from "../../types";
 
 /** Place details panel displaying visitor information. */
 export function PlaceDetail({
-  selectedPlaceId,
+  saved, onSave, selectedPlaceId,
   detailState,
   onRetry,
 }: PlaceDetailProps) {
+  const [copyStatus, setCopyStatus] = useState("");
   const detail = detailState.data;
   const place = detail?.place;
   const hasCoordinates = place?.latitude != null && place.longitude != null;
@@ -44,6 +46,24 @@ export function PlaceDetail({
               <h2 className="sal-place-name">{place.name}</h2>
             </div>
           </div>
+          <div className="sal-place-actions">
+            {onSave && <button type="button" aria-pressed={saved} onClick={() =>
+              onSave({ place_id: place.place_id, name: place.name, category: place.category })}>
+              {saved ? "♥ Saved" : "♡ Save"}
+            </button>}
+            {place.address && <button type="button" onClick={async () => {
+              try {
+                await navigator.clipboard.writeText([place.address, place.city, place.zip_code]
+                  .filter(Boolean).join(", "));
+                setCopyStatus("Address copied");
+              } catch {
+                setCopyStatus("Copy unavailable. Select the address below.");
+              }
+            }}>Copy address</button>}
+            {destination && <a href={`https://maps.apple.com/?daddr=${encodeURIComponent(destination)}`}
+              target="_blank" rel="noopener noreferrer">Apple Maps ↗</a>}
+          </div>
+          {copyStatus && <span role="status">{copyStatus}</span>}
           {place.cuisine && <div className="sal-venue-tags">
             {place.cuisine.split(";").filter(token => token.trim()).map((token, i) =>
               <span key={i}>{token.trim().replaceAll("_", " ")}</span>)}

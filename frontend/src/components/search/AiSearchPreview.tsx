@@ -2,11 +2,13 @@ import { useState, useEffect, useRef } from "react";
 import { PLACE_CATEGORIES, type PlaceCategory, type SearchPlacesParams } from "../../types";
 import { UW_ORIGIN_PRESETS } from "./SearchFilterBar";
 
-const [redSquare, allen, odegaard, hub, district] = UW_ORIGIN_PRESETS;
+const [redSquare, allen, odegaard, hub, district, capitol, chinatown] = UW_ORIGIN_PRESETS;
 
 function landmarks(input: string, nearUW: boolean) {
   const locations = [
     [district, /(?<![a-z])(?:ud|u[ -]?district|university district)(?![a-z])|大学区/i],
+    [capitol, /cap(?:itol)? hill|国会山/i],
+    [chinatown, /chinatown|international district|中国城|唐人街/i],
     [redSquare, /red\s*square|红场|红广场/i],
     [allen, /allen center|allen centre/i],
     [odegaard, /odegaard/i],

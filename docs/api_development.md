@@ -115,3 +115,21 @@ The separate experimental `/api/v1/ai-search` endpoint uses its own explicit
 `SAL_AI_API_KEY`, `SAL_AI_BASE_URL` and `SAL_AI_MODEL` settings. It can send query text,
 prior filters and origin flags. Leave it unconfigured for the free guide.
 The web UI uses only the suggestion endpoint. See [security boundaries](../SECURITY.md).
+
+### Local checks and review tools
+
+From the guide checkout with the API dependencies installed, run
+`python -m SeattleAsianLife.cli validate` and
+`python -m SeattleAsianLife.cli coverage` before serving. With no explicit
+source settings, these commands prefer the checked `data/processed/live`
+bundle. The same settings apply to `serve` and `mcp`. Run
+`python -m SeattleAsianLife.cli serve --port 8000` after building the frontend.
+The service uses this checkout's compiled assets.
+
+- `python -m SeattleAsianLife.cli alias-review` lists uncertain branches whose
+  trade names may agree at a unique address. Verify the operator and county
+  identity independently before adding a reviewed alias.
+- `python -m SeattleAsianLife.cli menu-review menu.html --url https://example.org/menu`
+  parses an existing local HTML file. JSON-LD items and numeric range estimates
+  are proposals. Verify each branch, item, currency and date against the source
+  before adding a dated menu example. Both review commands only print JSON.

@@ -46,6 +46,8 @@ _DETAIL_FIELDS = (
 
 
 class ApiError(Exception):
+    """Structured API error converted to a JSON error envelope response."""
+
     def __init__(self, status: int, code: str, message: str, *, field: str | None = None):
         super().__init__(message)
         self.status = status
@@ -111,6 +113,7 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
+        """Initialize cached dataset snapshots and optional AI model client."""
         logger = logging.getLogger("uvicorn.access")
         if not any(isinstance(f, StripQuery) for f in logger.filters):
             logger.addFilter(StripQuery())
@@ -134,11 +137,13 @@ def create_app(
 
     @application.exception_handler(ApiError)
     async def handle_api_error(_request: Request, exc: ApiError) -> JSONResponse:
+        """Render typed API errors using the standard JSON error envelope."""
         details = [{"field": exc.field, "reason": str(exc)}] if exc.field else None
         return _error_response(exc.status, exc.code, str(exc), details)
 
     @application.exception_handler(RequestValidationError)
     async def handle_query_error(_request: Request, exc: RequestValidationError) -> JSONResponse:
+        """Convert FastAPI request validation errors into a 422 JSON envelope."""
         details = [
             {"field": str(error["loc"][-1]), "reason": error["type"]}
             for error in exc.errors()
@@ -151,6 +156,7 @@ def create_app(
     async def handle_upstream_error(
         _request: Request, _exc: ResponseValidationError,
     ) -> JSONResponse:
+        """Return 503 when upstream snapshot rows violate strict response schemas."""
         return _error_response(
             503, "INVALID_SOURCE_DATA", "The source response could not be validated.",
         )
@@ -169,6 +175,7 @@ def create_app(
         "/api/v1/places", response_model=PlaceSearch, responses={**invalid_query, **unavailable},
     )
     def places(query: Annotated[PlaceQuery, Query()], store: Store) -> dict:
+        """Search Seattle Asian places with optional keyword, cuisine, budget, and radius."""
         lat, lon = query.origin_lat, query.origin_lon
         origin = (lat, lon) if lat is not None and lon is not None else None
         if (lat is None) != (lon is None):
@@ -219,6 +226,7 @@ def create_app(
         "/api/v1/places/{place_id}", response_model=PlaceDetail, responses=unknown_place,
     )
     def detail(place_id: str, store: Store) -> dict:
+        """Return canonical place metadata and latest King County inspection summary."""
         place = _lookup_place(store, place_id)
         inspection = store.inspections.latest(place_id) if store.inspections else (
             _missing_inspection(place_id)
@@ -234,6 +242,7 @@ def create_app(
         response_model=InspectionHistory, responses=unknown_place,
     )
     def inspections(place_id: str, store: Store) -> dict:
+        """Return full food-safety inspection history and match status for a place."""
         _lookup_place(store, place_id)
         if store.inspections:
             history = dict(store.inspections.history(place_id))
@@ -251,6 +260,7 @@ def create_app(
     def accessibility(
         place_id: str, query: Annotated[AccessibilityQuery, Query()], store: Store,
     ) -> dict:
+        """Return nearby transit stops, bicycle racks, and Parking V2-filtered car parking."""
         place = _lookup_place(store, place_id)
         return compute_place_accessibility(
             store,
@@ -292,6 +302,7 @@ def create_app(
 
     @application.get("/api/v1/health", response_model=Health)
     def health(store: Store) -> Health:
+        """Report service readiness and package version metadata."""
         source_error = any(dataset.status == "error" for dataset in store.datasets.values())
         return Health(
             status="degraded" if store.places is None or source_error else "ok",
@@ -300,6 +311,7 @@ def create_app(
 
     @application.get("/api/v1/data-status", response_model=DataStatus)
     def data_status(store: Store) -> DataStatus:
+        """Return load status, record counts, and provenance caveats per dataset source."""
         sources = [
             store.datasets.get(key) or Dataset(source_key=key, label=label, status="not_loaded")
             for key, label in DATASET_LABELS.items()
@@ -320,6 +332,7 @@ def create_app(
 
         @application.get("/", include_in_schema=False)
         def serve_spa_index() -> HTMLResponse:
+            """Serve the compiled single-page React frontend entrypoint."""
             mode = "demo" if demo else "snapshot"
             ai = "examples" if demo else ai_search.provider()
             html = index_file.read_text(encoding="utf-8").replace(

@@ -31,6 +31,7 @@ class GuideHandler(SimpleHTTPRequestHandler):
         super().__init__(*args, **kwargs)
 
     def do_GET(self):
+        """Route `/api/search` queries to `search_places` and serve static assets."""
         request = urlsplit(self.path)
         if request.path != "/api/search":
             return super().do_GET()

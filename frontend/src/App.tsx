@@ -1,3 +1,4 @@
+import { useLocalPlaceState } from "./hooks/useLocalPlaceState";
 import { GuideIcon } from "./components/common/GuideIcon";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPlacesApiClient, type PlacesApiClient } from "./api";
@@ -45,7 +46,9 @@ export function App({ apiClient, demo = false }: AppProps) {
   );
 
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
-  const [paging, setPaging] = useState(false);
+  const { favorites, recentPlaces, recordRecentPlace, toggleFavorite, clearLocalData } =
+    useLocalPlaceState(demo || client.mode === "mock");
+  const [keepSelection, setKeepSelection] = useState(false);
   const [panel, setPanel] = useState<ExplorerPanel>("results");
   const [showNearby, setShowNearby] = useState(false);
   const [selectedFacilityId, setSelectedFacilityId] = useState<string | null>(
@@ -62,12 +65,19 @@ export function App({ apiClient, demo = false }: AppProps) {
 
   const completedSearch = searchState.status === "success" &&
     (searchState.data?.status === "results" || searchState.data?.status === "empty");
-  const placeExcluded = completedSearch && !paging && selectedPlaceId !== null &&
+  const placeExcluded = completedSearch && !keepSelection && selectedPlaceId !== null &&
     !searchState.data?.places.some((place) => place.place_id === selectedPlaceId);
   const activePlaceId = placeExcluded ? null : selectedPlaceId;
   const activePanel = activePlaceId ? panel : "results";
 
   const { detailState, inspectionState, reload: reloadDetail } = usePlaceDetail(client, activePlaceId);
+  const selected = detailState.data?.place;
+  useEffect(() => {
+    if (selected && selected.place_id === activePlaceId) {
+      const { place_id, name, category } = selected;
+      recordRecentPlace({ place_id, name, category });
+    }
+  }, [activePlaceId, selected, recordRecentPlace]);
   const { accessibilityState, reload: reloadAccessibility } = usePlaceAccessibility(
     client, activePlaceId, {
       ...accessibilityParams,
@@ -121,7 +131,7 @@ export function App({ apiClient, demo = false }: AppProps) {
   const handleReset = () => {
     setResetId(id => id + 1);
     setPanel("results");
-    setPaging(false);
+    setKeepSelection(false);
     setSelectedPlaceId(null);
     setSelectedFacilityId(null);
     setAccessibilityParams({});
@@ -131,7 +141,7 @@ export function App({ apiClient, demo = false }: AppProps) {
   };
 
   const handleSelectOrigin = useCallback((lat: number, lon: number) => {
-    setPaging(false);
+    setKeepSelection(false);
     const nextParams = { ...params, starts: undefined, origin_lat: lat, origin_lon: lon, offset: 0 };
     setParams(nextParams);
     void runSearch(nextParams);
@@ -210,7 +220,7 @@ export function App({ apiClient, demo = false }: AppProps) {
             setSelectedFacilityId(null);
             setShowNearby(false);
             setParams(next);
-            setPaging(false);
+            setKeepSelection(false);
             setPanel("results");
             void runSearch(next);
             focusPanel("results");
@@ -223,7 +233,7 @@ export function App({ apiClient, demo = false }: AppProps) {
             onParamsChange={setParams}
             onAccessibilityParamsChange={setAccessibilityParams}
             onSubmit={(override) => {
-              setPaging(false);
+              setKeepSelection(false);
               void runSearch(override);
               setPanel("results");
               focusNarrowPanel("results");
@@ -264,6 +274,27 @@ export function App({ apiClient, demo = false }: AppProps) {
         <div className="sal-stack sal-explorer-sidebar">
           <div id="explorer-results" className="sal-explorer-panel"
             data-current={activePanel === "results"} tabIndex={-1}>
+            {(favorites.length > 0 || recentPlaces.length > 0) && (
+              <details className="sal-detail-disclosure sal-library">
+                <summary>Saved ({favorites.length}) · Recent ({recentPlaces.length})</summary>
+                {([["Saved on this device", favorites], ["Recently viewed", recentPlaces]] as const)
+                  .map(([title, items]) => items.length > 0 && (
+                    <div key={title}>
+                      <strong>{title}</strong>
+                      {items.map(item => (
+                        <button type="button" key={item.place_id} onClick={() => {
+                          setKeepSelection(true);
+                          handleSelectPlace(item.place_id);
+                          focusPanel("details");
+                        }}>{item.name}</button>
+                      ))}
+                    </div>
+                  ))}
+                <button type="button" className="sal-btn" onClick={clearLocalData}>
+                  Clear saved and recent places
+                </button>
+              </details>
+            )}
             <SearchResultsList
               searchState={searchState}
               onRetry={retrySearch}
@@ -273,7 +304,7 @@ export function App({ apiClient, demo = false }: AppProps) {
                 if (placeId !== null) focusPanel("details");
               }}
               onPageChange={(offset) => {
-                setPaging(true);
+                setKeepSelection(true);
                 goToPage(offset);
               }}
             />
@@ -287,6 +318,9 @@ export function App({ apiClient, demo = false }: AppProps) {
               }}>← Back to places</button>
             ) : null}
             <PlaceDetail
+              key={activePlaceId}
+              saved={favorites.some(item => item.place_id === activePlaceId)}
+              onSave={toggleFavorite}
               selectedPlaceId={activePlaceId}
               detailState={detailState}
               onRetry={reloadDetail}

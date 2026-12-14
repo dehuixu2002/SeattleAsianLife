@@ -851,3 +851,29 @@ a.sal-facility-directions:hover { background: #154636; }
 }
 .sal-meeting-distances { display: grid; gap: 0.12rem; color: #205e51; font-size: 0.81rem; font-variant-numeric: tabular-nums; }
 .sal-meeting-distances strong { color: var(--accent); }
+
+.sal-page-sort, .sal-place-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+  color: var(--text-muted);
+  font-size: .85rem;
+}
+.sal-page-sort { justify-content: space-between; margin-block: .5rem; }
+.sal-page-sort select, .sal-place-actions button, .sal-library div button {
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: var(--surface);
+  color: var(--accent);
+  font: inherit;
+  padding: .4rem .75rem;
+  cursor: pointer;
+}
+.sal-place-actions button[aria-pressed="true"], .sal-library div button:hover {
+  background: var(--accent-soft);
+}
+.sal-library { margin-bottom: .6rem; }
+.sal-library div { margin-block: .75rem; max-height: 12rem; overflow: auto; }
+.sal-library strong { display: block; margin-bottom: .25rem; font-size: .82rem; }
+.sal-library div button { margin: .15rem; text-transform: capitalize; overflow-wrap: anywhere; max-width: 95%; }

@@ -10,13 +10,16 @@ but cannot authenticate a compromised publisher.
 
 ## Visitor choices
 
+- Saving a place keeps its ID, name and category in this browser on this origin.
+  The six most recent places live in memory until reload. Open **Saved · Recent**
+  in the list and choose **Clear saved and recent places** to erase both lists.
 - Search and map selection work without device permission. Only **Use my location**
   requests a point. The guide sends coordinates to its backend for distance sorting.
   **More filters → Clear filters** clears the point and question and cancels pending
   client work. It cannot recall data already received by another service.
 - Map tiles load from OpenStreetMap by default and reveal the viewed area and IP.
   Switch them off under **Location & map privacy** to stop future tile requests.
-  Following directions opens Google Maps with the destination.
+  Following directions opens Google Maps or Apple Maps with the destination.
 - Online question classification requires a separate confirmation. Keep personal
   details out of questions. The app retains no account history. Ordinary request
   processing is in memory. External providers have their own retention practices.

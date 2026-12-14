@@ -121,6 +121,7 @@ def process_candidates(records: list[dict], boundary: dict, *, curated: dict | N
     raw_frame = pd.DataFrame(records)
 
     def missing(frame):
+        """Compute per-field missing counts and fractions for audit reporting."""
         result = {}
         for field in ("price", "address", "cuisine", "latitude", "longitude", "city"):
             values = frame[field] if field in frame else pd.Series([None] * len(frame))

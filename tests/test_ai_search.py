@@ -654,3 +654,45 @@ def test_inspection_preference_fetches_latest_history_for_top_candidates() -> No
     assert resp.inspection_evidence[0].match_status == "confirmed"
     assert resp.inspection_evidence[0].latest_result == "Satisfactory"
     assert INSPECTION_DISCLAIMER in resp.explanation
+
+
+def test_two_origin_meeting_candidates_rank_balanced_distances() -> None:
+    store = _make_store()
+    stub = StubModelClient(
+        {
+            "cuisine": "sushi",
+            "origin_id": "u district station",
+            "secondary_origin_id": "chinatown",
+        }
+    )
+    req = AiSearchRequest(
+        query="我在 U District Station，朋友在 Chinatown，找两人都方便的寿司",
+    )
+    resp = run_ai_search(store, req, model_client=stub)
+
+    assert resp.status == "ok"
+    assert resp.parsed_filters.origin_id == "uw-u-district-station"
+    assert resp.parsed_filters.secondary_origin_id == "chinatown-id"
+    assert resp.secondary_origin_label == "Chinatown / International District"
+    assert len(resp.meeting_candidates) == 3
+    # Downtown Sushi sits between U-District and Chinatown-ID, minimizing max distance
+    assert resp.meeting_candidates[0].place_id == "p_sushi_far"
+    assert resp.meeting_candidates[0].distance_a_m > 0
+    assert resp.meeting_candidates[0].distance_b_m > 0
+
+
+def test_meeting_ranks_before_paginating_and_requires_both_locations():
+    store = _make_store()
+    nearby = store.places[store.places.place_id.eq("p_sushi_uw_cheap")]
+    extra = pd.concat([nearby] * 55, ignore_index=True)
+    extra["place_id"] = [f"nearby-{i}" for i in range(len(extra))]
+    store.places = pd.concat([store.places, extra], ignore_index=True)
+    request = AiSearchRequest(query="Sushi between UD and Chinatown")
+    intent = {"cuisine": "sushi", "origin_id": "ud", "secondary_origin_id": "chinatown"}
+    response = run_ai_search(store, request, model_client=StubModelClient(intent))
+    assert response.search_result.total_count == 58
+    assert response.search_result.returned_count == 50
+    assert response.meeting_candidates[0].place_id == "p_sushi_far"
+    intent["secondary_origin_id"] = "map_point"
+    missing = run_ai_search(store, request, model_client=StubModelClient(intent))
+    assert missing.status == "needs_location"

@@ -61,12 +61,16 @@ SEATTLE_FACILITY_DATASETS: dict[str, DatasetKey] = {
 
 @dataclass(frozen=True)
 class InspectionReader:
+    """Read-only lookup callbacks for inspection history and latest summary by place ID."""
+
     history: Callable[[str], InspectionHistoryResult]
     latest: Callable[[str], InspectionSummary]
 
 
 @dataclass
 class SnapshotStore:
+    """In-memory snapshot state loaded at FastAPI startup for search and detail endpoints."""
+
     places: pd.DataFrame | None = None
     facilities: pd.DataFrame | None = None
     inspections: InspectionReader | None = None

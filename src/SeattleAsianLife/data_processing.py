@@ -313,6 +313,7 @@ def _deduplicate(rows: list[dict], originals: list[dict], review: list[dict]) ->
         groups[(normalize_text(row["source"]), row["source_id"])].append((row, original))
 
     def rank(item):
+        """Compute deterministic completeness priority key for duplicate records."""
         row = item[0]
         located = not any(_is_missing(row[field]) for field in ("latitude", "longitude"))
         completeness = sum(not _is_missing(value) for value in row.values())

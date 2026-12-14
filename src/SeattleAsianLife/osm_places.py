@@ -168,7 +168,10 @@ def extract_places(path: str | Path) -> tuple[list[dict], dict, dict]:
     records, boundaries = {}, []
 
     class Collector(osmium.SimpleHandler):
+        """Osmium stream handler collecting Seattle Asian place nodes, ways, and areas."""
+
         def save(self, obj, kind, identifier, geometry=None, method="unavailable"):
+            """Normalize and record one candidate OSM place element."""
             tags = dict(obj.tags)
             category = category_from_tags(tags)
             if category is None:
@@ -206,6 +209,7 @@ def extract_places(path: str | Path) -> tuple[list[dict], dict, dict]:
                 records[key] = row
 
         def node(self, node):
+            """Extract point geometry and metadata for an OSM node candidate."""
             if category_from_tags(dict(node.tags)) is not None:
                 point = (
                     Point(node.location.lon, node.location.lat) if node.location.valid() else None
@@ -215,6 +219,7 @@ def extract_places(path: str | Path) -> tuple[list[dict], dict, dict]:
                 )
 
         def way(self, way):
+            """Extract representative polygon/line geometry for an OSM way candidate."""
             if category_from_tags(dict(way.tags)) is None:
                 return
             point, method = None, "unavailable"
@@ -233,9 +238,11 @@ def extract_places(path: str | Path) -> tuple[list[dict], dict, dict]:
             self.save(way, "way", way.id, point, method if point is not None else "unavailable")
 
         def relation(self, relation):
+            """Record a relation candidate pending area resolution."""
             self.save(relation, "relation", relation.id)
 
         def area(self, area):
+            """Capture Seattle municipal boundary or multipolygon place geometries."""
             tags = dict(area.tags)
             is_city = (
                 tags.get("boundary") == "administrative"

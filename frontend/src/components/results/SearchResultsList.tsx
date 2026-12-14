@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { displayAddress } from "../common/displayAddress";
 import { PlaceIcon } from "../common/PlaceIdentity";
 import {
@@ -6,6 +7,24 @@ import {
   METERS_PER_MILE,
   type SearchResultsListProps,
 } from "../../types";
+
+type ResultSortKey = "default" | "name_asc" | "completeness";
+
+function completenessScore(place: {
+  address?: string | null;
+  opening_hours?: string | null;
+  website?: string | null;
+  cuisine?: string | null;
+  price?: number | null;
+}): number {
+  return [
+    place.address,
+    place.opening_hours,
+    place.website,
+    place.cuisine,
+    place.price,
+  ].filter((v) => v !== null && v !== undefined && v !== "").length;
+}
 
 function formatDistance(distanceMeters: number): string {
   const meters = Math.round(distanceMeters);
@@ -22,6 +41,7 @@ export function SearchResultsList({
   onPageChange,
   onRetry,
 }: SearchResultsListProps) {
+  const [sort, setSort] = useState<ResultSortKey>("default");
   if (searchState.status === "loading" && !searchState.data) {
     return (
       <section className="sal-panel" aria-label="Search results">
@@ -64,6 +84,10 @@ export function SearchResultsList({
     );
   }
 
+  const allowSort = result.starts?.length !== 2 && result.places.length > 1;
+  const rows = [...result.places];
+  if (allowSort && sort === "name_asc") rows.sort((a, b) => a.name.localeCompare(b.name));
+  if (allowSort && sort === "completeness") rows.sort((a, b) => completenessScore(b) - completenessScore(a));
   const offset = result.offset ?? 0;
   const limit = result.limit;
   const isLoading = searchState.status === "loading";
@@ -75,6 +99,13 @@ export function SearchResultsList({
         <h2>Places ({result.total_count})</h2>
         {result.places.length > 0 && <span>{offset + 1}–{offset + result.places.length} shown</span>}
       </div>
+      {allowSort && <label className="sal-page-sort">Sort this page
+        <select aria-label="Sort results" value={sort} onChange={e => setSort(e.target.value as ResultSortKey)}>
+          <option value="default">{result.origin ? "Nearest" : "Default"}</option>
+          <option value="name_asc">Name (A–Z)</option>
+          <option value="completeness">Most info</option>
+        </select>
+      </label>}
       {isLoading ? <p role="status">Refreshing search. Showing previous results.</p> : null}
       {result.starts?.length === 2 ? (
         <div className="sal-meeting-info">
@@ -92,7 +123,7 @@ export function SearchResultsList({
         </p>
       ) : (
         <ul className="sal-list sal-scroll-list sal-place-list">
-          {result.places.map((place, index) => {
+          {rows.map((place, index) => {
             const isSelected = place.place_id === selectedPlaceId;
             return (
               <li key={place.place_id}>

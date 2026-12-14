@@ -15,6 +15,8 @@ export const UW_ORIGIN_PRESETS = [
   { id: "uw-hub", label: "UW HUB", lat: 47.6555, lon: -122.3051 },
   // Sound Transit GTFS station N07, used as the U District reference point.
   { id: "u-district", label: "U District Station", lat: 47.660301, lon: -122.314132 },
+  { id: "capitol-hill", label: "Capitol Hill Station", lat: 47.6196, lon: -122.3204 },
+  { id: "chinatown-id", label: "Chinatown / International District", lat: 47.5984, lon: -122.3279 },
 ] as const;
 
 function selectedPresetId(lat?: number | null, lon?: number | null): string {

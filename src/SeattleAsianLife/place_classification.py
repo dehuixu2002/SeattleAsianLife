@@ -98,6 +98,7 @@ def classify_destination(row: dict, curated: dict | None = None) -> dict:
         }
 
     def result(status, reason, evidence):
+        """Construct a standardized classification outcome dictionary."""
         return {
             "status": status,
             "reason": reason,

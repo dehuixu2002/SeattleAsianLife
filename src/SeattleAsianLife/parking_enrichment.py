@@ -242,6 +242,8 @@ def extract_osm_parking(
     boundaries: list[Any] = []
 
     class ParkingCollector(osmium.SimpleHandler):
+        """Osmium stream handler extracting Seattle parking facilities and boundary."""
+
         def _save(
             self,
             obj: Any,
@@ -285,11 +287,13 @@ def extract_osm_parking(
                 records[key] = row
 
         def node(self, node: Any) -> None:
+            """Record an OSM node tagged `amenity=parking`."""
             if dict(node.tags).get("amenity") == "parking":
                 pt = Point(node.location.lon, node.location.lat) if node.location.valid() else None
                 self._save(node, "node", node.id, point=pt)
 
         def way(self, way: Any) -> None:
+            """Extract polygon or line geometry for an OSM parking way."""
             if dict(way.tags).get("amenity") != "parking":
                 return
             pt, geom = None, None
@@ -307,9 +311,11 @@ def extract_osm_parking(
             self._save(way, "way", way.id, point=pt, area_geom=geom)
 
         def relation(self, relation: Any) -> None:
+            """Record an OSM parking relation awaiting area resolution."""
             self._save(relation, "relation", relation.id)
 
         def area(self, area: Any) -> None:
+            """Capture Seattle boundary polygon or multipolygon parking area."""
             tags = dict(area.tags)
             is_city = (
                 city_geom is None

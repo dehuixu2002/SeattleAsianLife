@@ -15,6 +15,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from SeattleAsianLife.data_processing import _ASIAN_CUISINES
+from SeattleAsianLife.geospatial import calculate_distance
 from SeattleAsianLife.models import (
     DISTANCE_CAVEAT,
     DISTANCE_UNIT,
@@ -31,6 +32,7 @@ from .api.schemas import (
     AiFacilityEvidence,
     AiInspectionEvidence,
     AiInspectionPreference,
+    AiMeetingCandidate,
     AiOriginId,
     AiParsedFilters,
     AiPreferenceMode,
@@ -54,6 +56,9 @@ UW_ORIGIN_COORDS: dict[str, tuple[float, float, str]] = {
     "uw-allen": (47.6533, -122.3059, "UW Paul G. Allen Center"),
     "uw-odegaard": (47.6564, -122.3104, "UW Odegaard Library"),
     "uw-hub": (47.6555, -122.3051, "UW HUB"),
+    "uw-u-district-station": (47.660301, -122.314132, "U District Link Station"),
+    "capitol-hill": (47.6196, -122.3204, "Capitol Hill Link Station"),
+    "chinatown-id": (47.5984, -122.3279, "Chinatown / International District"),
 }
 
 _CUISINE_ALIASES: dict[str, str] = {
@@ -145,6 +150,23 @@ _ORIGIN_ALIASES: dict[str, AiOriginId] = {
     "hub": "uw-hub",
     "uw hub": "uw-hub",
     "uw-hub": "uw-hub",
+    "ud": "uw-u-district-station",
+    "u district": "uw-u-district-station",
+    "u-district": "uw-u-district-station",
+    "u district station": "uw-u-district-station",
+    "u-district station": "uw-u-district-station",
+    "uw-u-district-station": "uw-u-district-station",
+    "udistrict": "uw-u-district-station",
+    "轻轨站": "uw-u-district-station",
+    "capitol hill": "capitol-hill",
+    "cap hill": "capitol-hill",
+    "capitol-hill": "capitol-hill",
+    "国会山": "capitol-hill",
+    "chinatown": "chinatown-id",
+    "international district": "chinatown-id",
+    "chinatown-id": "chinatown-id",
+    "中国城": "chinatown-id",
+    "唐人街": "chinatown-id",
     "near me": "device_location",
     "near_me": "device_location",
     "my location": "device_location",
@@ -253,9 +275,13 @@ class ModelClient(Protocol):
     """Minimal protocol implemented by OpenAI-compatible and test stub model clients."""
 
     @property
-    def model_name(self) -> str: ...
+    def model_name(self) -> str:
+        """Return the model identifier reported for observability traces."""
+        ...
 
-    def complete(self, messages: list[dict[str, str]], timeout_s: float) -> ModelCompletion: ...
+    def complete(self, messages: list[dict[str, str]], timeout_s: float) -> ModelCompletion:
+        """Run one structured completion call within the caller-provided timeout."""
+        ...
 
 
 class ModelParsedIntent(BaseModel):
@@ -268,6 +294,7 @@ class ModelParsedIntent(BaseModel):
     cuisine: str | None = None
     max_price: float | None = None
     origin_id: str | None = None
+    secondary_origin_id: str | None = None
     max_distance_m: float | None = None
     facility_preference: str | None = None
     accessibility_radius_m: float | None = None
@@ -280,6 +307,7 @@ class ModelParsedIntent(BaseModel):
             "cuisine",
             "max_price",
             "origin_id",
+            "secondary_origin_id",
             "max_distance_m",
             "facility_preference",
             "inspection_preference",
@@ -290,6 +318,8 @@ class ModelParsedIntent(BaseModel):
 
 @dataclass(frozen=True)
 class OpenAICompatibleConfig:
+    """Configuration values resolved for calling an OpenAI-compatible Chat API."""
+
     api_key: str
     base_url: str
     model: str
@@ -339,9 +369,22 @@ class OpenAICompatibleModelClient:
 
     @property
     def model_name(self) -> str:
+        """Return the configured target LLM model identifier."""
         return self._config.model
 
     def complete(self, messages: list[dict[str, str]], timeout_s: float) -> ModelCompletion:
+        """Send a JSON-mode chat completion request over httpx.
+
+        Args:
+            messages: Ordered chat turns (`role`, `content`) without raw GPS coordinates.
+            timeout_s: Per-call timeout in seconds; falls back to config default if <= 0.
+
+        Returns:
+            ModelCompletion containing raw content text and reported model identifier.
+
+        Raises:
+            AiModelError: On HTTP errors, timeouts, transport failures, or malformed bodies.
+        """
         effective_timeout = timeout_s if timeout_s > 0 else self._config.timeout_s
         headers = {
             "Authorization": f"Bearer {self._config.api_key}",
@@ -396,6 +439,7 @@ class _ToolBudget:
         self.called: list[str] = []
 
     def consume(self, tool_name: str) -> None:
+        """Record one tool invocation or raise if the per-run limit is exceeded."""
         if self.used + 1 > self.max_tool_calls:
             raise ToolLimitExceededError(
                 f"AI search exceeded the tool-call limit ({self.max_tool_calls})."
@@ -428,6 +472,14 @@ def canonicalize_cuisine(value: str | None) -> str | None:
 
 
 def canonicalize_category(value: str | None) -> tuple[PlaceCategory | None, str | None]:
+    """Normalize bilingual place categories to `PLACE_CATEGORIES` tokens.
+
+    Args:
+        value: Raw English or Chinese category label.
+
+    Returns:
+        Tuple of `(canonical_category, warning_or_none)`.
+    """
     if value is None:
         return None, None
     cleaned = value.strip().lower()
@@ -441,6 +493,14 @@ def canonicalize_category(value: str | None) -> tuple[PlaceCategory | None, str 
 
 
 def canonicalize_origin(value: str | None) -> tuple[AiOriginId | None, str | None]:
+    """Map campus preset names, `near me`, or map aliases to canonical `AiOriginId`.
+
+    Args:
+        value: Raw origin string extracted from natural-language queries.
+
+    Returns:
+        Tuple of `(origin_id, warning_or_none)`.
+    """
     if value is None:
         return None, None
     cleaned = value.strip().lower()
@@ -454,6 +514,14 @@ def canonicalize_origin(value: str | None) -> tuple[AiOriginId | None, str | Non
 def canonicalize_facility_preference(
     value: str | None,
 ) -> tuple[AiPreferenceMode | None, str | None]:
+    """Normalize bilingual transit, cycling, and parking keywords to travel modes.
+
+    Args:
+        value: Raw user or model facility preference label.
+
+    Returns:
+        Tuple of `(transportation_mode, warning_or_none)`.
+    """
     if value is None:
         return None, None
     cleaned = value.strip().lower()
@@ -470,6 +538,14 @@ def canonicalize_facility_preference(
 def canonicalize_inspection_preference(
     value: str | None,
 ) -> tuple[AiInspectionPreference | None, str | None]:
+    """Normalize food-safety keywords into `satisfactory` or `verified` filters.
+
+    Args:
+        value: Raw bilingual hygiene/inspection requirement string.
+
+    Returns:
+        Tuple of `(inspection_preference, warning_or_none)`.
+    """
     if value is None:
         return None, None
     cleaned = value.strip().lower()
@@ -563,7 +639,10 @@ def _build_parser_messages(request: AiSearchRequest) -> list[dict[str, str]]:
         '  "cuisine": string | null,\n'
         '  "max_price": number | null,\n'
         '  "origin_id": "none" | "uw-red-square" | "uw-allen" | "uw-odegaard" | "uw-hub" | '
+        '"uw-u-district-station" | "capitol-hill" | "chinatown-id" | '
         '"device_location" | "map_point" | null,\n'
+        '  "secondary_origin_id": same origin enum when user gives a friend/second meeting '
+        "starting point, else null,\n"
         '  "max_distance_m": number | null,\n'
         '  "facility_preference": "cycling" | "transit" | "driving" | null,\n'
         '  "accessibility_radius_m": number | null,\n'
@@ -660,6 +739,20 @@ def _merge_and_validate_filters(
     else:
         origin_id = request.origin_context.active_origin_id
 
+    parsed_secondary, sec_warn = canonicalize_origin(raw_intent.secondary_origin_id)
+    if sec_warn:
+        warnings.append(sec_warn)
+    if parsed_secondary == "none":
+        parsed_secondary = None
+    secondary_origin_id: AiOriginId | None = parsed_secondary
+    if (
+        is_follow_up
+        and prev is not None
+        and secondary_origin_id is None
+        and "secondary_origin_id" not in clear_set
+    ):
+        secondary_origin_id = prev.secondary_origin_id
+
     max_distance_m = raw_intent.max_distance_m
     if max_distance_m is not None:
         if max_distance_m < 0:
@@ -726,6 +819,7 @@ def _merge_and_validate_filters(
             cuisine=cuisine,
             max_price=float(max_price) if max_price is not None else None,
             origin_id=origin_id,
+            secondary_origin_id=secondary_origin_id,
             max_distance_m=float(max_distance_m) if max_distance_m is not None else None,
             facility_preference=preference,
             accessibility_radius_m=float(acc_radius),
@@ -780,6 +874,7 @@ def _run_search_for_filters(
     store: SnapshotStore,
     filters: AiParsedFilters,
     origin_coords: tuple[float, float] | None,
+    secondary_coords: tuple[float, float] | None = None,
 ) -> dict:
     if store.places is None:
         return {
@@ -804,10 +899,16 @@ def _run_search_for_filters(
         max_distance_m=filters.max_distance_m,
     )
     places = result["places"]
+    meeting = []
+    if origin_coords and secondary_coords:
+        places, meeting = _rank_meeting_candidates(
+            places, origin_coords, secondary_coords, filters.max_distance_m,
+        )
     page = places[:50]
     payload: dict[str, Any] = {
         "status": "results" if places else "empty",
         "places": page,
+        "meeting_candidates": meeting,
         "total_count": len(places),
         "returned_count": len(page),
         "limit": 50,
@@ -974,6 +1075,7 @@ def _probe_relaxations(
     is_zh: bool,
     *,
     has_price_data: bool = True,
+    secondary_coords: tuple[float, float] | None = None,
 ) -> list[AiRelaxationOption]:
     candidates: list[tuple[str, str, str, AiParsedFilters]] = []
 
@@ -1083,7 +1185,7 @@ def _probe_relaxations(
         if field_name in seen_fields:
             continue
         budget.consume(f"search_places:{opt_id}")
-        probed = _run_search_for_filters(store, candidate_filters, origin_coords)
+        probed = _run_search_for_filters(store, candidate_filters, origin_coords, secondary_coords)
         count = int(probed["total_count"])
         if count > 0:
             seen_fields.add(field_name)
@@ -1104,11 +1206,84 @@ def _probe_relaxations(
     return found
 
 
+def _resolve_secondary_origin(
+    secondary_id: AiOriginId | None,
+    request: AiSearchRequest,
+) -> tuple[tuple[float, float] | None, str | None]:
+    """Resolve optional second friend origin outside the LLM prompt."""
+    if secondary_id is None or secondary_id == "none":
+        return None, None
+    if secondary_id in UW_ORIGIN_COORDS:
+        lat, lon, label = UW_ORIGIN_COORDS[secondary_id]
+        return (lat, lon), label
+    exec_orig = request.execution_origin
+    if (
+        secondary_id == "map_point"
+        and exec_orig is not None
+        and exec_orig.secondary_lat is not None
+        and exec_orig.secondary_lon is not None
+    ):
+        return (
+            (float(exec_orig.secondary_lat), float(exec_orig.secondary_lon)),
+            f"Friend point ({exec_orig.secondary_lat:.4f}, {exec_orig.secondary_lon:.4f})",
+        )
+    if (
+        secondary_id == "device_location"
+        and request.origin_context.has_device_location
+        and exec_orig is not None
+        and exec_orig.device_lat is not None
+        and exec_orig.device_lon is not None
+    ):
+        return (
+            (float(exec_orig.device_lat), float(exec_orig.device_lon)),
+            f"My location ({exec_orig.device_lat:.4f}, {exec_orig.device_lon:.4f})",
+        )
+    return None, None
+
+
+def _rank_meeting_candidates(
+    places: list[PlaceSearchRecord],
+    origin_a: tuple[float, float],
+    origin_b: tuple[float, float],
+    max_distance_m: float | None,
+) -> tuple[list[PlaceSearchRecord], list[AiMeetingCandidate]]:
+    """Rank places balancing distances from two origins by minimax then combined distance."""
+    scored: list[tuple[float, float, PlaceSearchRecord, float, float]] = []
+    for place in places:
+        lat, lon = place.get("latitude"), place.get("longitude")
+        if lat is None or lon is None:
+            continue
+        dist_a = calculate_distance(origin_a, (float(lat), float(lon)))
+        dist_b = calculate_distance(origin_b, (float(lat), float(lon)))
+        if max_distance_m is not None and (dist_a > max_distance_m or dist_b > max_distance_m):
+            continue
+        scored.append((max(dist_a, dist_b), dist_a + dist_b, place, dist_a, dist_b))
+    scored.sort(key=lambda item: (item[0], item[1], str(item[2]["place_id"])))
+    ordered_places = [item[2] for item in scored]
+    meeting_top = [
+        AiMeetingCandidate(
+            place_id=str(item[2]["place_id"]),
+            place_name=str(item[2]["name"]),
+            cuisine=item[2].get("cuisine"),
+            price=float(item[2]["price"]) if item[2].get("price") is not None else None,
+            distance_a_m=float(item[3]),
+            distance_b_m=float(item[4]),
+            max_distance_m=float(item[0]),
+            total_distance_m=float(item[1]),
+            opening_hours=item[2].get("opening_hours"),
+        )
+        for item in scored[:5]
+    ]
+    return ordered_places, meeting_top
+
+
 def _compose_explanation(
     *,
     is_zh: bool,
     filters: AiParsedFilters,
     origin_label: str | None,
+    secondary_origin_label: str | None = None,
+    meeting_candidates: list[AiMeetingCandidate] | None = None,
     search_result: dict | None,
     evidence: list[AiFacilityEvidence],
     inspection_evidence: list[AiInspectionEvidence],
@@ -1148,7 +1323,30 @@ def _compose_explanation(
 
     parts: list[str] = []
     origin_txt = origin_label or ("全西雅图" if is_zh else "all Seattle")
-    if is_zh:
+    if secondary_origin_label and meeting_candidates:
+        if is_zh:
+            parts.append(
+                f"已按两人起点（{origin_txt} & {secondary_origin_label}）平衡最大与总距离，"
+                f"在 {total} 家候选里排出最方便的会合地点："
+            )
+            for mc in meeting_candidates[:3]:
+                hrs = f"，营业时间快照：{mc.opening_hours}" if mc.opening_hours else ""
+                parts.append(
+                    f"• {mc.place_name}：距起点A {int(round(mc.distance_a_m))} m，"
+                    f"距起点B {int(round(mc.distance_b_m))} m{hrs}"
+                )
+        else:
+            parts.append(
+                f"Ranked {total} places across two origins ({origin_txt} & "
+                f"{secondary_origin_label}) minimizing max/total travel distance:"
+            )
+            for mc in meeting_candidates[:3]:
+                hrs = f", snapshot hours: {mc.opening_hours}" if mc.opening_hours else ""
+                parts.append(
+                    f"- {mc.place_name}: {int(round(mc.distance_a_m))} m from A, "
+                    f"{int(round(mc.distance_b_m))} m from B{hrs}"
+                )
+    elif is_zh:
         parts.append(f"在 {origin_txt} 条件下共找到 {total} 家符合硬约束的地点。")
     else:
         parts.append(f"Found {total} places matching your hard constraints ({origin_txt}).")
@@ -1335,7 +1533,12 @@ def run_ai_search(
     origin_coords, origin_label, needs_location = _resolve_execution_origin(
         parsed_filters.origin_id, request
     )
+    secondary_coords, secondary_origin_label = _resolve_secondary_origin(
+        parsed_filters.secondary_origin_id, request
+    )
 
+    if parsed_filters.secondary_origin_id not in (None, "none"):
+        needs_location = needs_location or origin_coords is None or secondary_coords is None
     if needs_location:
         duration_ms = (time.perf_counter() - started) * 1000.0
         explanation = _compose_explanation(
@@ -1380,6 +1583,7 @@ def run_ai_search(
     search_result: dict | None = None
     facility_evidence: list[AiFacilityEvidence] = []
     inspection_evidence: list[AiInspectionEvidence] = []
+    meeting_candidates: list[AiMeetingCandidate] = []
     relaxations: list[AiRelaxationOption] = []
     error_type: str | None = None
 
@@ -1405,8 +1609,11 @@ def run_ai_search(
 
     try:
         budget.consume("search_places")
-        search_result = _run_search_for_filters(store, parsed_filters, origin_coords)
-        matched_places: list[PlaceSearchRecord] = list(search_result["places"])
+        search_result = _run_search_for_filters(
+            store, parsed_filters, origin_coords, secondary_coords,
+        )
+        meeting_candidates = search_result.pop("meeting_candidates", [])
+        matched_places = search_result["places"]
 
         if parsed_filters.facility_preference is not None and matched_places:
             top_candidates = matched_places[:MAX_ACCESSIBILITY_CANDIDATES]
@@ -1452,6 +1659,7 @@ def run_ai_search(
                 budget,
                 is_zh=is_zh,
                 has_price_data=has_price_data,
+                secondary_coords=secondary_coords,
             )
     except ToolLimitExceededError as exc:
         error_type = "tool_limit_exceeded"
@@ -1465,6 +1673,8 @@ def run_ai_search(
         is_zh=is_zh,
         filters=parsed_filters,
         origin_label=origin_label,
+        secondary_origin_label=secondary_origin_label,
+        meeting_candidates=meeting_candidates,
         search_result=search_result,
         evidence=facility_evidence,
         inspection_evidence=inspection_evidence,
@@ -1490,6 +1700,8 @@ def run_ai_search(
         unverifiable_notices=unverifiable_notices,
         missing_location_options=[],
         origin_label=origin_label,
+        secondary_origin_label=secondary_origin_label,
+        meeting_candidates=meeting_candidates,
         trace=AiTraceSummary(
             model=model_name,
             tools_called=budget.called,

@@ -43,6 +43,8 @@ export interface MapViewProps {
 }
 
 export interface PlaceDetailProps {
+  saved?: boolean;
+  onSave?: (place: Pick<PlaceSearchRecord, "place_id" | "name" | "category">) => void;
   selectedPlaceId: string | null;
   detailState: AsyncState<PlaceDetailSummary>;
   onRetry: () => void;

@@ -12,6 +12,64 @@ import pandas as pd
 
 from .models import MATCHES_COLUMNS, MATCHES_DTYPES, validate_required_columns
 
+_BRAND_STOP_WORDS = frozenset({
+    "restaurant", "cafe", "coffee", "tea", "house", "kitchen", "bar", "grill",
+    "bistro", "bakery", "inc", "llc", "corp", "co", "ltd", "store", "market",
+    "deli", "express", "and", "the", "of",
+})
+
+
+def _strip_ascii_latin_accents(text: str) -> str:
+    """Fold Latin combining marks (such as `â -> a`) while keeping Kana dakuten intact."""
+    out: list[str] = []
+    for char in unicodedata.normalize("NFKD", text):
+        if (
+            unicodedata.category(char).startswith("M")
+            and out
+            and out[-1].isascii()
+            and out[-1].isalpha()
+        ):
+            continue
+        out.append(char)
+    return unicodedata.normalize("NFKC", "".join(out))
+
+
+def _brand_variants(raw_name: object) -> list[tuple[set[str], str]]:
+    """Extract normalized brand token sets from full names and `DBA` aliases."""
+    if pd.isna(raw_name):
+        return []
+    raw_text = str(raw_name)
+    segments = [raw_text] + re.split(r"\bdba\b", raw_text, flags=re.IGNORECASE)[1:]
+    variants: list[tuple[set[str], str]] = []
+    for segment in segments:
+        cleaned = re.sub(r"\([^)]*\)", " ", segment)
+        cleaned = re.sub(r"#\s*\d+", " ", cleaned)
+        cleaned = _strip_ascii_latin_accents(_normalize(cleaned))
+        tokens = [token for token in cleaned.split() if token not in _BRAND_STOP_WORDS]
+        if not tokens:
+            tokens = cleaned.split()
+        if tokens:
+            variants.append((set(tokens), " ".join(tokens)))
+    return variants
+
+
+def _brands_match_at_verified_address(
+    place_variants: list[tuple[set[str], str]],
+    business_variants: list[tuple[set[str], str]],
+) -> bool:
+    """Return True when two business brands match by exact text or >=2-token containment."""
+    for p_tokens, p_str in place_variants:
+        for b_tokens, b_str in business_variants:
+            if p_str == b_str:
+                return True
+            if (
+                len(p_tokens) >= 2
+                and len(b_tokens) >= 2
+                and (p_tokens <= b_tokens or b_tokens <= p_tokens)
+            ):
+                return True
+    return False
+
 
 def _normalize(value: object) -> str:
     if pd.isna(value):
@@ -273,3 +331,44 @@ def apply_reviewed_aliases(
         result.loc[target, "match_method"] = "reviewed_branch_alias"
         result.loc[target, "match_score"] = 1.0
     return result, skipped
+
+def suggest_branch_aliases(
+    places: pd.DataFrame, inspections: pd.DataFrame, matches: pd.DataFrame,
+) -> list[dict[str, str]]:
+    """Suggest uncertain branches for manual review without changing confirmed links.
+
+    Compare normalized trade names only at unique addresses with matching city
+    and ZIP. Return IDs and names for inspection against independent evidence.
+    """
+    addresses = places.address.map(_address)
+    uncertain = matches.loc[matches.match_status.eq("uncertain"), "place_id"]
+    candidates = places.loc[places.place_id.isin(uncertain) & ~addresses.duplicated(False)]
+    history = inspections[
+        ["establishment_id", "business_name", "address", "city", "zip_code"]
+    ].drop_duplicates().dropna()
+    history = history.assign(street=history.address.map(_address))
+    unique = history.loc[
+        ~history.street.duplicated(False) & ~history.establishment_id.duplicated(False)
+        & ~history.establishment_id.isin(matches.establishment_id)
+    ].set_index("street")
+    proposals = []
+    for place in candidates.itertuples():
+        street = _address(place.address)
+        if not street or street not in unique.index:
+            continue
+        record = unique.loc[street]
+        if not all(
+            _normalize(getattr(place, field))
+            and _normalize(getattr(place, field)) == _normalize(record[field])
+            for field in ("city", "zip_code")
+        ):
+            continue
+        if _brands_match_at_verified_address(
+            _brand_variants(place.name), _brand_variants(record.business_name),
+        ):
+            proposals.append({
+                "place_id": place.place_id, "name": place.name,
+                "establishment_id": record.establishment_id,
+                "business_name": record.business_name, "address": record.address,
+            })
+    return proposals
