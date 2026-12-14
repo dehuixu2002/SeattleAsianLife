@@ -35,7 +35,15 @@ export function PlaceDetail({
       ) : detailState.status === "error" && detailState.error ? (
         <div className="sal-alert" role="alert">
           We couldn’t load details for this place.
-          <button type="button" className="sal-btn" onClick={onRetry}>Retry details</button>
+          <div className="sal-place-actions">
+            <button type="button" className="sal-btn" onClick={onRetry}>Retry details</button>
+            {saved && onSave && selectedPlaceId && (
+              <button type="button" className="sal-btn" onClick={() =>
+                onSave({ place_id: selectedPlaceId, name: selectedPlaceId, category: "restaurant" })}>
+                Remove from saved
+              </button>
+            )}
+          </div>
         </div>
       ) : place ? (
         <div className="sal-venue">
@@ -62,6 +70,8 @@ export function PlaceDetail({
             }}>Copy address</button>}
             {destination && <a href={`https://maps.apple.com/?daddr=${encodeURIComponent(destination)}`}
               target="_blank" rel="noopener noreferrer">Apple Maps ↗</a>}
+            {destination && <a href={`https://www.google.com/maps/dir/?${new URLSearchParams({ api: "1", destination })}`}
+              target="_blank" rel="noopener noreferrer">Google Maps ↗</a>}
           </div>
           {copyStatus && <span role="status">{copyStatus}</span>}
           {place.cuisine && <div className="sal-venue-tags">

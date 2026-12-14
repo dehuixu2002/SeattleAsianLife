@@ -861,12 +861,13 @@ a.sal-facility-directions:hover { background: #154636; }
   font-size: .85rem;
 }
 .sal-page-sort { justify-content: space-between; margin-block: .5rem; }
-.sal-page-sort select, .sal-place-actions button, .sal-library div button {
+.sal-page-sort select, .sal-place-actions button, .sal-place-actions a, .sal-library div button {
   border: 1px solid var(--border);
   border-radius: 1.25rem;
   background: var(--surface);
   color: var(--accent);
   font: inherit;
+  text-decoration: none;
   padding: .4rem .75rem;
   cursor: pointer;
 }

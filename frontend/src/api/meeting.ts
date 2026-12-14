@@ -20,10 +20,11 @@ export async function searchMeetingPlaces(client: PlacesApiClient, params: Searc
     candidates.push(...page.places);
   }
   const ranked = candidates.flatMap(place => {
-    if (place.latitude == null || place.longitude == null || place.distance_m == null) return [];
+    if (place.latitude == null || place.longitude == null) return [];
+    const firstDistance = place.distance_m ?? haversineMeters(starts![0]!.lat, starts![0]!.lon, place.latitude, place.longitude);
     const secondDistance = haversineMeters(second.lat, second.lon, place.latitude, place.longitude);
-    if (filters.max_distance_m != null && secondDistance > filters.max_distance_m) return [];
-    return [{ ...place, distance_m: place.distance_m, secondDistance }];
+    if (filters.max_distance_m != null && (firstDistance > filters.max_distance_m || secondDistance > filters.max_distance_m)) return [];
+    return [{ ...place, distance_m: firstDistance, secondDistance }];
   }).sort((a, b) =>
     Math.max(a.distance_m, a.secondDistance) - Math.max(b.distance_m, b.secondDistance) ||
     (a.distance_m + a.secondDistance) - (b.distance_m + b.secondDistance) ||

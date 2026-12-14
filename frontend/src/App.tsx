@@ -290,12 +290,16 @@ export function App({ apiClient, demo = false }: AppProps) {
                       ))}
                     </div>
                   ))}
-                <button type="button" className="sal-btn" onClick={clearLocalData}>
+                <button type="button" className="sal-btn" onClick={() => {
+                  clearLocalData();
+                  setKeepSelection(false);
+                }}>
                   Clear saved and recent places
                 </button>
               </details>
             )}
             <SearchResultsList
+              key={resetId}
               searchState={searchState}
               onRetry={retrySearch}
               selectedPlaceId={activePlaceId}
