@@ -141,5 +141,29 @@
     "restrictions": "For transit customers and authorized users. Follow posted Metro limits.",
     "address": "9240 2nd Ave SW, Seattle, WA 98106",
     "display_name": "Olson Place & Myers Way Park & Ride"
+  },
+  "seattle_offstreet:269491": {
+    "expected_name": "IMPARK  146   BENAROYA HALL",
+    "expected_address": "200 UNIVERSITY ST, SEATTLE, WA 98101",
+    "address": "200 University St, Seattle, WA 98101",
+    "display_name": "Benaroya Hall Garage",
+    "facility_type": "parking_garage",
+    "access_status": "public",
+    "verification_url": "https://seattlesymphony.org/benaroya-hall/guest-services/parking/",
+    "verified_at": "2026-12-13",
+    "pricing_status": "paid",
+    "parking_rate": "Event drive-up $24 unless otherwise posted. Hourly rates vary.",
+    "restrictions": "Garage entrance on Second Avenue. Check event and prepaid access times."
+  },
+  "osm_parking:osm:way/733048383": {
+    "expected_name": "Northgate Station Parking Garage (Park-and-Ride A)",
+    "address": "120 Northeast 103rd Street",
+    "expected_address": "120 Northeast 103rd Street",
+    "access_status": "customers",
+    "verification_url": "https://www.soundtransit.org/ride-with-us/parking/parking-locations/northgate-park-ride-northgate-station-garage",
+    "verified_at": "2026-12-13",
+    "pricing_status": "unknown",
+    "parking_rate": "Check signs for reserved spaces and permit charges.",
+    "restrictions": "For transit riders. Up to 24 hours. Respect reserved spaces and posted permit rules."
   }
 }

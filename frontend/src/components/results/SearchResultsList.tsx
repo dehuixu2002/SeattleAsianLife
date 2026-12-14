@@ -106,10 +106,10 @@ export function SearchResultsList({
                   aria-pressed={isSelected}
                   onClick={() => onSelectPlace(place.place_id)}
                 >
-                  <PlaceIcon category={place.category} cuisine={place.cuisine} />
+                  <PlaceIcon category={place.collection ?? place.category} cuisine={place.cuisine} />
                   <span className="sal-place-copy">
                     <span className="sal-place-kicker">
-                      {place.category === "cafe" ? "Café" : place.category}
+                      {place.collection ?? (place.category === "cafe" ? "Café" : place.category)}
                       {place.price != null ? ` · ~$${place.price.toFixed(0)}` : ""}
                     </span>
                     <strong className="sal-place-name">{place.name}</strong>

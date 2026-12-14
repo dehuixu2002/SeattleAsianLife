@@ -1,8 +1,10 @@
 """Evidence-based triage for uncurated OSM candidates; no name-based ethnicity guesses."""
 
 import json
+from datetime import date
 
 from .data_processing import _ASIAN_CUISINES, classify_place, normalize_cuisine, normalize_text
+from .geospatial import calculate_distance
 from .models import DataLoadError, validate_coordinates
 
 RULES_VERSION = "asian-destinations-v3"
@@ -31,6 +33,19 @@ def validate_curation_entry(source_id: str, entry: dict) -> None:
     """Require an identity check and cited evidence for every manual decision."""
     if not isinstance(entry, dict) or entry.get("decision") not in ("include", "exclude"):
         raise DataLoadError(f"Curation for {source_id} requires an include/exclude decision")
+    if "collection" in entry:
+        if (entry["collection"] not in {
+            "market", "books", "stationery", "homeware", "museum", "garden",
+            "community", "bakery", "dessert",
+        } or entry["decision"] != "include" or not entry.get("expected_address")
+            or not str(entry.get("reference_url", "")).startswith("https://")
+            or not isinstance(entry.get("anchor"), list) or len(entry["anchor"]) != 2
+            or not validate_coordinates(*entry["anchor"])):
+            raise DataLoadError(f"Invalid collection evidence for {source_id}")
+        try:
+            date.fromisoformat(entry["verified_at"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise DataLoadError(f"Invalid review date for {source_id}") from exc
     if "location" in entry:
         location = entry["location"]
         if (
@@ -102,6 +117,14 @@ def classify_destination(row: dict, curated: dict | None = None) -> dict:
         validate_curation_entry(source_id, override)
         if normalize_text(override["expected_name"]) != normalize_text(row.get("name")):
             return result("uncertain", "curation_name_mismatch", [override["reference_url"]])
+        if "collection" in override:
+            point = (row.get("latitude"), row.get("longitude"))
+            if (
+                normalize_text(override["expected_address"]) != normalize_text(row.get("address"))
+                or not validate_coordinates(*point)
+                or calculate_distance(point, tuple(override["anchor"])) > 40
+            ):
+                return result("uncertain", "curation_location_mismatch", [])
         if token := override.get("add_cuisine"):
             if normalize_text(override["expected_address"]) != normalize_text(row.get("address")):
                 return result("uncertain", "curation_address_mismatch", [override["reference_url"]])

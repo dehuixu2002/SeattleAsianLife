@@ -71,6 +71,7 @@ class SnapshotStore:
     inspections: InspectionReader | None = None
     source_availability: dict[str, str | dict[str, str]] = field(default_factory=dict)
     datasets: dict[DatasetKey, Dataset] = field(default_factory=dict)
+    collections: dict[str, str] = field(default_factory=dict)
 
 
 def _canonical_csv(path: str, dtypes: dict[str, str], columns: tuple[str, ...]) -> pd.DataFrame:
@@ -189,6 +190,7 @@ def _apply_bundle_metadata(store: SnapshotStore, report: dict) -> None:
         updates = {
             key: Dataset.model_validate({
                 **store.datasets[key].model_dump(),
+                "last_updated": sources[key].get("snapshot_timestamp"),
                 "retrieved_at": sources[key].get("retrieved_at"),
                 "license": sources[key].get("license"),
                 "attribution": sources[key].get("attribution"),
@@ -245,6 +247,7 @@ def load_snapshots(settings: dict[str, str] | None = None) -> SnapshotStore:
     if manifest_path:
         try:
             store.places, manifest = load_place_snapshot(manifest_path)
+            store.collections = manifest.get("collections", {})
             snapshot_meta = manifest.get("source_snapshot")
             last_updated = (
                 snapshot_meta.get("snapshot_timestamp")

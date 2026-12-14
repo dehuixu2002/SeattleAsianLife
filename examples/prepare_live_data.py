@@ -67,6 +67,20 @@ def build_bundle(args: argparse.Namespace, stage: Path) -> dict:
         }
         review.to_csv(stage / f"{source}_review.csv", index=False)
 
+    sidecar = args.parking_csv.with_suffix(".manifest.json")
+    if sidecar.exists():
+        provenance = json.loads(sidecar.read_text(encoding="utf-8"))
+        if provenance.get("sha256") != sha256_file(args.parking_csv):
+            raise DataLoadError("Parking CSV checksum mismatch")
+        for key in ("seattle_offstreet", "osm_parking"):
+            source = provenance.get("sources", {}).get(key)
+            if not isinstance(source, dict) or not source.get("sha256"):
+                raise DataLoadError("Missing parking source metadata")
+            transport[key] = {
+                name: source.get(name) for name in (
+                    "sha256", "retrieved_at", "snapshot_timestamp", "attribution", "license",
+                )
+            }
     parking, _ = load_transportation_facilities(args.parking_csv, "normalized_csv")
     # Off-street V2 supersedes legacy off-street. Street, bike and transit stay independent.
     combined, facility_review = clean_transportation_facilities(

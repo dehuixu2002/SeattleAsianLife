@@ -122,6 +122,9 @@ def _events(rows: pd.DataFrame) -> tuple[list[InspectionEvent], bool]:
                 "violation_points": _value(row.violation_points),
             }
             for row in ordered.itertuples()
+            if (str(_value(row.violation_type) or "").strip()
+                or str(_value(row.violation_description) or "").strip()
+                or _value(row.violation_points) not in (None, 0))
         ]
         event: InspectionEvent = {
             # The event identity is establishment + source serial; row-level

@@ -12,6 +12,7 @@ import type { InspectionSummary } from "./inspections";
 export interface PlaceRecord {
   place_id: string;
   name: string;
+  collection?: string | null;
   category: PlaceCategory | string;
   source: string;
   source_id: string;
@@ -75,6 +76,7 @@ export interface PlaceDetailSummary {
 export interface SearchPlacesParams {
   starts?: Landmark[];
   keyword?: string;
+  collection?: string;
   category?: PlaceCategory | "";
   cuisine?: string;
   max_price?: number | null;

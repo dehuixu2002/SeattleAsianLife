@@ -156,6 +156,7 @@ function renderHttpApp() {
     const url = new URL(String(input), "https://example.invalid");
     switch (url.pathname) {
       case "/api/v1/data-status": return Response.json(dataStatus);
+      case "/api/v1/places/search":
       case "/api/v1/places": return Response.json(search);
       case `/api/v1/places/${placeId}`: return Response.json(detail);
       case `/api/v1/places/${placeId}/inspections`: return Response.json(inspections);
@@ -175,13 +176,15 @@ it("submits one complete cuisine token from the input without rewriting its disp
   await user.click(screen.getByText("More filters", { exact: true }));
   const input = screen.getByLabelText("Cuisine");
   for (const [typed, expected] of [
-    ["sushi", "sushi"], ["Dim  sum", "dim_sum"], ["dim_sum", "dim_sum"], ["sushi;japanese", "sushi;japanese"],
+    ["Bubble tea", "bubble_tea"], ["sushi", "sushi"], ["Dim  sum", "dim_sum"], ["dim_sum", "dim_sum"], ["sushi;japanese", "sushi;japanese"],
   ] as const) {
     await user.clear(input);
     await user.type(input, typed);
     await user.click(screen.getByRole("button", { name: "Search" }));
     const url = new URL(String(fetchImpl.mock.lastCall?.[0]), "https://example.invalid");
-    expect(url.searchParams.getAll("cuisine")).toEqual([expected]);
+    expect(url.pathname).toBe("/api/v1/places/search");
+    expect(url.search).toBe("");
+    expect(JSON.parse(String(fetchImpl.mock.lastCall?.[1]?.body)).cuisine).toBe(expected);
     expect(input).toHaveValue(typed);
   }
 });

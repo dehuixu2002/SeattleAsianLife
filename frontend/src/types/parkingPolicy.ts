@@ -55,7 +55,7 @@ export function getVisibleFacilities(
   return {
     transit: visibility.showTransitAndBike ? summary?.transit_stops ?? [] : [],
     bicycleParking: visibility.showTransitAndBike ? summary?.bicycle_parking ?? [] : [],
-    ...(curb.length ? { curbTotal: curb.length } : {}),
+    ...(curb.length ? { curbTotal: summary?.street_total ?? curb.length } : {}),
     carParking: parking.filter((item) => item.facility_type !== "street_parking" || nearest.has(item)),
   };
 }

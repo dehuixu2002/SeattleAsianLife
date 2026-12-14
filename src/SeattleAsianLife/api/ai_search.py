@@ -34,14 +34,24 @@ class Suggestion(BaseModel):
 
 
 def provider() -> str:
+    """Identify the user-facing search mode without disclosing any credential."""
     return "openrouter" if os.getenv("OPENROUTER_API_KEY", "").strip() else "examples"
 
 
+def check_text(text: str) -> None:
+    """Reject likely personal details in a string with HTTP 422 before remote processing."""
+    if re.search(r"@|\d{4,}|[+-]?\d{1,3}\.\d{3,}|\b\d+\s+\w+\s+(st|street|ave|rd|way)\b"
+                 r"|\d{3}[-. ]\d{3}[-. ]\d{4}", text, re.I):
+        raise HTTPException(422, "Remove contact details, addresses and coordinates.")
+
+
 def suggest(body: Question) -> Suggestion:
+    """Classify a short question through a free model and validate its intent."""
     key = os.getenv("OPENROUTER_API_KEY", "").strip()
     model = os.getenv("SAL_OPENROUTER_MODEL", DEFAULT_MODEL)
     if not key or model not in _MODELS:
         raise HTTPException(503, "Free AI search is not configured.")
+    check_text(body.question)
     choices = sorted(_CATEGORIES | _CUISINES | {"unknown"})
     payload = {
         "model": model,

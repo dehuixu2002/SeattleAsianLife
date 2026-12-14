@@ -140,6 +140,8 @@ def category_from_tags(tags: dict) -> str | None:
         "deli",
     }:
         return tags["shop"]
+    if tags.get("shop") in {"variety_store", "stationery", "houseware", "gift"}:
+        return "other"
     if (
         tags.get("tourism") in {"museum", "gallery", "attraction"}
         or tags.get("amenity") in {"arts_centre", "community_centre", "place_of_worship"}

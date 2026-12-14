@@ -59,8 +59,9 @@ export function usePlaceSearch(
 
       try {
         const cuisine = targetParams.cuisine?.normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
-        const requestParams = cuisine === "dim sum" || cuisine === "dim_sum"
-          ? { ...targetParams, cuisine: "dim_sum" }
+        const alias = cuisine?.replace(/ /g, "_");
+        const requestParams = alias && ["dim_sum", "bubble_tea", "ice_cream"].includes(alias)
+          ? { ...targetParams, cuisine: alias }
           : targetParams;
         const result = requestParams.starts?.length
           ? await searchMeetingPlaces(client, requestParams, controller.signal)

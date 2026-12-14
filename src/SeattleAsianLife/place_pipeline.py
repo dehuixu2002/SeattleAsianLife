@@ -148,6 +148,11 @@ def process_candidates(records: list[dict], boundary: dict, *, curated: dict | N
     cid = clean["latitude"].between(south, north) & clean["longitude"].between(west, east)
     report = {
         "rules_version": RULES_VERSION,
+        "collections": {
+            source_id: curated[source_id]["collection"]
+            for source_id in clean.source_id
+            if (curated or {}).get(source_id, {}).get("collection")
+        },
         "source_type_counts": dict(
             Counter(
                 str(row["source_id"]).split(":")[1].split("/")[0]

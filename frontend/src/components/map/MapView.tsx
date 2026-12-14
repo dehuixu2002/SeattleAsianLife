@@ -133,6 +133,7 @@ export function MapView({
 }: MapViewProps) {
   const map = useRef<Map | null>(null);
   const pickButton = useRef<HTMLButtonElement>(null);
+  const [tiles, setTiles] = useState(true);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState(false);
   const originHandler = useRef(onSelectOrigin);
@@ -307,14 +308,22 @@ export function MapView({
           </div>
         </details>
       ) : null}
+      <details className="sal-disclosure">
+        <summary>Location &amp; map privacy</summary>
+        <p>Use my location asks once per click. This site's server uses the point to calculate
+          distances without saving it. Clear filters removes your point and question.
+          Directions open Google Maps only when you follow a link.</p>
+        <label><input type="checkbox" checked={tiles} onChange={e => setTiles(e.target.checked)} />
+          Load OpenStreetMap tiles. Requests reveal your IP and the area on screen.</label>
+      </details>
       <div className={pickingOrigin ? "sal-map-frame sal-map-frame--picking" : "sal-map-frame"}>
         <MapContainer ref={map} center={SEATTLE_CENTER} zoom={12} className="sal-map-canvas">
-          <TileLayer
+          {tiles && <TileLayer
             url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
             maxZoom={19}
             eventHandlers={tileEvents}
-          />
+          />}
           <MapViewport points={pagePoints} origin={originCoords} selected={selectedPosition}
             onPick={pickingOrigin ? pickOrigin : undefined} />
           {selectedPosition && showNearby ? (

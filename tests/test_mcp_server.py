@@ -162,6 +162,10 @@ def test_mcp_error_handling_and_unknown_tool() -> None:
 
 def test_mcp_against_real_local_snapshots_when_present(monkeypatch) -> None:
     manifest = Path("data/processed/places/places.manifest.json")
+    live = Path("data/processed/live")
+    if (live / "report.json").exists():
+        monkeypatch.setenv("SEATTLEASIANLIFE_LIVE_BUNDLE", str(live))
+        manifest = live / "places" / "places.manifest.json"
     if not manifest.is_file():
         return
     monkeypatch.setenv("SEATTLEASIANLIFE_PLACES_MANIFEST", str(manifest))
@@ -176,7 +180,7 @@ def test_mcp_against_real_local_snapshots_when_present(monkeypatch) -> None:
     server = SeattleAsianLifeMcpServer(store)
 
     summary = server.call_tool("get_dataset_coverage_summary", {})
-    assert summary["places_total"] == 716
+    assert summary["places_total"] == json.loads(manifest.read_text())["accepted_count"] > 0
     assert summary["places_with_price"] == 0
     assert summary["facilities_total"] > 0
 

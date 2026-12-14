@@ -13,6 +13,8 @@ const styles = [
 ] as const;
 
 function iconKind(category: string, cuisine?: string | null) {
+  if (category === "market" || category === "homeware") return "grocery";
+  if (category === "museum" || category === "community") return "cultural";
   const tokens = new Set(cuisine?.toLowerCase().split(";").map(token => token.trim()));
   if (category === "cafe") return tokens.has("bubble_tea") || tokens.has("boba") ? "boba" : category;
   if (category !== "restaurant") return category;
@@ -29,6 +31,10 @@ export function PlaceIcon({ category, cuisine }: { category: string; cuisine?: s
     <path d="M4 21Q7 8 22 10q12 1 14 11Z" fill="#ffae93"/>
     <path d="M9 20l7-9m1 9 7-9m1 9 5-6M13 25h1m5 1h1m5-1h1"/></>;
   const art = {
+    books: <path d="M4 8Q12 5 20 11Q28 5 36 8V32Q28 29 20 35Q12 29 4 32ZM20 11V35M8 14l7 2m10 0 7-2M8 20l7 2m10 0 7-2" fill="white"/>,
+    stationery: <path d="M6 33L8 24L27 5L35 13L16 32Z M8 24L16 32M23 9L31 17M12 28L27 13M20 34H35" fill="#ffd195"/>,
+    garden: <path d="M20 34V18Q7 19 5 6Q20 5 20 18M20 27Q20 11 36 11Q36 26 20 27M9 34Q20 29 31 34" fill="#a6d6a0"/>,
+    bakery: <path d="M6 31Q1 21 9 14Q22 2 33 12Q40 19 32 27Q21 37 6 31ZM10 14L16 20M17 10L23 16M25 9L30 14" fill="#ffd195"/>,
     chinese: dumpling,
     dumplings: <>{steam}<ellipse cx="20" cy="20" rx="15" ry="6" fill="white"/>
       <path d="M5 20v9q15 10 30 0v-9M5 25q15 10 30 0M10 21q4-11 9 0m2 0q5-11 9 0"/></>,

@@ -287,6 +287,34 @@ export function SearchFilterBar({
         </button>
       </div>
 
+      {!showBudget && <label className="sal-field">
+        <span className="sal-visually-hidden">Explore a collection</span>
+        <select aria-label="Explore a collection" value={params.collection ?? ""}
+          onChange={(event) => {
+            const next = { ...params, collection: event.target.value || undefined,
+              category: "" as const, cuisine: "", keyword: "", offset: 0 };
+            onParamsChange(next);
+            onSubmit(next);
+          }}>
+          <option value="">Explore all collections</option>
+          <optgroup label="Shops &amp; markets">
+            <option value="market">Groceries &amp; fresh markets</option>
+            <option value="books">Bookstores</option>
+            <option value="stationery">Stationery</option>
+            <option value="homeware">Home goods</option>
+          </optgroup>
+          <optgroup label="Culture &amp; community">
+            <option value="museum">Museums</option>
+            <option value="garden">Gardens</option>
+            <option value="community">Community centers</option>
+          </optgroup>
+          <optgroup label="Sweet stops">
+            <option value="tea">Bubble tea &amp; matcha</option>
+            <option value="dessert">Desserts</option>
+            <option value="bakery">Bakeries</option>
+          </optgroup>
+        </select>
+      </label>}
       <details className="sal-disclosure">
         <summary>More filters{params.category || params.cuisine || params.max_price != null ||
           params.origin_lat != null || params.max_distance_m != null ? " · options set" : ""}</summary>

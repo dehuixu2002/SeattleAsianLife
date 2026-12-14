@@ -50,7 +50,7 @@ export function InspectionHistory({
                     {event.inspection_score !== null && event.inspection_score !== undefined
                       ? `Score: ${event.inspection_score} · `
                       : ""}
-                    {`Violations: ${event.violations.length}`}
+                    {event.violations.length ? `Violations: ${event.violations.length}` : "The source lists no violation details."}
                     {event.source && event.source !== data.source ? ` · Source: ${event.source}` : ""}
                   </div>
                   {event.inspection_closed_business?.trim().toLowerCase() === "yes" ? (

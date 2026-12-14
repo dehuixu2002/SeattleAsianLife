@@ -252,8 +252,13 @@ describe("HttpPlacesApiClient (offline mocked fetch)", () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
     const calledUrl = mockFetch.mock.calls[0]?.[0];
     expect(calledUrl).toBe(
-      "http://127.0.0.1:8000/api/v1/places?cuisine=chinese&max_price=20&origin_lat=47.66&origin_lon=-122.31&limit=10",
+      "http://127.0.0.1:8000/api/v1/places/search",
     );
+    const init = mockFetch.mock.calls[0]?.[1];
+    expect(init?.method).toBe("POST");
+    expect(JSON.parse(String(init?.body))).toEqual({
+      cuisine: "chinese", max_price: 20, origin_lat: 47.66, origin_lon: -122.31, limit: 10,
+    });
   });
 
   it("parses structured API error envelopes into ApiClientError", async () => {
@@ -335,8 +340,9 @@ describe("HTTP boundary regression contract", () => {
       radius_m: 0, include_restricted_parking: false, include_unverified_parking: false,
     }, { signal });
     expect(fetchImpl).toHaveBeenNthCalledWith(1,
-      "/api/v1/places?keyword=%E8%8C%B6+%26+%E5%92%96%E5%95%A1&max_price=0&offset=0",
-      expect.objectContaining({ signal }));
+      "/api/v1/places/search",
+      expect.objectContaining({ signal, method: "POST", cache: "no-store",
+        body: JSON.stringify({keyword: "茶 & 咖啡", max_price: 0, offset: 0}) }));
     expect(fetchImpl).toHaveBeenNthCalledWith(2,
       "/api/v1/places/%E8%A1%97%2FA%20%231/accessibility?radius_m=0&include_restricted_parking=false&include_unverified_parking=false",
       expect.objectContaining({ signal }));

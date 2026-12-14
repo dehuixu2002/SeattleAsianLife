@@ -43,6 +43,8 @@ def compute_place_accessibility(
     include_restricted_parking: bool = True,
     include_unverified_parking: bool = False,
     include_street_parking: bool | None = None,
+    street_limit: int = 100,
+    street_offset: int = 0,
 ) -> dict:
     """Compute nearby accessibility for a place while applying Parking V2 visibility rules."""
     place_id = place["place_id"]
@@ -62,6 +64,7 @@ def compute_place_accessibility(
     ]
 
     eligible_parking = []
+    street_total = 0
     for facility in result["car_parking"]:
         access = facility.get("access_status")
         verification = facility.get("verification_status")
@@ -80,10 +83,14 @@ def compute_place_accessibility(
             if not (include_unverified_parking if include_street_parking is None
                     else include_street_parking):
                 continue
+            street_total += 1
+            if not street_offset < street_total <= street_offset + street_limit:
+                continue
         elif is_unverified and not include_unverified_parking:
             continue
         eligible_parking.append(normalize_facility_payload(facility))
 
+    result["street_total"] = street_total
     original_parking_count = len(result["car_parking"])
     result["car_parking"] = eligible_parking
     if len(eligible_parking) != original_parking_count:

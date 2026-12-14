@@ -7,13 +7,7 @@ on:
       - "feature/**"
       - "fix/**"
       - "docs/**"
-    paths:
-      - "frontend/**"
-      - ".github/workflows/frontend.yaml"
   pull_request:
-    paths:
-      - "frontend/**"
-      - ".github/workflows/frontend.yaml"
   workflow_dispatch:
 
 concurrency:

@@ -148,5 +148,15 @@
     "zip_code": "98105",
     "reference_url": "https://www.cmchickenseattle.net/",
     "verified_at": "2026-12-12"
+  },
+  "sal_osm_way_231287359": {
+    "name": "maruta market",
+    "establishment_id": "PFE-PR-3133341",
+    "business_name": "MARUTA SHOTEN",
+    "address": "1024 S BAILEY ST",
+    "city": "Seattle",
+    "zip_code": "98108",
+    "reference_url": "https://www.marutashoten.com/",
+    "verified_at": "2026-12-13"
   }
 }

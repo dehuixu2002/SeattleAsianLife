@@ -11,7 +11,7 @@ export interface SearchFilterBarProps {
   isLoading: boolean;
   onParamsChange: (next: SearchPlacesParams) => void;
   onAccessibilityParamsChange: (next: AccessibilityQueryParams) => void;
-  onSubmit: () => void;
+  onSubmit: (override?: SearchPlacesParams) => void;
   onReset: () => void;
 }
 

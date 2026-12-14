@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { PLACE_CATEGORIES, type PlaceCategory, type SearchPlacesParams } from "../../types";
 import { UW_ORIGIN_PRESETS } from "./SearchFilterBar";
 
@@ -44,15 +44,40 @@ export function AiSearchPreview({ onApply, connected = false }: { connected?: bo
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
+  const [local, setLocal] = useState(false);
   async function ask() {
+    const points = landmarks(question, false);
+    const food = [
+      ["vietnamese", /vietnamese|越南菜/i], ["sushi", /sushi|寿司/i],
+      ["dim_sum", /dim sum|点心/i], ["bubble_tea", /bubble tea|奶茶/i],
+      ["ramen", /ramen|拉面/i], ["korean", /korean|韩国菜/i],
+      ["thai", /\bthai\b|泰国菜/i], ["chinese", /chinese|中餐/i],
+      ["japanese", /japanese|日料/i], ["indian", /indian|印度菜/i],
+    ] as const;
+    const matches = food.filter(([, pattern]) => pattern.test(question));
+    const token = matches.length === 1 ? matches[0]?.[0] : undefined;
+    const firstPoint = points[0];
+    if (token && firstPoint && points.length === 2) {
+      setLocal(true);
+      setError("");
+      onApply({ starts: points, origin_lat: firstPoint.lat, origin_lon: firstPoint.lon,
+        cuisine: token, limit: 5, category: token === "bubble_tea" ? undefined : "restaurant" });
+      setOpen(false);
+      return;
+    }
     if (!connected) return preview(question);
     if (busy) return;
+    setLocal(false);
+    const controller = new AbortController();
+    request.current = controller;
     setBusy(true);
     setError("");
     try {
       const response = await fetch("/api/v1/search-suggestion", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question }), signal: AbortSignal.timeout(25000),
+        body: JSON.stringify({ question }), signal: AbortSignal.any([controller.signal, AbortSignal.timeout(25000)]),
       });
       if (response.status === 422) {
         setError("Try one cuisine or place type, such as sushi near UW.");
@@ -77,6 +102,7 @@ export function AiSearchPreview({ onApply, connected = false }: { connected?: bo
       });
       if (field === "cuisine" && /吃|restaurant|dinner|lunch/i.test(question)
           && intent !== "bubble_tea") filters.category = "restaurant";
+      if (controller.signal.aborted) return;
       onApply(filters);
       setOpen(false);
     } catch {
@@ -87,6 +113,7 @@ export function AiSearchPreview({ onApply, connected = false }: { connected?: bo
   }
   function preview(input: string) {
     setError("");
+    setLocal(true);
     setQuestion(input);
     const example = examples.find(({ prompt }) => prompt.toLowerCase() === input.trim().toLowerCase());
     if (!example) return setError("Only the sample questions work for now. Try one above.");
@@ -97,19 +124,24 @@ export function AiSearchPreview({ onApply, connected = false }: { connected?: bo
     <div className="sal-ai">
       <button type="button" className="sal-ai-toggle" aria-expanded={open}
         onClick={() => setOpen(!open)}>
-        <span aria-hidden="true">✦</span> AI search <small>{connected ? "OpenRouter" : "Mock preview"}</small>
+        <span aria-hidden="true">✦</span> AI search <small>{local && !open ? "Matched locally" : connected ? "OpenRouter" : "Local preview"}</small>
         <span aria-hidden="true">{open ? "−" : "+"}</span>
       </button>
       {open && (
         <div className="sal-ai-body">
           <p>{connected
-            ? "Ask sends your text to OpenRouter. Leave out personal details. Sample buttons work offline."
-            : "Try a sample question. This preview uses preset answers and sends nothing to an AI service."}</p>
+            ? "Two known landmarks and a supported cuisine work locally. Other questions go to OpenRouter. Omit personal details. Samples work offline."
+            : "Ask about a cuisine between two landmarks or try a sample. Questions stay in this browser."}</p>
           <form aria-label="AI search preview" onSubmit={(event) => {
             event.preventDefault();
             void ask();
           }}>
-            <input disabled={busy} maxLength={300} aria-label="Ask about Seattle" placeholder="Ask about Seattle…" value={question}
+            <textarea rows={3} onKeyDown={event => {
+              if (event.key === "Enter" && !event.nativeEvent.isComposing && !event.shiftKey) {
+                event.preventDefault();
+                event.currentTarget.form?.requestSubmit();
+              }
+            }} disabled={busy} maxLength={300} aria-label="Ask about Seattle" placeholder="Ask about Seattle…" value={question}
               onChange={(event) => { setError(""); setQuestion(event.target.value); }} />
             <button type="submit" className="sal-btn sal-btn--primary" disabled={busy || !question.trim()}>{busy ? "Asking…" : "Ask"}</button>
           </form>

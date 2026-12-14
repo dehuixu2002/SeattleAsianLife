@@ -47,7 +47,7 @@ export function NearbyFacilities({
             {routeCount} {routeCount === 1 ? "route" : "routes"} listed
           </div>}
           {bike && facility.capacity != null && <div>Capacity · {facility.capacity}</div>}
-          {access && <div className="sal-access-note">{access}</div>}
+          {access && <div className="sal-access-note">{access} · Confirm this lot serves your destination.</div>}
           {parking && parkingGroup(facility) === "unverified" && <div className="sal-access-note">Check signs before parking</div>}
           {parking && parkingPrice(facility) !== "Parking price not listed" &&
             <div>{parkingPrice(facility)}</div>}

@@ -258,3 +258,21 @@ def test_different_known_closure_values_still_withhold_the_event():
     assert history["status"] == "unavailable"
     assert history["inspections"] == []
     assert "conflicting source details" in history["message"]
+
+
+def test_placeholder_rows_do_not_count_as_violations_or_hide_results():
+    for outcome in ("Satisfactory", "Complete", "Unsatisfactory"):
+        rows = _event_rows((outcome, outcome))
+        rows["violation_type"] = None
+        rows["violation_description"] = " "
+        rows["violation_points"] = [0.0, None]
+
+        def latest():
+            return get_latest_inspection("p1", rows, _confirmed_match())["latest_inspection"]
+
+        assert latest()["inspection_result"] == outcome
+        assert latest()["violations"] == []
+        rows.loc[0, "violation_description"] = "Observed at visit"
+        assert len(latest()["violations"]) == 1
+        rows.loc[1, "violation_points"] = 5.0
+        assert len(latest()["violations"]) == 2

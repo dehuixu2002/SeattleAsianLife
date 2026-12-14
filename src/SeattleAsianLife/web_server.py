@@ -118,6 +118,13 @@ def _open_browser(url):
 def _snapshot_sources(args, root):
     sources = dict(os.environ)
     processed = root / "data" / "processed"
+    current = processed / "live"
+    if (not args.places_manifest and (current / "report.json").is_file()
+            and not any(sources.get("SEATTLEASIANLIFE_" + suffix) for suffix in (
+                "LIVE_BUNDLE", "PLACES_MANIFEST", "PLACES_CSV", "FACILITIES_CSV",
+                "INSPECTIONS_CSV", "MATCHES_CSV", "DATA_REPORT",
+            ))):
+        sources["SEATTLEASIANLIFE_LIVE_BUNDLE"] = str(current)
     if args.places_manifest:
         sources.pop("SEATTLEASIANLIFE_LIVE_BUNDLE", None)
         sources["SEATTLEASIANLIFE_PLACES_MANIFEST"] = str(args.places_manifest.resolve())
@@ -130,7 +137,9 @@ def _snapshot_sources(args, root):
                 sources["SEATTLEASIANLIFE_PLACES_MANIFEST"] = str(candidate)
                 break
     for variable, relative in (
+        ("FACILITIES_CSV", "transportation/facilities_v2.csv"),
         ("FACILITIES_CSV", "transportation/facilities.csv"),
+        ("INSPECTIONS_CSV", "inspections/inspections_clean.csv"),
         ("INSPECTIONS_CSV", "inspections/inspections.csv"),
         ("MATCHES_CSV", "inspections/matches.csv"),
     ):
@@ -176,7 +185,7 @@ def _run_integrated(args, parser):
     if store.places is None:
         parser.error(store.datasets["places"].note or "Could not load places.")
     application = create_app(lambda: store, frontend_dir=dist, demo=args.demo)
-    config = uvicorn.Config(application, host="127.0.0.1", log_level="warning")
+    config = uvicorn.Config(application, host="127.0.0.1", log_level="warning", access_log=False)
     server = uvicorn.Server(config)
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
@@ -211,7 +220,15 @@ def main():
     parser.add_argument("--legacy", action="store_true", help="Open the original static preview")
     parser.add_argument("--no-browser", action="store_true", help="Print the URL only")
     parser.add_argument("--frontend-dir", type=Path, help="Override the built frontend directory")
+    parser.add_argument("--encrypted-env", action="store_true", help="Use Keychain-backed .env")
     args = parser.parse_args()
+    if args.encrypted_env and not (args.demo or args.legacy):
+        from .credentials import load_key
+
+        try:
+            os.environ["OPENROUTER_API_KEY"] = load_key(Path(".env"))
+        except Exception as exc:
+            parser.error(f"Cannot unlock encrypted .env ({type(exc).__name__}).")
     if args.legacy:
         _run_legacy(args, parser)
     else:

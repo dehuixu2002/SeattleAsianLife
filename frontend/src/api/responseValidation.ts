@@ -38,7 +38,7 @@ const coordinates: Check = (value) =>
 const place: Check = (value) => fields(value, {
   place_id: string, name: string, category: string, source: string, source_id: string,
 }, {
-  cuisine: nullable(string), address: nullable(string), city: nullable(string),
+  collection: nullable(string), cuisine: nullable(string), address: nullable(string), city: nullable(string),
   zip_code: nullable(string), latitude: nullable(number), longitude: nullable(number),
   price: nullable(number), website: nullable(string), opening_hours: nullable(string),
   updated_at: nullable(string), distance_m: nullable(number),
@@ -123,7 +123,7 @@ export function isAccessibilitySummary(value: unknown): value is AccessibilitySu
     transit_stops: array(nearbyFacility), bicycle_parking: array(nearbyFacility),
     car_parking: array(nearbyFacility),
   }, {
-    destination: nullable(coordinates), mode: nullable(oneOf(...TRANSPORTATION_MODES)),
+    street_total: nonnegativeInteger, destination: nullable(coordinates), mode: nullable(oneOf(...TRANSPORTATION_MODES)),
     message: nullable(string),
     source_availability: nullable((val) => isObject(val) &&
       Object.entries(val).every(([key, item]) =>

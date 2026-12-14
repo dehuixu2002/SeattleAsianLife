@@ -93,6 +93,7 @@ export interface AccessibilitySummary {
   distance_caveat: string;
   transit_stops: NearbyFacilityRecord[];
   bicycle_parking: NearbyFacilityRecord[];
+  street_total?: number;
   car_parking: NearbyFacilityRecord[];
   destination?: [number, number] | null;
   mode?: TransportationMode | null;

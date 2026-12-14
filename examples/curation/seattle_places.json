@@ -79,5 +79,200 @@
     "reason": "One Westlake store listed. Retain the addressed 400 Pine Street record osm:node/6824203385. Checked 2026-12-12.",
     "duplicate_of": "osm:node/6824203385",
     "retained_address": "400 Pine Street"
+  },
+  "osm:node/2462174155": {
+    "decision": "include",
+    "expected_name": "Asian Family Market",
+    "expected_address": "13200 Aurora Avenue North",
+    "anchor": [
+      47.724804,
+      -122.343354
+    ],
+    "collection": "market",
+    "reference_url": "https://asianfamilymkt.com/Stores",
+    "verified_at": "2026-12-13",
+    "reason": "Asian Family Market lists the Seattle Aurora branch in Suite A."
+  },
+  "osm:node/3485817518": {
+    "decision": "include",
+    "expected_name": "Lam's Seafood Market",
+    "expected_address": "1221 South King Street",
+    "anchor": [
+      47.598086,
+      -122.316335
+    ],
+    "collection": "market",
+    "reference_url": "https://www.lamsseafood.com/",
+    "verified_at": "2026-12-13",
+    "reason": "Seattle Asian seafood and grocery market on South King Street."
+  },
+  "osm:way/231287359": {
+    "decision": "include",
+    "expected_name": "Maruta Market",
+    "expected_address": "1024 South Bailey Street",
+    "anchor": [
+      47.547805,
+      -122.319028
+    ],
+    "collection": "market",
+    "reference_url": "https://www.marutashoten.com/",
+    "verified_at": "2026-12-13",
+    "reason": "Maruta Shoten lists its Japanese grocery and deli on South Bailey Street."
+  },
+  "osm:way/360439958": {
+    "decision": "include",
+    "expected_name": "Kinokuniya",
+    "expected_address": "525 South Weller Street",
+    "anchor": [
+      47.597329,
+      -122.326685
+    ],
+    "collection": "books",
+    "reference_url": "https://usa.kinokuniya.com/event/2025/7/09/tillie-walden",
+    "verified_at": "2026-12-13",
+    "reason": "The Japanese bookseller identifies the Seattle branch at 525 S Weller St."
+  },
+  "osm:node/13413843402": {
+    "decision": "include",
+    "expected_name": "MochiThings",
+    "expected_address": "101 Stewart Street unit 101",
+    "anchor": [
+      47.610253,
+      -122.341077
+    ],
+    "collection": "stationery",
+    "reference_url": "https://shop.mochithings.com/stores/57",
+    "verified_at": "2026-12-13",
+    "reason": "The Seattle and Seoul stationery retailer lists its downtown shop in Suite 101. See https://shop.mochithings.com/about_us"
+  },
+  "osm:node/6298376270": {
+    "decision": "include",
+    "expected_name": "Daiso Japan",
+    "expected_address": "13201 Aurora Avenue North",
+    "anchor": [
+      47.726208,
+      -122.345769
+    ],
+    "collection": "homeware",
+    "reference_url": "https://www.daiso-sangyo.co.jp/info/shop/30705",
+    "verified_at": "2026-12-13",
+    "reason": "Daiso confirms its Aurora Shopping Center store for Japanese home goods and stationery."
+  },
+  "osm:way/36839785": {
+    "decision": "include",
+    "expected_name": "Seattle Asian Art Museum",
+    "expected_address": "1400 East Prospect Street",
+    "anchor": [
+      47.630296,
+      -122.314135
+    ],
+    "collection": "museum",
+    "reference_url": "https://www.seattleartmuseum.org/visit/seattle-asian-art-museum",
+    "verified_at": "2026-12-13",
+    "reason": "Seattle Art Museum lists the Asian Art Museum in Volunteer Park."
+  },
+  "osm:way/31706566": {
+    "decision": "include",
+    "expected_name": "Seattle Chinese Garden",
+    "expected_address": "6000 16th Avenue Southwest",
+    "anchor": [
+      47.552633,
+      -122.352705
+    ],
+    "collection": "garden",
+    "reference_url": "https://www.seattlechinesegarden.org/contact",
+    "verified_at": "2026-12-13",
+    "reason": "The garden lists the South Seattle College campus address."
+  },
+  "osm:way/56176615": {
+    "decision": "include",
+    "expected_name": "Japanese Garden",
+    "expected_address": "1075 Lake Washington Boulevard East",
+    "anchor": [
+      47.629839,
+      -122.297179
+    ],
+    "collection": "garden",
+    "reference_url": "https://www.seattlejapanesegarden.org/location-and-hours/",
+    "verified_at": "2026-12-13",
+    "reason": "Washington Park Arboretum garden. Seasonal closures apply."
+  },
+  "osm:node/4326404282": {
+    "decision": "include",
+    "expected_name": "Japanese Cultural & Community Center",
+    "expected_address": "1414 South Weller Street",
+    "anchor": [
+      47.597642,
+      -122.312026
+    ],
+    "collection": "community",
+    "reference_url": "https://www.jcccw.org/contact",
+    "verified_at": "2026-12-13",
+    "reason": "The Japanese Cultural and Community Center of Washington lists the Weller campus."
+  },
+  "osm:node/2434531628": {
+    "decision": "include",
+    "expected_name": "International District/Chinatown Community Center",
+    "expected_address": "719 8th Avenue South",
+    "anchor": [
+      47.596027,
+      -122.322639
+    ],
+    "collection": "community",
+    "reference_url": "https://www.seattle.gov/parks/community-centers/international-districtchinatown-community-center",
+    "verified_at": "2026-12-13",
+    "reason": "Seattle Parks lists this Chinatown community center and its public activities."
+  },
+  "osm:way/234836853": {
+    "decision": "include",
+    "expected_name": "Filipino Community Center",
+    "expected_address": "Martin Luther King Junior Way South",
+    "anchor": [
+      47.55,
+      -122.287058
+    ],
+    "collection": "community",
+    "reference_url": "https://www.filcommsea.org/fcc",
+    "verified_at": "2026-12-13",
+    "reason": "Filipino Community of Seattle identifies its center on Martin Luther King Jr Way S."
+  },
+  "osm:node/9773263744": {
+    "decision": "include",
+    "expected_name": "Tous les Jours",
+    "expected_address": "101 Terry Avenue North",
+    "anchor": [
+      47.618809,
+      -122.337437
+    ],
+    "collection": "bakery",
+    "reference_url": "https://tljus.com/locations/washington",
+    "verified_at": "2026-12-13",
+    "reason": "The Asian-French bakery lists its South Lake Union location."
+  },
+  "osm:node/9993156969": {
+    "decision": "include",
+    "expected_name": "Tous les Jours",
+    "expected_address": "625 5th Avenue South",
+    "anchor": [
+      47.597401,
+      -122.327996
+    ],
+    "collection": "bakery",
+    "reference_url": "https://tljus.com/stores/seattle-union-station",
+    "verified_at": "2026-12-13",
+    "reason": "The bakery lists its Union Station location on 5th Avenue South."
+  },
+  "osm:node/4030366590": {
+    "decision": "include",
+    "expected_name": "Kiki Bakery",
+    "expected_address": "13200 Aurora Avenue North unit E",
+    "anchor": [
+      47.724625,
+      -122.343845
+    ],
+    "collection": "bakery",
+    "reference_url": "https://www.kikibakery.com/",
+    "verified_at": "2026-12-13",
+    "reason": "Asian bakery at Aurora Avenue North. King County identifies Unit E."
   }
 }

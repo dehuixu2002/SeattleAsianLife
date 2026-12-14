@@ -51,7 +51,7 @@ def main() -> None:
             "source_manifest": source_meta,
         }
         if args.sdot_manifest is not None:
-            sdot_raw, _ = load_transportation_snapshot(args.sdot_manifest, "seattle_offstreet")
+            sdot_raw, sdot = load_transportation_snapshot(args.sdot_manifest, "seattle_offstreet")
             curation = load_parking_curation(args.curation)
             clean_df, review_df = resolve_offstreet_parking(
                 sdot_raw, osm_records, curation=curation,
@@ -63,6 +63,14 @@ def main() -> None:
             summary["curation_sha256"] = sha256_file(args.curation)
             summary["manually_verified_count"] = int(
                 clean_df["verification_status"].eq("manually_verified").sum()
+            )
+            csv = args.output_dir / "offstreet_parking_v2.csv"
+            provenance = {
+                "sha256": sha256_file(csv), "curation_sha256": summary["curation_sha256"],
+                "sources": {"seattle_offstreet": sdot, "osm_parking": source_meta},
+            }
+            csv.with_suffix(".manifest.json").write_text(
+                json.dumps(provenance, indent=2) + "\n", encoding="utf-8",
             )
         print(json.dumps(summary, indent=2))
     except DataLoadError as exc:

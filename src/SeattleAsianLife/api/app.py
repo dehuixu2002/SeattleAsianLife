@@ -1,5 +1,6 @@
 """FastAPI application entry point and v1 routes."""
 
+import logging
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -21,6 +22,7 @@ from SeattleAsianLife.search import search_places
 from . import ai_search
 from .accessibility_service import compute_place_accessibility
 from .dependencies import DATASET_LABELS, SnapshotStore, load_snapshots
+from .privacy import RequestPolicy, StripQuery
 from .schemas import (
     Accessibility,
     AccessibilityQuery,
@@ -77,7 +79,10 @@ def _lookup_place(store: SnapshotStore, place_id: str) -> PlaceSearchRecord:
         raise _unloaded_places()
     if not result["places"]:
         raise ApiError(404, "PLACE_NOT_FOUND", "The requested place was not found.")
-    return result["places"][0]
+    place = result["places"][0]
+    if collection := store.collections.get(place["source_id"]):
+        place["collection"] = collection
+    return place
 
 
 def _missing_inspection(place_id: str) -> dict:
@@ -106,11 +111,15 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
+        logger = logging.getLogger("uvicorn.access")
+        if not any(isinstance(f, StripQuery) for f in logger.filters):
+            logger.addFilter(StripQuery())
         application.state.snapshots = snapshot_loader()
         application.state.ai_model_client = ai_model_client
         yield
 
     application = FastAPI(title="SeattleAsianLife", version="1.0.0", lifespan=lifespan)
+    application.middleware("http")(RequestPolicy().dispatch)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=[
@@ -172,17 +181,39 @@ def create_app(
                 422, "INVALID_QUERY_PARAMETERS", "A distance filter requires an origin.",
                 field="max_distance_m",
             )
+        frame = _places(store)
+        if query.collection == "market":
+            frame = frame[frame.category == "grocery"]
+        elif query.collection in {"tea", "dessert"}:
+            tokens = ({"bubble_tea", "boba", "matcha"} if query.collection == "tea"
+                      else {"ice_cream", "dessert", "cake", "taiyaki"})
+            tagged = frame.cuisine.fillna("").str.split(";").map(
+                lambda parts: bool(tokens.intersection(parts))
+            )
+            frame = frame[tagged | frame.source_id.map(store.collections).eq(query.collection)]
+        elif query.collection:
+            frame = frame[frame.source_id.map(store.collections).eq(query.collection)]
         result = search_places(
-            _places(store), keyword=query.keyword, category=query.category, cuisine=query.cuisine,
+            frame, keyword=query.keyword, category=query.category, cuisine=query.cuisine,
             max_price=query.max_price, origin=origin, max_distance_m=query.max_distance_m,
         )
         if result["status"] in ("error", "invalid_origin"):
             raise _unloaded_places()
         page = result["places"][query.offset:query.offset + query.limit]
+        for record in page:
+            if collection := store.collections.get(record["source_id"]):
+                record["collection"] = collection
+        if query.max_price is not None and frame.price.isna().all() and len(frame):
+            result["message"] = "No prices are listed for these places. Try without a budget."
         return {
             **result, "status": "results" if page else "empty", "places": page,
             "returned_count": len(page), "limit": query.limit, "offset": query.offset,
         }
+
+    @application.post("/api/v1/places/search", response_model=PlaceSearch)
+    def private_search(query: PlaceQuery, store: Store) -> dict:
+        """Accept keywords and origins in a JSON body outside the URL."""
+        return places(query, store)
 
     @application.get(
         "/api/v1/places/{place_id}", response_model=PlaceDetail, responses=unknown_place,
@@ -229,6 +260,7 @@ def create_app(
             include_restricted_parking=query.include_restricted_parking,
             include_unverified_parking=query.include_unverified_parking,
             include_street_parking=query.include_street_parking,
+            street_limit=query.street_limit, street_offset=query.street_offset,
         )
 
     @application.post(
@@ -236,11 +268,27 @@ def create_app(
         response_model=AiSearchResponse,
         responses=invalid_query,
     )
-    def advanced_search(payload: AiSearchRequest, request: Request, store: Store) -> AiSearchResponse:
+    def advanced_search(
+        payload: AiSearchRequest, request: Request, store: Store,
+    ) -> AiSearchResponse:
         if demo:
             raise HTTPException(503, "AI search is disabled in demo mode.")
         client: ModelClient | None = getattr(request.app.state, "ai_model_client", None)
+        ai_search.check_text(payload.query)
+        if payload.previous_filters:
+            ai_search.check_text(payload.previous_filters.keyword or "")
+            ai_search.check_text(payload.previous_filters.cuisine or "")
         return run_ai_search(store, payload, model_client=client)
+
+    @application.get("/api/v1/ready")
+    def ready(store: Store) -> JSONResponse:
+        """Return 503 until all declared datasets have loaded with records."""
+        missing = [
+            name for name in DATASET_LABELS
+            if name not in store.datasets or store.datasets[name].status != "loaded"
+            or not store.datasets[name].record_count
+        ]
+        return JSONResponse({"ready": not missing, "missing": missing}, 503 if missing else 200)
 
     @application.get("/api/v1/health", response_model=Health)
     def health(store: Store) -> Health:

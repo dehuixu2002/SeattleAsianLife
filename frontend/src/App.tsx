@@ -52,7 +52,8 @@ export function App({ apiClient, demo = false }: AppProps) {
     null,
   );
   const [parkingVisibility, setParkingVisibility] =
-    useState<ParkingLayerVisibility>(DEFAULT_PARKING_LAYER_VISIBILITY);
+    useState<ParkingLayerVisibility>({ ...DEFAULT_PARKING_LAYER_VISIBILITY,
+      showRestrictedCustomer: client.mode === "mock" || demo });
 
   const { params, setParams, searchState, runSearch, goToPage, resetSearch, retrySearch } =
     usePlaceSearch(client);
@@ -116,13 +117,15 @@ export function App({ apiClient, demo = false }: AppProps) {
     if (facilityId !== null) setShowNearby(true);
   };
 
+  const [resetId, setResetId] = useState(0);
   const handleReset = () => {
+    setResetId(id => id + 1);
     setPanel("results");
     setPaging(false);
     setSelectedPlaceId(null);
     setSelectedFacilityId(null);
     setAccessibilityParams({});
-    setParkingVisibility(DEFAULT_PARKING_LAYER_VISIBILITY);
+    setParkingVisibility({ ...DEFAULT_PARKING_LAYER_VISIBILITY, showRestrictedCustomer: client.mode === "mock" || demo });
     setShowNearby(false);
     resetSearch();
   };
@@ -200,7 +203,7 @@ export function App({ apiClient, demo = false }: AppProps) {
 
       <main className="sal-layout">
         <div className="sal-search-bar">
-          <AiSearchPreview connected={!demo && client.mode === "live" &&
+          <AiSearchPreview key={resetId} connected={!demo && client.mode === "live" &&
             document.getElementById("root")?.dataset.ai === "openrouter"} onApply={(filters) => {
             const next = { ...DEFAULT_SEARCH_PARAMS, ...filters };
             setSelectedPlaceId(null);
@@ -219,9 +222,9 @@ export function App({ apiClient, demo = false }: AppProps) {
             isLoading={searchState.status === "loading"}
             onParamsChange={setParams}
             onAccessibilityParamsChange={setAccessibilityParams}
-            onSubmit={() => {
+            onSubmit={(override) => {
               setPaging(false);
-              void runSearch();
+              void runSearch(override);
               setPanel("results");
               focusNarrowPanel("results");
             }}

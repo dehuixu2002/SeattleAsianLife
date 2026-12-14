@@ -24,9 +24,13 @@ DatasetStatus = Literal["loaded", "not_loaded", "error"]
 class PlaceQuery(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False)
 
-    keyword: str | None = None
+    keyword: str | None = Field(default=None, max_length=200)
+    collection: Literal[
+        "market", "books", "stationery", "homeware", "museum", "garden",
+        "community", "bakery", "dessert", "tea",
+    ] | None = None
     category: PlaceCategory | None = None
-    cuisine: str | None = None
+    cuisine: str | None = Field(default=None, max_length=80)
     max_price: float | None = Field(default=None, ge=0)
     origin_lat: float | None = Field(default=None, ge=-90, le=90)
     origin_lon: float | None = Field(default=None, ge=-180, le=180)
@@ -43,6 +47,8 @@ class AccessibilityQuery(BaseModel):
     include_restricted_parking: bool = True
     include_unverified_parking: bool = False
     include_street_parking: bool | None = None
+    street_limit: int = Field(default=100, ge=1, le=200)
+    street_offset: NonNegativeInt = 0
 
 
 class WireModel(BaseModel):
@@ -67,6 +73,7 @@ class ErrorEnvelope(WireModel):
 class Place(WireModel):
     place_id: str
     name: str
+    collection: str | None = None
     category: str
     source: str
     source_id: str
@@ -176,6 +183,7 @@ class Accessibility(WireModel):
     transit_stops: list[Facility]
     bicycle_parking: list[Facility]
     car_parking: list[Facility]
+    street_total: NonNegativeInt = 0
     destination: tuple[float, float] | None = None
     mode: TransportationMode | None = None
     message: str | None = None
