@@ -203,6 +203,7 @@ def create_app(
         result = search_places(
             frame, keyword=query.keyword, category=query.category, cuisine=query.cuisine,
             max_price=query.max_price, origin=origin, max_distance_m=query.max_distance_m,
+            open_now=query.open_now,
         )
         if result["status"] in ("error", "invalid_origin"):
             raise _unloaded_places()

@@ -878,3 +878,23 @@ a.sal-facility-directions:hover { background: #154636; }
 .sal-library div { margin-block: .75rem; max-height: 12rem; overflow: auto; }
 .sal-library strong { display: block; margin-bottom: .25rem; font-size: .82rem; }
 .sal-library div button { margin: .15rem; text-transform: capitalize; overflow-wrap: anywhere; max-width: 95%; }
+.sal-hours-badge {
+  display: inline-block;
+  margin-left: .45rem;
+  padding: .1rem .45rem;
+  border-radius: 999px;
+  font-size: .74rem;
+  font-weight: 600;
+  vertical-align: middle;
+}
+.sal-hours-badge--open { background: #e6f4ea; color: #165e32; }
+.sal-hours-badge--soon { background: #fef3c7; color: #92400e; }
+.sal-hours-badge--closed { background: #f3f4f6; color: #4b5563; }
+.sal-checkbox-field {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  font-size: .88rem;
+  color: var(--text);
+  cursor: pointer;
+}

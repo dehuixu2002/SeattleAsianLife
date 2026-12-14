@@ -122,6 +122,7 @@ export class HttpPlacesApiClient implements PlacesApiClient {
       origin_lat: params.origin_lat,
       origin_lon: params.origin_lon,
       max_distance_m: params.max_distance_m,
+      open_now: params.open_now ? true : undefined,
       limit: params.limit,
       offset: params.offset,
     };

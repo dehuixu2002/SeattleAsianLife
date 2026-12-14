@@ -1,4 +1,5 @@
 import { haversineMeters } from "./distance";
+import { evaluateOpeningHours } from "../utils/openingHours";
 import {
   SYNTHETIC_ACCESSIBILITY_SUMMARIES,
   SYNTHETIC_DATA_STATUS,
@@ -99,6 +100,10 @@ function matchesPlace(place: PlaceRecord, params: SearchPlacesParams): boolean {
     ) {
       return false;
     }
+  }
+
+  if (params.open_now && evaluateOpeningHours(place.opening_hours).status !== "open") {
+    return false;
   }
 
   return true;

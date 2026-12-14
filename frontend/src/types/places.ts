@@ -83,6 +83,7 @@ export interface SearchPlacesParams {
   origin_lat?: number | null;
   origin_lon?: number | null;
   max_distance_m?: number | null;
+  open_now?: boolean;
   limit?: number;
   offset?: number;
 }

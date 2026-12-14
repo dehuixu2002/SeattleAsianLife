@@ -53,3 +53,34 @@ it("requires confirmation per question and aborts the request on reset", async (
   expect(screen.getByLabelText("Ask about Seattle")).toHaveValue("");
   expect(apply).not.toHaveBeenCalled();
 });
+
+it("resolves rich budget and open-now constraints locally in English and Chinese", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  const apply = vi.fn();
+  const user = userEvent.setup();
+  render(<AiSearchPreview connected onApply={apply} />);
+
+  await user.click(screen.getByRole("button", { name: /AI search/ }));
+  fireEvent.change(screen.getByLabelText("Ask about Seattle"), {
+    target: { value: "Find affordable Chinese food near UW under $20" },
+  });
+  await user.click(screen.getByRole("button", { name: "Ask" }));
+  expect(apply).toHaveBeenLastCalledWith(expect.objectContaining({
+    cuisine: "chinese",
+    category: "restaurant",
+    max_price: 20,
+    origin_lat: 47.6559,
+  }));
+
+  await user.click(screen.getByRole("button", { name: /AI search/ }));
+  fireEvent.change(screen.getByLabelText("Ask about Seattle"), {
+    target: { value: "找一家现在营业的日料" },
+  });
+  await user.click(screen.getByRole("button", { name: "Ask" }));
+  expect(apply).toHaveBeenLastCalledWith(expect.objectContaining({
+    cuisine: "japanese",
+    open_now: true,
+  }));
+  expect(fetch).not.toHaveBeenCalled();
+});

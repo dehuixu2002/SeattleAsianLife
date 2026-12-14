@@ -37,6 +37,7 @@ class PlaceQuery(BaseModel):
     origin_lat: float | None = Field(default=None, ge=-90, le=90)
     origin_lon: float | None = Field(default=None, ge=-180, le=180)
     max_distance_m: float | None = Field(default=None, ge=0, le=50_000)
+    open_now: bool = False
     limit: int = Field(default=50, ge=1, le=200)
     offset: NonNegativeInt = 0
 
@@ -302,6 +303,7 @@ class AiFilterDraftInput(BaseModel):
     facility_preference: AiPreferenceMode | None = None
     accessibility_radius_m: float = Field(default=500.0, ge=0, le=5_000)
     inspection_preference: AiInspectionPreference | None = None
+    open_now: bool | None = None
 
 
 class AiOriginContext(BaseModel):
@@ -354,6 +356,7 @@ class AiParsedFilters(WireModel):
     facility_preference: AiPreferenceMode | None = None
     accessibility_radius_m: float = 500.0
     inspection_preference: AiInspectionPreference | None = None
+    open_now: bool | None = None
 
 
 class AiInspectionEvidence(WireModel):

@@ -61,12 +61,32 @@ export function AiSearchPreview({ onApply, connected = false }: { connected?: bo
     ] as const;
     const matches = food.filter(([, pattern]) => pattern.test(question));
     const token = matches.length === 1 ? matches[0]?.[0] : undefined;
-    const firstPoint = points[0];
-    if (token && firstPoint && points.length === 2) {
+    const priceMatch = question.match(/(?:under|below|max|less than|<=?)\s*\$\s*(\d{1,3}(?:\.\d{1,2})?)|\$?\s*(\d{1,3}(?:\.\d{1,2})?)\s*(?:以内|以下)/i);
+    const maxPrice = priceMatch ? Number(priceMatch[1] ?? priceMatch[2]) : undefined;
+    const wantOpenNow = /open\s*now|现在营业|营业中|还开着/i.test(question);
+    const nearUwLocal = /(?<![a-z])uw(?![a-z])|university of washington|华大|华盛顿大学|campus/i.test(question);
+    const pointsWithUw = points.length > 0 ? points : nearUwLocal ? [redSquare] : [];
+    const firstPoint = pointsWithUw[0];
+    const hasRichConstraints = (pointsWithUw.length === 2 || maxPrice !== undefined || wantOpenNow || pointsWithUw.length === 1) && token;
+    if (token && hasRichConstraints) {
+      const next: SearchPlacesParams = {
+        cuisine: token,
+        ...(token === "bubble_tea" ? {} : { category: "restaurant" as const }),
+        ...(maxPrice !== undefined && Number.isFinite(maxPrice) ? { max_price: maxPrice } : {}),
+        ...(wantOpenNow ? { open_now: true } : {}),
+        ...(firstPoint ? {
+          starts: pointsWithUw,
+          origin_lat: firstPoint.lat,
+          origin_lon: firstPoint.lon,
+          ...(pointsWithUw.length === 2 ? { limit: 5 } : {}),
+        } : {}),
+      };
       setLocal(true);
       setError("");
-      onApply({ starts: points, origin_lat: firstPoint.lat, origin_lon: firstPoint.lon,
-        cuisine: token, limit: 5, category: token === "bubble_tea" ? undefined : "restaurant" });
+      if (/walk(?:ing)?\s*\d+\s*min|步行\s*\d+\s*分钟|空车位|guaranteed.*parking/i.test(question)) {
+        setError("Note: Travel time minutes and live parking spots are unavailable; showing straight-line results and verified filters.");
+      }
+      onApply(next);
       setOpen(false);
       return;
     }
@@ -100,6 +120,7 @@ export function AiSearchPreview({ onApply, connected = false }: { connected?: bo
             : field !== "cuisine" || !/^[a-z_]{1,40}$/.test(intent))) throw new Error();
       const filters: SearchPlacesParams = field === "category"
         ? { category: intent as PlaceCategory } : { cuisine: intent };
+      if (/open\s*now|现在营业|营业中|还开着/i.test(question)) filters.open_now = true;
       const starts = landmarks(question, near_uw);
       if (starts.length > 2 || (starts.length < 2 &&
           /朋友|我们俩|friend|meet halfway|both of us/i.test(question))) {

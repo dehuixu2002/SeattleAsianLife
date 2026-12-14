@@ -319,7 +319,7 @@ export function SearchFilterBar({
       </label>}
       <details className="sal-disclosure">
         <summary>More filters{params.category || params.cuisine || params.max_price != null ||
-          params.origin_lat != null || params.max_distance_m != null ? " · options set" : ""}</summary>
+          params.origin_lat != null || params.max_distance_m != null || params.open_now ? " · options set" : ""}</summary>
       <div className="sal-search-grid">
 
         <label className="sal-field">
@@ -475,6 +475,18 @@ export function SearchFilterBar({
               {radiusError} The previous radius is still active.
             </span>
           ) : null}
+        </label>
+
+        <label className="sal-checkbox-field">
+          <input
+            type="checkbox"
+            name="open_now"
+            checked={!!params.open_now}
+            onChange={(event) =>
+              onParamsChange({ ...params, open_now: event.target.checked || undefined, offset: 0 })
+            }
+          />
+          <span>Open now only (Seattle time)</span>
         </label>
 
         <div className="sal-actions">

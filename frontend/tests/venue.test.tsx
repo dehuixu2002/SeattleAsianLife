@@ -44,3 +44,13 @@ it("routes to each facility itself and avoids invalid coordinates", () => {
   rerender(<FacilityDirections facility={{ ...facility, latitude: NaN }} />);
   expect(screen.queryByRole("link")).toBeNull();
 });
+
+import { evaluateOpeningHours } from "../src/utils/openingHours";
+
+it("evaluates Seattle opening_hours across overnight, off days, and ambiguous holiday rules", () => {
+  expect(evaluateOpeningHours("24/7", new Date("2026-12-14T10:00:00Z")).status).toBe("open");
+  expect(evaluateOpeningHours("Mo-Su 11:00-21:00; PH off", new Date("2026-12-14T20:00:00Z")).status).toBe("unknown");
+  expect(evaluateOpeningHours("We-Mo 11:00-20:00; Tu off", new Date("2026-12-15T20:00:00Z")).status).toBe("closed");
+  // Dec 15 2026 09:30 UTC is Dec 15 01:30 AM PST (belongs to Mo 19:00-02:00 overnight window).
+  expect(evaluateOpeningHours("Mo 19:00-02:00", new Date("2026-12-15T09:30:00Z")).status).toBe("open");
+});

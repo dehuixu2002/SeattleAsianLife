@@ -299,6 +299,7 @@ class ModelParsedIntent(BaseModel):
     facility_preference: str | None = None
     accessibility_radius_m: float | None = None
     inspection_preference: str | None = None
+    open_now: bool | None = None
     is_follow_up: bool = False
     clear_fields: list[
         Literal[
@@ -311,6 +312,7 @@ class ModelParsedIntent(BaseModel):
             "max_distance_m",
             "facility_preference",
             "inspection_preference",
+            "open_now",
         ]
     ] = Field(default_factory=list)
     unverifiable_requests: list[str] = Field(default_factory=list)
@@ -812,6 +814,15 @@ def _merge_and_validate_filters(
     ):
         inspection_pref = prev.inspection_preference
 
+    open_now = raw_intent.open_now
+    if (
+        is_follow_up
+        and prev is not None
+        and open_now is None
+        and "open_now" not in clear_set
+    ):
+        open_now = prev.open_now
+
     return (
         AiParsedFilters(
             keyword=keyword,
@@ -824,6 +835,7 @@ def _merge_and_validate_filters(
             facility_preference=preference,
             accessibility_radius_m=float(acc_radius),
             inspection_preference=inspection_pref,
+            open_now=open_now,
         ),
         warnings,
     )
@@ -897,6 +909,7 @@ def _run_search_for_filters(
         max_price=filters.max_price,
         origin=origin_coords,
         max_distance_m=filters.max_distance_m,
+        open_now=bool(filters.open_now),
     )
     places = result["places"]
     meeting = []
@@ -1136,6 +1149,16 @@ def _probe_relaxations(
                 "移除预算限制" if is_zh else "Remove max price filter",
                 "max_price",
                 base_filters.model_copy(update={"max_price": None}),
+            )
+        )
+
+    if base_filters.open_now:
+        candidates.append(
+            (
+                "clear-open-now",
+                "不限现在是否营业" if is_zh else "Include places not currently open",
+                "open_now",
+                base_filters.model_copy(update={"open_now": False}),
             )
         )
 

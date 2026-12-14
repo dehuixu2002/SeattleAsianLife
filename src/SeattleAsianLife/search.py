@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import unicodedata
+from datetime import datetime
 from typing import cast
 
 import pandas as pd
@@ -19,6 +20,7 @@ from .models import (
     SearchResult,
     validate_required_columns,
 )
+from .opening_hours import evaluate_opening_hours
 
 
 def search_places(
@@ -29,6 +31,8 @@ def search_places(
     max_price: float | None = None,
     origin: tuple[float, float] | None = None,
     max_distance_m: float | None = None,
+    open_now: bool = False,
+    now: datetime | None = None,
 ) -> SearchResult:
     """Combine literal keyword, exact category/token cuisine, budget and proximity filters.
 
@@ -66,8 +70,10 @@ def search_places(
     if category_key is not None and category_key not in PLACE_CATEGORIES:
         result.update(status="error", message="Unknown place category.")
         return result
-    if (max_price is not None and not _nonnegative_number(max_price)) or (
-        max_distance_m is not None and (center is None or not _nonnegative_number(max_distance_m))
+    if (
+        not isinstance(open_now, bool)
+        or (max_price is not None and not _nonnegative_number(max_price))
+        or (max_distance_m is not None and (center is None or not _nonnegative_number(max_distance_m)))
     ):
         result.update(
             status="error",
@@ -101,6 +107,11 @@ def search_places(
     if max_price is not None:
         prices = pd.to_numeric(selected["price"], errors="coerce")
         selected = selected[prices.notna() & (prices >= 0) & (prices <= max_price)]
+    if open_now:
+        is_open = selected["opening_hours"].map(
+            lambda value: evaluate_opening_hours(value, now=now).status == "open"
+        )
+        selected = selected[is_open.to_numpy(dtype=bool, na_value=False)]
 
     records = result["places"]
     if center is not None:
