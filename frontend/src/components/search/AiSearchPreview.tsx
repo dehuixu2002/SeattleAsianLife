@@ -43,25 +43,40 @@ function parseFacilityRequirement(input: string): {
   required_facility?: RequiredFacility;
   include_restricted_parking?: boolean;
 } {
-  if (
-    /(?:with|has|have|near|nearby|prefer|need|require|verified|including|plus)?\s*(?:verified\s+)?(?:public\s+|car\s+)?parking(?:\s+(?:lot|garage|nearby))?|(?:有|含|带|附近有?|优先有?)?\s*(?:已?核验|验证|官方|公共)?\s*(?:的)?\s*停车(?:场|库)?|好停车|能停车/i.test(
+  const bikePattern =
+    /(?:with|has|have|near|nearby|prefer|need|require)?\s*(?:bicycle|bike)\s*(?:racks?|parking)|(?:有|带|附近有?|优先有?)\s*(?:自行车架|停自行车)/i;
+  const bikeNegated =
+    /\b(?:no|without|don'?t\s+need|do\s+not\s+need|not\s+need(?:ing)?|skip|ignore|exclude)\s+(?:bicycle|bike)\s*(?:racks?|parking)\b|\b(?:bicycle|bike)\s*(?:racks?|parking)\s+(?:not\s+needed|not\s+required|optional|unnecessary)\b|(?:不需要|不用|不需|无需|不要|免|没有必要|不必)\s*(?:考虑|要求)?\s*(?:自行车架|停自行车)/i.test(
       input,
+    );
+  if (!bikeNegated && bikePattern.test(input)) {
+    return { required_facility: "bicycle_parking" };
+  }
+
+  const inputWithoutBike = input.replace(/(?:bicycle|bike)\s*(?:racks?|parking)/gi, "");
+  const parkingNegated =
+    /\b(?:no|without|don'?t\s+need|do\s+not\s+need|not\s+need(?:ing)?|skip|ignore|exclude|never\s+mind(?:\s+about)?)\s+(?:verified\s+|public\s+|car\s+|nearby\s+)?parking(?:\s+(?:lot|garage|needed|required))?\b|\bparking\s+(?:not\s+needed|not\s+required|optional|unnecessary)\b|(?:不需要|不用|不需|无需|不要|别考虑|不用管|免|没有必要|不必)\s*(?:考虑|管|要求)?\s*(?:核验|验证|官方|公共|附近|有)?\s*(?:的)?\s*停车(?:场|库)?|停车(?:不重要|不需要|不用|可选)/i.test(
+      inputWithoutBike,
+    );
+  if (
+    !parkingNegated &&
+    /(?:with|has|have|near|nearby|prefer|need|require|verified|including|plus)?\s*(?:verified\s+)?(?:public\s+|car\s+)?parking(?:\s+(?:lot|garage|nearby))?|(?:有|含|带|附近有?|优先有?)?\s*(?:已?核验|验证|官方|公共)?\s*(?:的)?\s*停车(?:场|库)?|好停车|能停车/i.test(
+      inputWithoutBike,
     )
   ) {
-    const publicOnly = /\bpublic\s+parking\b|公共停车/i.test(input);
+    const publicOnly = /\bpublic\s+parking\b|公共停车/i.test(inputWithoutBike);
     return {
       required_facility: "verified_parking",
       include_restricted_parking: !publicOnly,
     };
   }
-  if (
-    /(?:with|has|have|near|nearby|prefer|need|require)?\s*(?:bicycle|bike)\s*(?:racks?|parking)|(?:有|带|附近有?|优先有?)\s*(?:自行车架|停自行车)/i.test(
+
+  const transitNegated =
+    /\b(?:no|without|don'?t\s+need|do\s+not\s+need|not\s+need(?:ing)?|skip|ignore|exclude)\s+(?:public\s+)?(?:transit|bus(?:\s+stops?)?|light\s+rail)\b|\b(?:transit|bus|light\s+rail)\s+(?:not\s+needed|not\s+required|optional|unnecessary)\b|(?:不需要|不用|不需|无需|不要|免|不必)\s*(?:公交|地铁|轻轨)/i.test(
       input,
-    )
-  ) {
-    return { required_facility: "bicycle_parking" };
-  }
+    );
   if (
+    !transitNegated &&
     /(?:with|has|have|near|nearby|prefer|access to|by)\s+(?:public\s+)?(?:transit|bus(?:\s+stops?)?|light\s+rail)|(?:有|靠近|附近有?)\s*(?:公交|地铁|轻轨)/i.test(
       input,
     )
@@ -77,7 +92,13 @@ function extractPromptConstraints(input: string) {
   );
   const rawPrice = priceMatch?.[1] ?? priceMatch?.[2] ?? priceMatch?.[3];
   const maxPrice = rawPrice !== undefined ? Number(rawPrice) : undefined;
-  const openNow = /open\s*now|currently\s*open|open\s*right\s*now|现在营业|营业中|还开着|现在开门/i.test(input);
+  const openNowNegated =
+    /\b(?:no\s+need\s+to\s+be\s+open\s*now|not\s+(?:necessarily\s+)?open\s*now)\b|不用现在营业|不必现在营业/i.test(
+      input,
+    );
+  const openNow =
+    !openNowNegated &&
+    /open\s*now|currently\s*open|open\s*right\s*now|现在营业|营业中|还开着|现在开门/i.test(input);
   const distance = parseDistanceMeters(input);
   const facility = parseFacilityRequirement(input);
   const nearUw = /(?<![a-z])uw(?![a-z])|university of washington|华大|华盛顿大学|campus/i.test(input);

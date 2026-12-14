@@ -154,3 +154,51 @@ it("preserves distance, verified parking, and open_now locally and after OpenRou
   });
   expect(applied?.limit).toBeUndefined();
 });
+
+it("prefers bicycle_parking for 'bike parking' and respects facility negation", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  const apply = vi.fn();
+  const user = userEvent.setup();
+  render(<AiSearchPreview connected onApply={apply} />);
+
+  await user.click(screen.getByRole("button", { name: /AI search/ }));
+  fireEvent.change(screen.getByLabelText("Ask about Seattle"), {
+    target: { value: "Korean food near UW with bike parking" },
+  });
+  await user.click(screen.getByRole("button", { name: "Ask" }));
+  expect(apply).toHaveBeenLastCalledWith(expect.objectContaining({
+    cuisine: "korean",
+    category: "restaurant",
+    origin_lat: 47.6559,
+    required_facility: "bicycle_parking",
+  }));
+
+  await user.click(screen.getByRole("button", { name: /AI search/ }));
+  fireEvent.change(screen.getByLabelText("Ask about Seattle"), {
+    target: { value: "Korean food near UW, no parking needed" },
+  });
+  await user.click(screen.getByRole("button", { name: "Ask" }));
+  const noParking = apply.mock.calls.at(-1)?.[0];
+  expect(noParking).toMatchObject({
+    cuisine: "korean",
+    category: "restaurant",
+    origin_lat: 47.6559,
+  });
+  expect(noParking?.required_facility).toBeUndefined();
+
+  await user.click(screen.getByRole("button", { name: /AI search/ }));
+  fireEvent.change(screen.getByLabelText("Ask about Seattle"), {
+    target: { value: "华大附近韩国菜，不需要停车场" },
+  });
+  await user.click(screen.getByRole("button", { name: "Ask" }));
+  expect(apply.mock.calls.at(-1)?.[0]?.required_facility).toBeUndefined();
+
+  await user.click(screen.getByRole("button", { name: /AI search/ }));
+  fireEvent.change(screen.getByLabelText("Ask about Seattle"), {
+    target: { value: "Korean food near UW, no parking needed, with bike parking" },
+  });
+  await user.click(screen.getByRole("button", { name: "Ask" }));
+  expect(apply.mock.calls.at(-1)?.[0]?.required_facility).toBe("bicycle_parking");
+  expect(fetch).not.toHaveBeenCalled();
+});

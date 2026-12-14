@@ -3,10 +3,25 @@
 from __future__ import annotations
 
 import json
+import math
 from typing import Literal
 
-from SeattleAsianLife.accessibility import _STATIC_NOTICE, get_destination_accessibility
-from SeattleAsianLife.models import PlaceSearchRecord, TransportationMode
+import numpy as np
+import pandas as pd
+
+from SeattleAsianLife.accessibility import (
+    _STATIC_NOTICE,
+    _parse_source_override,
+    get_destination_accessibility,
+)
+from SeattleAsianLife.geospatial import _coordinate_pair, calculate_distance
+from SeattleAsianLife.models import (
+    FACILITIES_REQUIRED_COLUMNS,
+    DataLoadError,
+    PlaceSearchRecord,
+    TransportationMode,
+    validate_required_columns,
+)
 
 from .dependencies import SnapshotStore
 
@@ -139,11 +154,160 @@ def compute_place_accessibility(
     return dict(result)
 
 
-_REQUIRED_FACILITY_SPECS: dict[RequiredFacilityKind, tuple[TransportationMode, str, str]] = {
-    "verified_parking": ("driving", "car_parking", "car_parking"),
-    "bicycle_parking": ("cycling", "bicycle_parking", "bicycle_parking"),
-    "transit": ("transit", "transit_stops", "transit"),
+_REQUIRED_FACILITY_SPECS: dict[
+    RequiredFacilityKind, tuple[TransportationMode, tuple[str, ...], str]
+] = {
+    "verified_parking": ("driving", ("car_parking_lot", "parking_garage"), "car_parking"),
+    "bicycle_parking": ("cycling", ("bicycle_rack",), "bicycle_parking"),
+    "transit": ("transit", ("bus_stop", "light_rail_station"), "transit"),
 }
+
+
+def _extract_eligible_facility_coords(
+    store: SnapshotStore,
+    required_facility: RequiredFacilityKind,
+    *,
+    include_restricted_parking: bool,
+) -> tuple[np.ndarray, np.ndarray, bool]:
+    """Return pre-filtered `(lats, lons, source_unavailable)` for fast radius queries."""
+    _, types, avail_key = _REQUIRED_FACILITY_SPECS[required_facility]
+    override_status, _ = _parse_source_override(store.source_availability.get(avail_key))
+    if override_status in ("not_loaded", "error"):
+        return np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64), True
+    facilities = store.facilities
+    if facilities is None:
+        return np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64), True
+    try:
+        validate_required_columns(facilities, FACILITIES_REQUIRED_COLUMNS, "transportation")
+    except (DataLoadError, AttributeError):
+        return np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64), True
+
+    cache_key = (required_facility, include_restricted_parking)
+    cache = getattr(store, "_facility_coord_cache", None)
+    if (
+        isinstance(cache, dict)
+        and cache.get("frame") is facilities
+        and cache.get("length") == len(facilities)
+        and cache_key in cache
+    ):
+        cached_lats, cached_lons = cache[cache_key]
+        return cached_lats, cached_lons, False
+
+    subset = facilities[facilities["facility_type"].isin(types)]
+    if subset.empty:
+        return np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64), False
+
+    if required_facility == "verified_parking":
+        if "access_status" not in subset.columns or "verification_status" not in subset.columns:
+            return np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64), False
+        access = subset["access_status"].astype("string").str.strip().str.lower().fillna("")
+        verif = subset["verification_status"].astype("string").str.strip().str.lower().fillna("")
+        excluded_access = (
+            ("private", "prohibited", "unknown", "")
+            if include_restricted_parking
+            else ("private", "prohibited", "unknown", "customers", "permit", "")
+        )
+        eligible = (~access.isin(excluded_access)) & (
+            ~verif.isin(("unverified", "conflict_flagged", ""))
+        )
+        subset = subset[eligible]
+
+    if subset.empty:
+        lats = np.empty(0, dtype=np.float64)
+        lons = np.empty(0, dtype=np.float64)
+    else:
+        valid_ids = pd.Series(True, index=subset.index)
+        for col in ("facility_id", "source", "source_id", "facility_type"):
+            valid_ids &= subset[col].astype("string").str.strip().fillna("").ne("")
+        lat_s = pd.to_numeric(subset["latitude"], errors="coerce")
+        lon_s = pd.to_numeric(subset["longitude"], errors="coerce")
+        no_bool = ~(
+            subset["latitude"].map(pd.api.types.is_bool)
+            | subset["longitude"].map(pd.api.types.is_bool)
+        )
+        valid_geo = (
+            valid_ids
+            & no_bool
+            & lat_s.notna()
+            & lon_s.notna()
+            & lat_s.between(-90.0, 90.0)
+            & lon_s.between(-180.0, 180.0)
+            & np.isfinite(lat_s.to_numpy(dtype=np.float64, na_value=np.nan))
+            & np.isfinite(lon_s.to_numpy(dtype=np.float64, na_value=np.nan))
+        )
+        lats = lat_s[valid_geo].to_numpy(dtype=np.float64)
+        lons = lon_s[valid_geo].to_numpy(dtype=np.float64)
+
+    if (
+        not isinstance(cache, dict)
+        or cache.get("frame") is not facilities
+        or cache.get("length") != len(facilities)
+    ):
+        cache = {"frame": facilities, "length": len(facilities)}
+        try:
+            store._facility_coord_cache = cache  # type: ignore[attr-defined]
+        except AttributeError:
+            cache = None
+    if isinstance(cache, dict):
+        cache[cache_key] = (lats, lons)
+    return lats, lons, False
+
+
+def filter_places_by_required_facility(
+    store: SnapshotStore,
+    places: list[PlaceSearchRecord],
+    required_facility: RequiredFacilityKind,
+    *,
+    radius_m: float = 500.0,
+    include_restricted_parking: bool = True,
+) -> tuple[list[PlaceSearchRecord], bool]:
+    """Filter candidate places by verified nearby facility presence using spatial indexing.
+
+    Args:
+        store (SnapshotStore): Loaded facility snapshot store and source states.
+        places (list[PlaceSearchRecord]): Candidate destination records to filter.
+        required_facility (RequiredFacilityKind): Requested facility category filter.
+        radius_m (float): Inclusive straight-line distance in meters.
+        include_restricted_parking (bool): Whether customer/permit lots count for
+            ``verified_parking``.
+
+    Returns:
+        tuple[list[PlaceSearchRecord], bool]: Filtered places preserving input order and
+        a flag indicating whether the required facility dataset was unavailable.
+    """
+    if not places or radius_m < 0 or not math.isfinite(radius_m):
+        return [], False
+    lats, lons, source_unavailable = _extract_eligible_facility_coords(
+        store,
+        required_facility,
+        include_restricted_parking=include_restricted_parking,
+    )
+    if source_unavailable:
+        return [], True
+    if len(lats) == 0:
+        return [], False
+
+    d_lat = radius_m / 110_000.0 + 0.01
+    matched: list[PlaceSearchRecord] = []
+    for place in places:
+        center = _coordinate_pair((place.get("latitude"), place.get("longitude")))
+        if center is None:
+            continue
+        p_lat, p_lon = center
+        d_lon = radius_m / (110_000.0 * max(0.05, math.cos(math.radians(p_lat)))) + 0.01
+        if d_lon >= 180.0:
+            candidate_idx = range(len(lats))
+        else:
+            mask = (np.abs(lats - p_lat) <= d_lat) & (np.abs(lons - p_lon) <= d_lon)
+            if not mask.any():
+                continue
+            candidate_idx = np.flatnonzero(mask)
+        if any(
+            calculate_distance(center, (float(lats[idx]), float(lons[idx]))) <= radius_m
+            for idx in candidate_idx
+        ):
+            matched.append(place)
+    return matched, False
 
 
 def place_has_required_facility(
@@ -170,21 +334,11 @@ def place_has_required_facility(
         ``source_unavailable`` is True when the required facility source is missing or
         errored.
     """
-    mode, list_key, avail_key = _REQUIRED_FACILITY_SPECS[required_facility]
-    acc = compute_place_accessibility(
+    matched, unavailable = filter_places_by_required_facility(
         store,
-        place,
-        mode=mode,
+        [place],
+        required_facility,
         radius_m=radius_m,
         include_restricted_parking=include_restricted_parking,
-        include_unverified_parking=False,
-        include_street_parking=False,
     )
-    if acc.get(list_key):
-        return True, False
-    cat_status = (acc.get("source_availability") or {}).get(avail_key, {}).get("status")
-    unavailable = acc.get("status") in ("unavailable", "error") or cat_status in (
-        "not_loaded",
-        "error",
-    )
-    return False, unavailable
+    return bool(matched), unavailable

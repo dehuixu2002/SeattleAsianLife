@@ -605,3 +605,59 @@ def test_required_facility_filters_verified_parking_and_reports_unavailable_sour
     bike_body = bike_missing.json()
     assert bike_body["status"] == "empty"
     assert "unavailable" in (bike_body.get("message") or "").lower()
+
+
+def test_required_facility_batch_filtering_handles_large_snapshot_quickly(client):
+    import time
+
+    store = client.app.state.snapshots
+    base_place = store.places.iloc[[0]].copy()
+    store.places = pd.concat(
+        [
+            base_place.assign(
+                place_id=f"bench_place_{i}",
+                source_id=f"osm:node/{910000 + i}",
+                latitude=47.60 + (i % 50) * 0.002,
+                longitude=-122.34 + (i // 50) * 0.002,
+            )
+            for i in range(750)
+        ],
+        ignore_index=True,
+    )
+    lots = store.facilities.loc[store.facilities.facility_type == "car_parking_lot"]
+    base_lot = lots.iloc[[0]].copy()
+    verified_rows = pd.concat(
+        [
+            base_lot.assign(
+                facility_id=f"v_lot_{i}",
+                source_id=f"lot_{i}",
+                latitude=47.60 + (i % 50) * 0.002,
+                longitude=-122.34 + (i // 50) * 0.002,
+                access_status="public",
+                verification_status="source_verified",
+            )
+            for i in range(50)
+        ],
+        ignore_index=True,
+    )
+    street_rows = pd.concat(
+        [
+            base_lot.assign(
+                facility_id=f"street_noise_{i}",
+                facility_type="street_parking",
+                source_id=f"st_{i}",
+                latitude=47.55 + (i % 100) * 0.001,
+                longitude=-122.35 + (i // 100) * 0.001,
+            )
+            for i in range(8000)
+        ],
+        ignore_index=True,
+    )
+    store.facilities = pd.concat([verified_rows, street_rows], ignore_index=True)
+
+    started = time.perf_counter()
+    resp = client.get(f"{API}/places", params={"required_facility": "verified_parking"})
+    elapsed_ms = (time.perf_counter() - started) * 1000.0
+    assert resp.status_code == 200
+    assert resp.json()["total_count"] > 0
+    assert elapsed_ms < 500.0

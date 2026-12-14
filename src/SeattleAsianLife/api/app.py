@@ -20,7 +20,10 @@ from SeattleAsianLife.models import INSPECTION_DISCLAIMER, PlaceSearchRecord
 from SeattleAsianLife.search import search_places
 
 from . import ai_search
-from .accessibility_service import compute_place_accessibility, place_has_required_facility
+from .accessibility_service import (
+    compute_place_accessibility,
+    filter_places_by_required_facility,
+)
 from .dependencies import DATASET_LABELS, SnapshotStore, load_snapshots
 from .privacy import RequestPolicy, StripQuery
 from .schemas import (
@@ -219,23 +222,17 @@ def create_app(
         if result["status"] in ("error", "invalid_origin"):
             raise _unloaded_places()
         if query.required_facility is not None and result["places"]:
-            filtered_places = []
-            any_unavailable = False
-            for record in result["places"]:
-                matched, unavailable = place_has_required_facility(
-                    store,
-                    record,
-                    query.required_facility,
-                    radius_m=query.facility_radius_m,
-                    include_restricted_parking=query.include_restricted_parking,
-                )
-                any_unavailable = any_unavailable or unavailable
-                if matched:
-                    filtered_places.append(record)
+            filtered_places, source_unavailable = filter_places_by_required_facility(
+                store,
+                result["places"],
+                query.required_facility,
+                radius_m=query.facility_radius_m,
+                include_restricted_parking=query.include_restricted_parking,
+            )
             result["places"] = filtered_places
             result["total_count"] = len(filtered_places)
             result["status"] = "results" if filtered_places else "empty"
-            if not filtered_places and any_unavailable:
+            if not filtered_places and source_unavailable:
                 result["message"] = (
                     "Nearby facility data is unavailable or failed validation; "
                     "cannot confirm matching facilities."
