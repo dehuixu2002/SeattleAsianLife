@@ -90,3 +90,7 @@ frontend/coverage/
 frontend/.env
 frontend/.env.*
 !frontend/.env.example
+
+# Local environment, including encrypted values
+.env.*
+!.env.example
