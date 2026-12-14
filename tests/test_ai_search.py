@@ -315,7 +315,7 @@ def test_main_flow_2_near_me_dim_sum_bike_parallel_top3_and_no_raw_coords_sent_t
         query="我附近找点心，优先有自行车架",
         origin_context=AiOriginContext(
             active_origin_id="device_location",
-            active_origin_label="My location",
+            active_origin_label="My location (47.5980, -122.3230)",
             has_device_location=True,
         ),
         execution_origin=AiExecutionOrigin(
@@ -327,6 +327,8 @@ def test_main_flow_2_near_me_dim_sum_bike_parallel_top3_and_no_raw_coords_sent_t
 
     # Raw coordinates must NEVER appear in the messages sent to the LLM.
     serialized_prompt = json.dumps(stub.calls[0], ensure_ascii=False)
+    assert "47.5980" not in serialized_prompt
+    assert "-122.3230" not in serialized_prompt
     assert "47.598012" not in serialized_prompt
     assert "-122.323045" not in serialized_prompt
     assert "device_location" in serialized_prompt

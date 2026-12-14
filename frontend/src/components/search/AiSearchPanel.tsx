@@ -61,6 +61,8 @@ export function AiSearchPanel({
       className="sal-ai-panel"
       aria-label="AI Search assistant"
     >
+      <p>AI sends your question and previous filters to the configured provider.
+        Leave out addresses and personal details. Regular search stays available.</p>
       <form className="sal-ai-form" onSubmit={handleSubmit}>
         <label className="sal-ai-input-wrap">
           <span className="sal-ai-label">AI Search (中文 / English)</span>

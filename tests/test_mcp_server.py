@@ -198,3 +198,17 @@ def test_mcp_against_real_local_snapshots_when_present(monkeypatch) -> None:
     # Ensure entire payload is cleanly JSON-serializable against real CSV/Parquet dtypes.
     assert json.dumps(acc) and json.dumps(safety)
     assert os.getenv("SEATTLEASIANLIFE_PLACES_MANIFEST") == str(manifest)
+
+
+def test_mcp_requires_explicit_boolean_parking_flags():
+    import pytest
+
+    store = _sample_store()
+    server = SeattleAsianLifeMcpServer(store)
+    for key in (
+        "include_restricted_parking", "include_unverified_parking", "include_street_parking",
+    ):
+        with pytest.raises(ValueError, match="must be boolean"):
+            server.call_tool("check_place_accessibility", {
+                "place_id": store.places.iloc[0].place_id, key: "false",
+            })

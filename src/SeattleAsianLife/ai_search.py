@@ -298,31 +298,20 @@ class OpenAICompatibleConfig:
 
 def load_model_config_from_env() -> OpenAICompatibleConfig | None:
     """Resolve OpenAI-compatible credentials from environment variables."""
-    sal_key = os.getenv("SAL_AI_API_KEY", "").strip()
-    openai_key = os.getenv("OPENAI_API_KEY", "").strip()
-    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
-    api_key = sal_key or openai_key or gemini_key
+    # Never claim an unrelated service credential from the developer's shell.
+    api_key = os.getenv("SAL_AI_API_KEY", "").strip()
     if not api_key:
         return None
-
-    using_gemini_default = bool(gemini_key and not sal_key and not openai_key)
-    default_base = (
-        "https://generativelanguage.googleapis.com/v1beta/openai"
-        if using_gemini_default
-        else "https://api.openai.com/v1"
-    )
-    default_model = "gemini-2.5-flash" if using_gemini_default else "gpt-4o-mini"
-
-    base_url = (
-        os.getenv("SAL_AI_BASE_URL", "").strip()
-        or os.getenv("OPENAI_BASE_URL", "").strip()
-        or default_base
-    ).rstrip("/")
-    model = (
-        os.getenv("SAL_AI_MODEL", "").strip()
-        or os.getenv("OPENAI_MODEL", "").strip()
-        or default_model
-    )
+    base_url = os.getenv("SAL_AI_BASE_URL", "").strip().rstrip("/")
+    if base_url not in {
+        "https://api.openai.com/v1",
+        "https://generativelanguage.googleapis.com/v1beta/openai",
+        "https://openrouter.ai/api/v1",
+    }:
+        return None
+    model = os.getenv("SAL_AI_MODEL", "").strip()
+    if not model:
+        return None
     timeout_raw = os.getenv("SAL_AI_TIMEOUT_S", "").strip()
     try:
         timeout_s = max(1.0, float(timeout_raw)) if timeout_raw else DEFAULT_MODEL_TIMEOUT_S
@@ -365,7 +354,9 @@ class OpenAICompatibleModelClient:
             "messages": messages,
         }
         try:
-            with httpx.Client(timeout=effective_timeout, transport=self._transport) as client:
+            with httpx.Client(
+                timeout=effective_timeout, transport=self._transport, trust_env=False,
+            ) as client:
                 response = client.post(
                     f"{self._config.base_url}/chat/completions",
                     headers=headers,
@@ -556,7 +547,6 @@ def _build_parser_messages(request: AiSearchRequest) -> list[dict[str, str]]:
     """Build LLM prompt context using ONLY origin identifiers/flags (never raw coordinates)."""
     ctx_summary = {
         "active_origin_id": request.origin_context.active_origin_id,
-        "active_origin_label": request.origin_context.active_origin_label,
         "has_device_location": request.origin_context.has_device_location,
         "has_map_origin": request.origin_context.has_map_origin,
     }
@@ -1231,7 +1221,7 @@ def run_ai_search(
                 "model_unconfigured",
             )
             msg = (
-                "AI 模型凭证未配置（缺少 SAL_AI_API_KEY / OPENAI_API_KEY / GEMINI_API_KEY）。"
+                "AI 模型凭证未配置（缺少 SAL_AI_API_KEY / SAL_AI_BASE_URL / SAL_AI_MODEL）。"
                 "你仍可继续使用普通搜索与 Locate me。"
                 if is_zh
                 else "AI model credentials are not configured. Normal search and Locate me "

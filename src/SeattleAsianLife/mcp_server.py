@@ -85,6 +85,7 @@ def _tool_definitions() -> list[dict[str, Any]]:
                         "default": 500,
                     },
                     "include_restricted_parking": {"type": "boolean", "default": True},
+                    "include_street_parking": {"type": "boolean", "default": False},
                     "include_unverified_parking": {"type": "boolean", "default": False},
                 },
                 "required": ["place_id"],
@@ -265,13 +266,20 @@ class SeattleAsianLifeMcpServer:
         mode = args.get("mode")
         if mode is not None and mode not in TRANSPORTATION_MODES:
             raise ValueError(f"Unsupported mode: {mode!r}")
+        def flag(key: str, default: bool = False) -> bool:
+            value = args.get(key, default)
+            if not isinstance(value, bool):
+                raise ValueError(f"{key} must be boolean.")
+            return value
+
         result = compute_place_accessibility(
             self.store,
             place,
             mode=mode,
             radius_m=radius_m,
-            include_restricted_parking=bool(args.get("include_restricted_parking", True)),
-            include_unverified_parking=bool(args.get("include_unverified_parking", False)),
+            include_restricted_parking=flag("include_restricted_parking", True),
+            include_unverified_parking=flag("include_unverified_parking"),
+            include_street_parking=flag("include_street_parking"),
         )
         return {
             "place_name": place["name"],

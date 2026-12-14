@@ -10,9 +10,9 @@ Use this workflow when answering Seattle restaurant, cafe, grocery, transit, cyc
 ## Local Snapshot Reality (Do Not Extrapolate Beyond What Exists)
 
 Before filtering or making claims, know what the processed snapshots actually contain (call `get_dataset_coverage_summary` to confirm live counts):
-- **Places** (`716` OSM rows in `places.manifest.json`): `latitude`/`longitude` populated cleanly; `cuisine` (`696/716`) and `opening_hours` (`546/716`) available; **`price` is currently `0/716` populated** in the OSM snapshot, so passing `max_price` removes unpriced rows unless relaxed.
+- **Places** Use the live summary for coverage. Price filters exclude unpriced rows.
 - **Food safety** (`inspections_clean.csv` + `matches.csv`): matched by `match_status` (`confirmed`, `uncertain`, `unmatched`). Always quote `match_status` and the mandatory disclaimer — never guarantee current safety.
-- **Accessibility** (`facilities_v2.csv`, `50,544` rows): `bus_stop`, `light_rail_station`, `bicycle_rack`, and Parking V2 (`car_parking_lot`, `parking_garage`, `street_parking`, `offstreet_parking_unknown`).
+- **Accessibility** (`facilities_v2.csv`): `bus_stop`, `light_rail_station`, `bicycle_rack`, and Parking V2 (`car_parking_lot`, `parking_garage`, `street_parking`, `offstreet_parking_unknown`).
 
 ## Required Tool Execution Workflow
 

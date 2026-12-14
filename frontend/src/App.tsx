@@ -278,7 +278,7 @@ export function App({ apiClient }: AppProps) {
     const response = await submitAiSearch(query, {
       originContext: {
         active_origin_id: activeOriginId,
-        active_origin_label: originLabel,
+        active_origin_label: null,
         has_device_location: deviceCoords !== null,
         has_map_origin: mapCoords !== null,
       },
