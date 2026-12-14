@@ -57,7 +57,9 @@ To use Seattle data, follow the [snapshot instructions](docs/api_development.md)
 and start `SAL` without the demo flag. Try the collections menu or ask
 “Which Vietnamese restaurant is closest for both of us between UD and UW Red Square?”
 The guide minimizes the longer straight-line distance. Travel times, current
-parking availability and menu budgets require separate verification.
+parking availability and final bills require separate verification. A live
+budget search covers only places with prices. Open a result to see the specific
+[menu example](examples/curation/seattle_menu_prices.json), date and source.
 See the [field demo and limitations](design/demo.md), [data policy](DATA_SOURCES.md)
 and [privacy controls](SECURITY.md). Optional online classification requires explicit
 confirmation for each question. The core library needs no model.

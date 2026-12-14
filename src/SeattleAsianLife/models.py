@@ -397,6 +397,7 @@ class PlaceRecord(_PlaceRecordRequired, total=False):
     latitude: float | None
     longitude: float | None
     price: float | None
+    menu_sample: dict[str, str] | None
     website: str | None
     opening_hours: str | None
     updated_at: str | None

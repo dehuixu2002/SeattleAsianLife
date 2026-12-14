@@ -38,7 +38,7 @@ permission to redistribute a provider's database. Preserve original source attri
 
 The local bundle builder applies [branch evidence](examples/curation/seattle_inspections.json)
 after ordinary matching. Each entry pairs a specific place and King County establishment
-with the business's own location page and review date. The county source is
+with a dated location page or a city business license query. The county source is
 [Food Establishment Inspection Data](https://data.kingcounty.gov/Health-Wellness/Food-Establishment-Inspection-Data/r878-4sxa).
 Only uncertain matches qualify. The normalized street and unit must identify one place
 and one establishment across the complete snapshot. Both names, city, ZIP and IDs
@@ -46,6 +46,34 @@ must still match the reviewed evidence. A move, changed operator or shared addre
 blocks the alias. Inspect `inspections.skipped_aliases` in the bundle report on refresh.
 The method `reviewed_branch_alias` records identity evidence only. It says nothing
 about current food safety. An absent county match does not mean a venue was never inspected.
+
+The December 14 review cross-checked the [active Seattle business license
+register](https://data.seattle.gov/City-Administration/Active-Business-License-Tax-Certificate/wnbq-64tb).
+We looked for one food-service registration (NAICS 722) at the complete Seattle
+address, including unit and ZIP, and a county inspection in 2025 or later. We
+reviewed trade names and corporate names for spelling, branch and operator
+relationships. A matching address alone was insufficient. Each decision links
+to the specific city query. Recheck the live register on refresh, since license
+records can change and the offline build checks only place and county identities.
+The raw register and contact information stay outside the repository.
+
+### Dated menu examples
+
+The [USD examples](examples/curation/seattle_menu_prices.json) record one item
+or set per branch with its official menu link and date checked. Examples include
+[Saigon Deli](https://saigondeliuw.com/) and [Thai Ocean](https://www.thaiocean.com/menu).
+Prices describe that item in the indicated context. Portions, ordering channels,
+service charges and availability vary. They cannot establish a minimum spend,
+a typical bill or the cost of an entire meal.
+
+The bundle copies this evidence into its hashed place manifest. The builder
+and API startup apply it in memory only for a unique matching ID, exact name
+and address, and an otherwise missing price. Future checks and checks older
+than 90 days are ignored. Restart the service to re-evaluate freshness. The
+report records coverage at build time. The original place CSV stays unchanged.
+Budget searches exclude unknown prices and use the inclusive item price before
+extras. Search and detail responses pair `price` with `menu_sample` containing
+`item`, `verified_at` and `reference_url` when a menu example supplied the value.
 
 ### Parking access evidence
 
@@ -56,3 +84,11 @@ Customer and visitor rules remain restricted. In particular, see the
 [Metro lot directory](https://kingcounty.gov/en/dept/metro/rider-tools/parking-locations)
 and [Metro parking regulations](https://cdn.kingcounty.gov/en/dept/metro/rider-tools/parking-locations/regulations)
 for the Olson Place park-and-ride. A verified record can still lack a current rate.
+
+The December 14 decisions also check that the source point remains within
+40 meters of the reviewed position. See [UW self-serve parking](https://transportation.uw.edu/park/visitor/self-serve),
+[Swedish First Hill](https://www.swedish.org/locations/first-hill-campus/patients-and-visitors/campus-map-directions-and-parking)
+and [Seattle Center](https://seattlecenter.com/visitor-info/parking). The off-street
+resolver routes explicit [street parking](https://wiki.openstreetmap.org/wiki/Street_parking)
+tags and `parking=no` to review before matching. They cannot supply access to a
+garage at the same address. The separate SDOT street inventory remains opt-in.

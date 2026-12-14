@@ -70,7 +70,14 @@ class ErrorEnvelope(WireModel):
     error: ErrorPayload
 
 
+class MenuSample(WireModel):
+    item: str
+    reference_url: str
+    verified_at: str
+
+
 class Place(WireModel):
+    menu_sample: MenuSample | None = None
     place_id: str
     name: str
     collection: str | None = None

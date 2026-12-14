@@ -22,6 +22,7 @@ export interface PlaceRecord {
   latitude?: number | null;
   longitude?: number | null;
   price?: number | null;
+  menu_sample?: { item: string; reference_url: string; verified_at: string } | null;
   website?: string | null;
   opening_hours?: string | null;
   updated_at?: string | null;

@@ -10,7 +10,8 @@ and selects a starting point. Search matches a complete cuisine token, including
 one within a semicolon-separated field. The result list and pins follow the same page.
 With a starting point the list shows straight-line distance. Without a point the
 student can still browse. If no record matches, remove a constraint. A price cap
-excludes missing prices, so the live guide hides budget controls.
+excludes missing prices. The live guide shows a dated menu example and its source
+so the student can check the price for that item before ordering.
 
 ## Meet a friend between two landmarks
 

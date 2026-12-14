@@ -180,7 +180,7 @@ class SeattleAsianLifeMcpServer:
             "caveats": [
                 DISTANCE_CAVEAT,
                 INSPECTION_DISCLAIMER,
-                "When places_with_price is 0, max_price filters out all unpriced places.",
+                "A budget excludes missing prices. Menu samples cover one item before extras.",
             ],
         }
 

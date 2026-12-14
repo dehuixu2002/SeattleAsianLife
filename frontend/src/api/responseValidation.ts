@@ -35,11 +35,20 @@ const array = (check: Check): Check => (value) => Array.isArray(value) && value.
 const coordinates: Check = (value) =>
   Array.isArray(value) && value.length === 2 && value.every(number);
 
-const place: Check = (value) => fields(value, {
+const menuSample: Check = (value) => fields(value, {
+  item: (v) => typeof v === "string" && v.trim().length > 0,
+  reference_url: (v) => typeof v === "string" && /^https:\/\/[^/\s]+/i.test(v),
+  verified_at: (v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v),
+});
+
+const place: Check = (value) => isObject(value) &&
+  (value.menu_sample == null || (typeof value.price === "number" && value.price > 0)) &&
+  fields(value, {
   place_id: string, name: string, category: string, source: string, source_id: string,
 }, {
   collection: nullable(string), cuisine: nullable(string), address: nullable(string), city: nullable(string),
   zip_code: nullable(string), latitude: nullable(number), longitude: nullable(number),
+  menu_sample: nullable(menuSample),
   price: nullable(number), website: nullable(string), opening_hours: nullable(string),
   updated_at: nullable(string), distance_m: nullable(number),
 });

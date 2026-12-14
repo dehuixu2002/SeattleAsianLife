@@ -1,4 +1,5 @@
 const paths = {
+  menu: "M4 3h16v18H4z M8 8h8 M8 12h8 M8 16h4",
   pin: "M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0 M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
   clock: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M12 6v6l4 2",
   inspection: "M9 5H5v17h14V5h-4 M9 3h6v4H9z M8 14l3 3 5-6",

@@ -181,7 +181,7 @@ def test_mcp_against_real_local_snapshots_when_present(monkeypatch) -> None:
 
     summary = server.call_tool("get_dataset_coverage_summary", {})
     assert summary["places_total"] == json.loads(manifest.read_text())["accepted_count"] > 0
-    assert summary["places_with_price"] == 0
+    assert summary["places_with_price"] == int(store.places.price.notna().sum())
     assert summary["facilities_total"] > 0
 
     sushi_uw = server.call_tool(

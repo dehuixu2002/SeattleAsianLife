@@ -105,7 +105,10 @@ def search_places(
     records = result["places"]
     if center is not None:
         result.update(origin=center, distance_caveat=DISTANCE_CAVEAT)
-    for row in selected.loc[:, list(PLACES_COLUMNS)].to_dict("records"):
+    columns = list(PLACES_COLUMNS)
+    if "menu_sample" in selected:
+        columns.append("menu_sample")
+    for row in selected.loc[:, columns].to_dict("records"):
         if any(pd.isna(row[key]) or not str(row[key]).strip() for key in (
             "place_id", "name", "category", "source", "source_id",
         )):

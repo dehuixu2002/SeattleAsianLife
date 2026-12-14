@@ -500,3 +500,39 @@ def test_city_operator_evidence_requires_address_and_compatible_type(
     else:
         assert filter_recommended_parking(clean).empty
         assert "curation_identity_mismatch" in review.review_reason.tolist()
+
+
+@pytest.mark.parametrize(
+    "tag", ["street_side", "lane", "on_kerb", "half_on_kerb", "shoulder", "no"],
+)
+def test_street_tags_never_supply_garage_access(tag):
+    base = {"name": "Garage 1", "address": "10 Main St", "latitude": 47.6, "longitude": -122.3}
+    city = pd.DataFrame([{**base, "source_id": "1", "facility_type": "parking_garage"}])
+    osm = [{**base, "source_id": "osm:way/9", "osm_tags": {"parking": tag, "access": "yes"}}]
+    clean, review = resolve_offstreet_parking(city, osm)
+    assert clean.source_id.tolist() == ["1"]
+    assert clean.access_status.tolist() == ["unknown"]
+    assert review.source_id.tolist() == ["osm:way/9"]
+    assert review.review_reason.tolist() == [
+        "explicit_no_parking" if tag == "no" else "street_parking_out_of_scope"
+    ]
+
+
+def test_venue_evidence_does_not_follow_a_relocated_garage(tmp_path):
+    evidence = {"osm_parking:osm:way/1": {
+        "expected_name": "Garage", "expected_point": "47.6,-122.3",
+        "verification_url": "https://example.org", "verified_at": "2026-12-14",
+        "access_status": "customers", "pricing_status": "paid", "parking_rate": "Posted",
+        "restrictions": "Visitors", "address": "10 Main St",
+    }}
+    path = tmp_path / "evidence.json"
+    path.write_text(json.dumps(evidence))
+    osm = [{"name": "Garage", "source_id": "osm:way/1", "parking": "multi-storey",
+            "latitude": 47.61, "longitude": -122.3}]
+    rules = load_parking_curation(path)
+    clean, review = resolve_offstreet_parking(pd.DataFrame(), osm, curation=rules)
+    assert clean.access_status.tolist() == ["unknown"]
+    assert review.review_reason.tolist() == ["curation_identity_mismatch"]
+    osm[0]["latitude"] = 47.6
+    clean, _ = resolve_offstreet_parking(pd.DataFrame(), osm, curation=rules)
+    assert clean.access_status.tolist() == ["customers"]

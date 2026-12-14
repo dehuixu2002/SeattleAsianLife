@@ -1388,6 +1388,13 @@ def run_ai_search(
         and "price" in store.places.columns
         and store.places["price"].notna().any()
     )
+    if parsed_filters.max_price is not None and store.places is not None and (
+        "menu_sample" in store.places
+    ):
+        warnings.append(
+            "预算只按有记录的单道菜标价筛选。其他菜品、税费和小费另计。"
+            if is_zh else "Budgets use listed menu examples. Other items, tax and tips may vary."
+        )
     if parsed_filters.max_price is not None and store.places is not None and not has_price_data:
         warnings.append(
             f"当前商家快照暂无价格数据（0/{len(store.places)} 家有价格），按预算筛选可能匹配 0 家。"

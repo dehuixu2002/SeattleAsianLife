@@ -12,6 +12,7 @@ import pandas as pd
 
 from SeattleAsianLife.inspection_processing import clean_inspections, load_inspections
 from SeattleAsianLife.matching import apply_reviewed_aliases, match_inspections
+from SeattleAsianLife.menu_prices import apply_menu_prices
 from SeattleAsianLife.models import DataLoadError
 from SeattleAsianLife.place_snapshots import (
     load_place_snapshot,
@@ -38,8 +39,11 @@ def build_bundle(args: argparse.Namespace, stage: Path) -> dict:
     for artifact in artifacts.values():
         source = resolve_manifest_snapshot_for_artifact(args.places_manifest, artifact)
         copyfile(source, place_manifest.parent / source.name)
+    menu_file = Path(__file__).with_name("curation") / "seattle_menu_prices.json"
+    published["menu_prices"] = json.loads(menu_file.read_text(encoding="utf-8"))
     place_manifest.write_text(json.dumps(published, indent=2) + "\n", encoding="utf-8")
     places, place_metadata = load_place_snapshot(place_manifest)
+    places = apply_menu_prices(places, published["menu_prices"])
     raw, inspection_source = load_inspections(args.inspection_csv)
     inspections, inspection_review = clean_inspections(raw)
     matches = match_inspections(places, inspections)
@@ -93,6 +97,9 @@ def build_bundle(args: argparse.Namespace, stage: Path) -> dict:
         "places": {
             "manifest": "places/places.manifest.json",
             "accepted": len(places),
+            "menu_samples": int(places["menu_sample"].notna().sum())
+            if "menu_sample" in places else 0,
+            "menu_sha256": sha256_file(menu_file),
             "missing": places[["price", "address", "city", "cuisine"]].isna().sum().to_dict(),
             "sha256": place_metadata["sha256"],
         },

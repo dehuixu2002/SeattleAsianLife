@@ -483,7 +483,7 @@ def load_parking_curation(path: Path) -> dict[str, dict[str, str]]:
         if not isinstance(data, dict):
             raise ValueError("Expected an object keyed by facility ID")
         for facility_id, entry in data.items():
-            optional = {"expected_address", "facility_type", "display_name"}
+            optional = {"expected_point", "expected_address", "facility_type", "display_name"}
             if not facility_id.strip() or not isinstance(entry, dict) or (
                 set(entry) - optional not in (
                     fields, fields | {"duplicate_id", "duplicate_name", "duplicate_address"},
@@ -492,6 +492,10 @@ def load_parking_curation(path: Path) -> dict[str, dict[str, str]]:
                 raise ValueError(f"Missing or unexpected fields for {facility_id}")
             if not all(isinstance(value, str) and value.strip() for value in entry.values()):
                 raise ValueError(f"Evidence fields must be nonempty strings for {facility_id}")
+            if "expected_point" in entry and _coordinate_pair(
+                tuple(float(part) for part in entry["expected_point"].split(","))
+            ) is None:
+                raise ValueError(f"Invalid expected point for {facility_id}")
             if "facility_type" in entry and (
                 entry["facility_type"] not in {"parking_garage", "car_parking_lot"}
                 or "expected_address" not in entry
@@ -520,6 +524,10 @@ def _apply_parking_curation(
         row = by_id.get(facility_id)
         if (
             not row or _norm(row["name"]) != _norm(entry["expected_name"])
+            or ("expected_point" in entry and calculate_distance(
+                (row["latitude"], row["longitude"]),
+                tuple(float(part) for part in entry["expected_point"].split(",")),
+            ) > 40)
             or ("expected_address" in entry
                 and _norm(row["address"]) != _norm(entry["expected_address"]))
             or ("facility_type" in entry and row["facility_type"] not in
@@ -648,6 +656,15 @@ def resolve_offstreet_parking(
         seen_osm_ids.add(source_id)
         embedded_tags = osm.get("osm_tags")
         tags = embedded_tags if isinstance(embedded_tags, dict) else {}
+        # Keep curb features out of off-street matching, even when their
+        # addresses coincide with an SDOT garage. Street data is loaded separately.
+        parking_tag = (_first_text(tags.get("parking"), osm.get("parking")) or "").casefold()
+        if parking_tag in {"street_side", "lane", "on_kerb", "half_on_kerb", "shoulder"}:
+            review_rows.append(_clean_review_record(osm, "street_parking_out_of_scope"))
+            continue
+        if parking_tag == "no":
+            review_rows.append(_clean_review_record(osm, "explicit_no_parking"))
+            continue
         motorcar = _first_text(osm.get("motorcar"), tags.get("motorcar"))
         motor_vehicle = _first_text(osm.get("motor_vehicle"), tags.get("motor_vehicle"))
         vehicle = _first_text(osm.get("vehicle"), tags.get("vehicle"))

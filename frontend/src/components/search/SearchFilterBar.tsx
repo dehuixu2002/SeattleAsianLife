@@ -50,7 +50,7 @@ function parseFiniteNonNegative(
 }
 
 export function SearchFilterBar({
-  showBudget = true,
+  useSamplePrices = true,
   params,
   accessibilityParams,
   isLoading,
@@ -287,7 +287,7 @@ export function SearchFilterBar({
         </button>
       </div>
 
-      {!showBudget && <label className="sal-field">
+      {!useSamplePrices && <label className="sal-field">
         <span className="sal-visually-hidden">Explore a collection</span>
         <select aria-label="Explore a collection" value={params.collection ?? ""}
           onChange={(event) => {
@@ -355,9 +355,8 @@ export function SearchFilterBar({
           />
         </label>
 
-        {showBudget && <>
         <label className="sal-field">
-          <span>Max price ($)</span>
+          <span>{useSamplePrices ? "Max price ($)" : "Max menu item price ($)"}</span>
           <input
             type="text"
             inputMode="decimal"
@@ -375,9 +374,9 @@ export function SearchFilterBar({
           ) : null}
         </label>
         <p id="sal-price-coverage" className="sal-search-note">
-          A budget excludes places without a listed price.
+          {useSamplePrices ? "A budget excludes places without a listed price."
+            : "Only places with a dated menu example qualify. Other dishes, tax and tips may cost more."}
         </p>
-        </>}
 
         <label className="sal-field">
           <span>How you’ll get there</span>

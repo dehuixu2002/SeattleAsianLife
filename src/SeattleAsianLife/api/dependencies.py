@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from SeattleAsianLife.menu_prices import apply_menu_prices
 from SeattleAsianLife.models import (
     INSPECTIONS_COLUMNS,
     INSPECTIONS_DTYPES,
@@ -252,7 +253,7 @@ def load_snapshots(settings: dict[str, str] | None = None) -> SnapshotStore:
                 isinstance(value, str) for value in collections.values()
             ):
                 raise DataLoadError("Invalid collections in place manifest")
-            store.places = loaded_places
+            store.places = apply_menu_prices(loaded_places, manifest.get("menu_prices", {}))
             store.collections = collections
             snapshot_meta = manifest.get("source_snapshot")
             last_updated = (

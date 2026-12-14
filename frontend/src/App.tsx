@@ -216,7 +216,7 @@ export function App({ apiClient, demo = false }: AppProps) {
             focusPanel("results");
           }} />
           <SearchFilterBar
-            showBudget={client.mode === "mock" || demo}
+            useSamplePrices={client.mode === "mock" || demo}
             params={params}
             accessibilityParams={accessibilityParams}
             isLoading={searchState.status === "loading"}

@@ -42,3 +42,22 @@ Counts can overlap. The tea collection is broader than the 42 exact bubble_tea
 matches. Review [curation](../examples/curation/) and [source terms](../DATA_SOURCES.md)
 before redistributing data. Map imagery credits belong to © OpenStreetMap contributors.
 For a reproducible synthetic comparison see [the review experiment](../examples/technology_review/).
+
+## December 14 local refresh
+
+The comparison above describes the slide snapshot. Rebuilding with the same
+732 places and county file preserved all 246 prior links and confirmed 106 more.
+The updated totals are 352 confirmed, 266 uncertain and 114 unmatched. The new
+links expose another 786 historical visits. Search for Momiji SLU to compare
+the storefront name with the county record for MOMICHAN LLC.
+
+Of the original 2,692 unverified off-street records, operator evidence resolved
+10 (3 public and 7 restricted). Another 178 street features and one explicit
+no-parking feature moved to review. The updated inventory has 3,739 off-street
+entries, including 2,503 unverified and 4 separately flagged conflicts. The
+combined transportation bundle contains 50,360 records.
+
+The base OSM file still lacks prices. The live bundle adds dated examples for
+22 places. In **More filters**, enter **8.50** as the maximum menu item price.
+Saigon Deli lists a bánh mì at that price. A limit of **15** finds five examples.
+These counts can drop as menu evidence expires. See [data sources](../DATA_SOURCES.md).

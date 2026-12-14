@@ -151,14 +151,14 @@ describe("Independent REST v1 response fixtures", () => {
   });
 });
 
-function renderHttpApp() {
+function renderHttpApp(detailResponse: Payload = detail) {
   const fetchImpl = vi.fn<typeof fetch>(async (input) => {
     const url = new URL(String(input), "https://example.invalid");
     switch (url.pathname) {
       case "/api/v1/data-status": return Response.json(dataStatus);
       case "/api/v1/places/search":
       case "/api/v1/places": return Response.json(search);
-      case `/api/v1/places/${placeId}`: return Response.json(detail);
+      case `/api/v1/places/${placeId}`: return Response.json(detailResponse);
       case `/api/v1/places/${placeId}/inspections`: return Response.json(inspections);
       case `/api/v1/places/${placeId}/accessibility`: return Response.json(accessibility);
       default: throw new Error(`Unexpected request path ${url.pathname}`);
@@ -196,6 +196,7 @@ it("renders a legal PR #36 inspection and keeps legacy parking unavailable until
 
   await user.click(screen.getByText("Food inspections", { exact: true }));
   const history = within(screen.getByRole("region", { name: "Inspection history" }));
+  expect(await history.findByText(event.business_name)).toBeVisible();
   await history.findByText(/1 visit/);
   expect(history.getByText("Closed at this inspection")).toBeVisible();
   expect(history.getByText(INSPECTION_DISCLAIMER)).toBeInTheDocument();
@@ -220,4 +221,43 @@ it("renders a legal PR #36 inspection and keeps legacy parking unavailable until
   await user.click(toggle);
   await accessibilityPanel.findByText("Parking", { exact: true });
   expect(screen.queryByRole("region", { name: "Selected travel option" })).toBeNull();
+});
+
+it("keeps the menu evidence paired with a positive price", async () => {
+  const sample = { item: "Sandwich", reference_url: "https://example.org/menu", verified_at: "2026-12-14" };
+  const priced = { ...place, price: 8.50, menu_sample: sample };
+  const request = (row: Payload) => new HttpPlacesApiClient("/api", async () =>
+    Response.json({ ...search, places: [row] })).searchPlaces();
+  await expect(request(priced)).resolves.toMatchObject({ places: [priced] });
+  await expect(request({ ...place, menu_sample: null })).resolves.toBeDefined();
+  for (const bad of [
+    { ...priced, price: null },
+    { ...priced, menu_sample: { ...sample, item: false } },
+    { ...priced, menu_sample: { ...sample, reference_url: "javascript:alert(1)" } },
+    { ...priced, menu_sample: { item: "Sandwich" } },
+  ]) {
+    await expect(request(bad)).rejects.toMatchObject({ payload: { code: "INVALID_RESPONSE" } });
+  }
+});
+
+it("sends a live menu item cap with cents using the private search body", async () => {
+  const user = userEvent.setup();
+  const requests = renderHttpApp();
+  await user.click(screen.getByText(/More filters/));
+  await user.type(screen.getByLabelText("Max menu item price ($)"), "8.50");
+  await user.click(screen.getByRole("button", { name: "Search" }));
+  expect(await screen.findByText(/Only places with a dated menu example/)).toBeVisible();
+  await vi.waitFor(() => expect(requests.mock.calls.some(([, init]) =>
+    init?.method === "POST" && JSON.parse(String(init.body)).max_price === 8.5
+  )).toBe(true));
+});
+
+it("displays the exact item price, date and menu source on the selected branch", async () => {
+  const user = userEvent.setup();
+  const sample = { item: "Sandwich", reference_url: "https://example.org/menu", verified_at: "2026-12-14" };
+  renderHttpApp({ ...detail, place: { ...place, price: 8.5, menu_sample: sample } });
+  await user.click(await screen.findByText(place.name));
+  expect(await screen.findByText("Sandwich · $8.50")).toBeVisible();
+  expect(screen.getByText(/Checked 2026-12-14/)).toBeVisible();
+  expect(screen.getByRole("link", { name: "Menu" })).toHaveAttribute("href", sample.reference_url);
 });

@@ -56,7 +56,20 @@ export function PlaceDetail({
             </div>
           </div>
           {place.opening_hours && <OpeningHours value={place.opening_hours} />}
-          {place.price != null && <div className="sal-muted">Estimated ${place.price}</div>}
+          {place.price != null && (place.menu_sample ? (
+            <div className="sal-info-line">
+              <GuideIcon name="menu" />
+              <div>
+                <strong>{place.menu_sample.item} · ${place.price.toFixed(2)}</strong>
+                <div className="sal-muted">
+                  <a href={place.menu_sample.reference_url} target="_blank" rel="noopener noreferrer">
+                    Menu
+                  </a> · Checked {place.menu_sample.verified_at}
+                </div>
+                <div className="sal-muted">One item. Tax, tips and extras may vary.</div>
+              </div>
+            </div>
+          ) : <div className="sal-muted">Estimated ${place.price}</div>)}
           <div className="sal-venue-links">
             {directions && <a className="sal-btn sal-directions" href={directions} target="_blank"
               rel="noopener noreferrer">Get directions <span aria-hidden="true">↗</span></a>}

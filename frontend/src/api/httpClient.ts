@@ -125,7 +125,7 @@ export class HttpPlacesApiClient implements PlacesApiClient {
       limit: params.limit,
       offset: params.offset,
     };
-    if (fields.keyword || fields.cuisine || fields.origin_lat != null || fields.origin_lon != null) {
+    if (fields.keyword || fields.cuisine || fields.max_price != null || fields.origin_lat != null || fields.origin_lon != null) {
       const body = Object.fromEntries(Object.entries(fields).filter(([, v]) => v != null && v !== ""));
       return this.requestJson("/api/v1/places/search", isSearchResult, options, body);
     }

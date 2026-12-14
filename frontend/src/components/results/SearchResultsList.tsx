@@ -110,7 +110,9 @@ export function SearchResultsList({
                   <span className="sal-place-copy">
                     <span className="sal-place-kicker">
                       {place.collection ?? (place.category === "cafe" ? "Café" : place.category)}
-                      {place.price != null ? ` · ~$${place.price.toFixed(0)}` : ""}
+                      {place.price != null && (place.menu_sample
+                        ? ` · Menu item $${place.price.toFixed(2)}`
+                        : ` · ~$${place.price.toFixed(0)}`)}
                     </span>
                     <strong className="sal-place-name">{place.name}</strong>
                     {place.cuisine && <span className="sal-place-tags">

@@ -1,0 +1,178 @@
+{
+  "sal_osm_node_1411670996": {
+    "expected_name": "saigon deli",
+    "expected_address": "4142 brooklyn avenue northeast",
+    "item": "Bánh mì",
+    "price_usd": 8.5,
+    "reference_url": "https://saigondeliuw.com/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_5281182571": {
+    "expected_name": "korean tofu house",
+    "expected_address": "4142 brooklyn avenue northeast",
+    "item": "Mixed tofu soup",
+    "price_usd": 15.99,
+    "reference_url": "https://www.koreantofuhouse.com/collections/all",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2462449107": {
+    "expected_name": "grillbird",
+    "expected_address": "6820 greenwood avenue north",
+    "item": "Chicken teriyaki bowl",
+    "price_usd": 16,
+    "reference_url": "https://www.grillbird.com/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_way_224143656": {
+    "expected_name": "grillbird teriyaki",
+    "expected_address": "6501 35th avenue southwest",
+    "item": "Chicken teriyaki bowl",
+    "price_usd": 16,
+    "reference_url": "https://www.grillbird.com/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_3311160767": {
+    "expected_name": "thai ocean",
+    "expected_address": "401 northeast ravenna boulevard unit c",
+    "item": "Phad Thai",
+    "price_usd": 14.95,
+    "reference_url": "https://www.thaiocean.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2190510635": {
+    "expected_name": "thai fusion",
+    "expected_address": "15 nickerson street unit a",
+    "item": "Phad Thai (base)",
+    "price_usd": 15.95,
+    "reference_url": "https://www.thaifusionseattle.com/menu-1",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_5348536354": {
+    "expected_name": "jewel of india",
+    "expected_address": "4735 university way northeast",
+    "item": "Chicken tikka masala",
+    "price_usd": 18.99,
+    "reference_url": "https://www.jewelofindiawa.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2135536811": {
+    "expected_name": "dumpling the noodle",
+    "expected_address": "1723 north 45th street",
+    "item": "Pork and onion buns (4)",
+    "price_usd": 11.95,
+    "reference_url": "https://dumplingthenoodle.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_5502253231": {
+    "expected_name": "araya's place",
+    "expected_address": "5240 university way northeast unit a",
+    "item": "Phad Thai",
+    "price_usd": 18,
+    "reference_url": "https://www.arayasplace.com/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_10281498858": {
+    "expected_name": "di fiora",
+    "expected_address": "1320 university street unit 1",
+    "item": "Pad Thai Korat with chicken",
+    "price_usd": 20.5,
+    "reference_url": "https://www.difiora.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2995184294": {
+    "expected_name": "ba bar",
+    "expected_address": "2685 northeast 46th street",
+    "item": "Pandan French toast (weekend brunch)",
+    "price_usd": 9.95,
+    "reference_url": "https://www.babarseattle.com/university-village/menu/brunch/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2327651989": {
+    "expected_name": "shiro's sushi",
+    "expected_address": "2401 2nd avenue",
+    "item": "Chef's choice (16 pieces, table, per guest)",
+    "price_usd": 75,
+    "reference_url": "https://shiros.com/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_1292326964": {
+    "expected_name": "45th vegetarian thai",
+    "expected_address": "1718 north 45th street",
+    "item": "Pad Thai",
+    "price_usd": 16.95,
+    "reference_url": "https://www.45thvegetarianthai.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2131716758": {
+    "expected_name": "pinto bistro thai & sushi bar",
+    "expected_address": "408 broadway east",
+    "item": "Pad Thai (online)",
+    "price_usd": 16.95,
+    "reference_url": "https://pintobistro.com/order",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2159323152": {
+    "expected_name": "kyoto teriyaki",
+    "expected_address": "803 east pike street",
+    "item": "Chicken teriyaki",
+    "price_usd": 16.99,
+    "reference_url": "https://kyototeriyakiseattle.com/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_1772997191": {
+    "expected_name": "sai sushi & sake",
+    "expected_address": "25 west mercer street",
+    "item": "Signature omakase per guest (+20% service)",
+    "price_usd": 210,
+    "reference_url": "https://www.saisushiandsake.com/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_11215863311": {
+    "expected_name": "ltd edition sushi",
+    "expected_address": "1641 nagle place unit 6",
+    "item": "Sushi bar omakase per guest (+20% service)",
+    "price_usd": 195,
+    "reference_url": "https://www.ltdeditionsushi.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_1774033170": {
+    "expected_name": "kati vegan thai",
+    "expected_address": "1190 thomas street",
+    "item": "Veggie noodles",
+    "price_usd": 19,
+    "reference_url": "https://www.kativeganthai.com/shop/sweets/WAAY323NXXJV4PQRZSLZAACJ",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2323794502": {
+    "expected_name": "korean tofu house express",
+    "expected_address": "4520 university way northeast",
+    "item": "Mixed tofu soup",
+    "price_usd": 15.99,
+    "reference_url": "https://koreantofuhouseexpress.com/collections/all",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_1730897388": {
+    "expected_name": "sushi nori",
+    "expected_address": "2366 eastlake avenue east unit 101",
+    "item": "Unagi don",
+    "price_usd": 22,
+    "reference_url": "https://www.sushinoriseattle.com/menu/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2159323138": {
+    "expected_name": "ayutthaya thai cuisine",
+    "expected_address": "727 east pike street",
+    "item": "Larb (pickup)",
+    "price_usd": 14,
+    "reference_url": "https://www.ayutthayathaiseattle.com/online-ordering",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2300443395": {
+    "expected_name": "sushi kappo tamura",
+    "expected_address": "2968 eastlake avenue east",
+    "item": "California roll (sample menu, 20% dine-in charge)",
+    "price_usd": 18,
+    "reference_url": "https://www.sushikappotamura.com/menu",
+    "verified_at": "2026-12-14"
+  }
+}

@@ -40,6 +40,11 @@ export function InspectionHistory({
                   : "No confirmed inspection records are available for this place."}
             </p>
           ) : <p className="sal-muted">{events.length} {events.length === 1 ? "visit" : "visits"} · {data.source}</p>}
+          {events[0] && (
+            <p className="sal-muted">
+              County record for <strong>{events[0].business_name}</strong> · {events[0].establishment_id}
+            </p>
+          )}
           {events.length > 0 ? (
             <ul className="sal-list">
               {events.map((event) => (
