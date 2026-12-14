@@ -537,4 +537,21 @@ describe("Explicit null and serialized Python output compatibility", () => {
       });
     }
   });
+
+  it("filters by required_facility in MockPlacesApiClient and forwards it in HttpPlacesApiClient", async () => {
+    const mock = new MockPlacesApiClient();
+    const parked = await mock.searchPlaces({ required_facility: "verified_parking" });
+    expect(parked.status).toBe("results");
+    expect(parked.total_count).toBeGreaterThan(0);
+    expect(parked.total_count).toBeLessThan((await mock.searchPlaces()).total_count);
+
+    const mockFetch = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      Response.json(parked, { status: 200, headers: { "Content-Type": "application/json" } }),
+    );
+    const http = new HttpPlacesApiClient("http://127.0.0.1:8000", mockFetch);
+    await http.searchPlaces({ required_facility: "verified_parking", facility_radius_m: 500 });
+    expect(mockFetch.mock.calls[0]?.[0]).toBe(
+      "http://127.0.0.1:8000/api/v1/places?required_facility=verified_parking&facility_radius_m=500",
+    );
+  });
 });

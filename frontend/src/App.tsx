@@ -216,6 +216,20 @@ export function App({ apiClient, demo = false }: AppProps) {
           <AiSearchPreview key={resetId} connected={!demo && client.mode === "live" &&
             document.getElementById("root")?.dataset.ai === "openrouter"} onApply={(filters) => {
             const next = { ...DEFAULT_SEARCH_PARAMS, ...filters };
+            if (filters.required_facility) {
+              const modeMap = {
+                verified_parking: "driving",
+                bicycle_parking: "cycling",
+                transit: "transit",
+              } as const;
+              setAccessibilityParams((prev) => ({
+                ...prev,
+                mode: modeMap[filters.required_facility!],
+                ...(filters.include_restricted_parking !== undefined
+                  ? { include_restricted_parking: filters.include_restricted_parking }
+                  : {}),
+              }));
+            }
             setSelectedPlaceId(null);
             setSelectedFacilityId(null);
             setShowNearby(false);

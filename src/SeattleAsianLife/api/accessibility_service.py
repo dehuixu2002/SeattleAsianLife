@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import json
+from typing import Literal
 
 from SeattleAsianLife.accessibility import _STATIC_NOTICE, get_destination_accessibility
 from SeattleAsianLife.models import PlaceSearchRecord, TransportationMode
 
 from .dependencies import SnapshotStore
+
+RequiredFacilityKind = Literal["verified_parking", "bicycle_parking", "transit"]
 
 
 def decode_json_object(value: object) -> dict | None:
@@ -134,3 +137,54 @@ def compute_place_accessibility(
             else:
                 result.pop("message", None)
     return dict(result)
+
+
+_REQUIRED_FACILITY_SPECS: dict[RequiredFacilityKind, tuple[TransportationMode, str, str]] = {
+    "verified_parking": ("driving", "car_parking", "car_parking"),
+    "bicycle_parking": ("cycling", "bicycle_parking", "bicycle_parking"),
+    "transit": ("transit", "transit_stops", "transit"),
+}
+
+
+def place_has_required_facility(
+    store: SnapshotStore,
+    place: PlaceSearchRecord,
+    required_facility: RequiredFacilityKind,
+    *,
+    radius_m: float = 500.0,
+    include_restricted_parking: bool = True,
+) -> tuple[bool, bool]:
+    """Check whether a place has at least one eligible verified nearby facility.
+
+    Args:
+        store (SnapshotStore): Loaded facility snapshot store and source states.
+        place (PlaceSearchRecord): Destination record containing identifier and coordinates.
+        required_facility (RequiredFacilityKind): Requested facility category filter.
+        radius_m (float): Search radius in meters around the destination.
+        include_restricted_parking (bool): Whether customer/permit lots count for
+            ``verified_parking``.
+
+    Returns:
+        tuple[bool, bool]: ``(matched, source_unavailable)`` where ``matched`` is
+        True if at least one eligible verified facility is within ``radius_m`` and
+        ``source_unavailable`` is True when the required facility source is missing or
+        errored.
+    """
+    mode, list_key, avail_key = _REQUIRED_FACILITY_SPECS[required_facility]
+    acc = compute_place_accessibility(
+        store,
+        place,
+        mode=mode,
+        radius_m=radius_m,
+        include_restricted_parking=include_restricted_parking,
+        include_unverified_parking=False,
+        include_street_parking=False,
+    )
+    if acc.get(list_key):
+        return True, False
+    cat_status = (acc.get("source_availability") or {}).get(avail_key, {}).get("status")
+    unavailable = acc.get("status") in ("unavailable", "error") or cat_status in (
+        "not_loaded",
+        "error",
+    )
+    return False, unavailable

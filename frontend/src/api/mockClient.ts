@@ -203,6 +203,7 @@ export class MockPlacesApiClient implements PlacesApiClient {
     validateNumber("origin_lon", lon, -180, 180);
     validateNumber("max_price", params.max_price, 0);
     validateNumber("max_distance_m", maxDistance, 0, 50_000);
+    validateNumber("facility_radius_m", params.facility_radius_m, 0, 5_000);
     validateNumber("limit", params.limit, 1, 200, true);
     validateNumber("offset", params.offset, 0, Infinity, true);
     if ((lat == null) !== (lon == null)) {
@@ -217,7 +218,7 @@ export class MockPlacesApiClient implements PlacesApiClient {
     }
     const origin: [number, number] | undefined = lat != null && lon != null ? [lat, lon] : undefined;
 
-    const filtered: PlaceSearchRecord[] = SYNTHETIC_PLACES.filter((place) =>
+    let filtered: PlaceSearchRecord[] = SYNTHETIC_PLACES.filter((place) =>
       matchesPlace(place, params),
     )
       .map((place) => ({
@@ -229,6 +230,32 @@ export class MockPlacesApiClient implements PlacesApiClient {
       .filter(({ distance_m }) =>
         maxDistance == null || (distance_m != null && distance_m <= maxDistance),
       );
+    if (params.required_facility && filtered.length > 0) {
+      const checks = await Promise.all(
+        filtered.map(async (place) => {
+          const modeMap = {
+            verified_parking: "driving",
+            bicycle_parking: "cycling",
+            transit: "transit",
+          } as const;
+          const acc = await this.getPlaceAccessibility(
+            place.place_id,
+            {
+              mode: modeMap[params.required_facility!],
+              radius_m: params.facility_radius_m ?? 500,
+              include_restricted_parking: params.include_restricted_parking ?? true,
+              include_unverified_parking: false,
+              include_street_parking: false,
+            },
+            options,
+          );
+          if (params.required_facility === "verified_parking") return acc.car_parking.length > 0;
+          if (params.required_facility === "bicycle_parking") return acc.bicycle_parking.length > 0;
+          return acc.transit_stops.length > 0;
+        }),
+      );
+      filtered = filtered.filter((_, index) => checks[index]);
+    }
     if (origin) {
       filtered.sort((a, b) => (a.distance_m ?? Infinity) - (b.distance_m ?? Infinity));
     }

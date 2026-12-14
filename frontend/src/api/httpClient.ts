@@ -123,6 +123,13 @@ export class HttpPlacesApiClient implements PlacesApiClient {
       origin_lon: params.origin_lon,
       max_distance_m: params.max_distance_m,
       open_now: params.open_now ? true : undefined,
+      required_facility: params.required_facility || undefined,
+      facility_radius_m: params.required_facility ? params.facility_radius_m : undefined,
+      include_restricted_parking:
+        params.required_facility === "verified_parking" &&
+        params.include_restricted_parking === false
+          ? false
+          : undefined,
       limit: params.limit,
       offset: params.offset,
     };

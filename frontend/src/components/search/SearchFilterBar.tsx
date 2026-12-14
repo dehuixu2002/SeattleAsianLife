@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   PLACE_CATEGORIES,
   TRANSPORTATION_MODES,
+  type RequiredFacility,
   type SearchFilterBarProps,
 } from "../../types";
 
@@ -319,7 +320,8 @@ export function SearchFilterBar({
       </label>}
       <details className="sal-disclosure">
         <summary>More filters{params.category || params.cuisine || params.max_price != null ||
-          params.origin_lat != null || params.max_distance_m != null || params.open_now ? " · options set" : ""}</summary>
+          params.origin_lat != null || params.max_distance_m != null || params.open_now ||
+          params.required_facility ? " · options set" : ""}</summary>
       <div className="sal-search-grid">
 
         <label className="sal-field">
@@ -475,6 +477,28 @@ export function SearchFilterBar({
               {radiusError} The previous radius is still active.
             </span>
           ) : null}
+        </label>
+
+        <label className="sal-field">
+          <span>Require nearby verified facility</span>
+          <select
+            name="required_facility"
+            value={params.required_facility ?? ""}
+            onChange={(event) => {
+              const value = (event.target.value || null) as RequiredFacility | null;
+              onParamsChange({
+                ...params,
+                required_facility: value,
+                facility_radius_m: value ? (accessibilityParams.radius_m ?? 500) : null,
+                offset: 0,
+              });
+            }}
+          >
+            <option value="">Any</option>
+            <option value="verified_parking">Verified car parking</option>
+            <option value="bicycle_parking">Bicycle racks</option>
+            <option value="transit">Transit stops</option>
+          </select>
         </label>
 
         <label className="sal-checkbox-field">

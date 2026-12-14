@@ -564,3 +564,44 @@ def test_street_pages_do_not_displace_offstreet_records(client):
         assert lots.iloc[0].facility_id in ids
     for invalid in ({"street_limit": 201}, {"street_limit": 0}, {"street_offset": -1}):
         assert client.get(path, params=invalid).status_code == 422
+
+
+def test_required_facility_filters_verified_parking_and_reports_unavailable_sources(client):
+    store = client.app.state.snapshots
+    lots = store.facilities.loc[store.facilities.facility_type == "car_parking_lot"]
+    verified_lot = lots.iloc[[0]].assign(
+        facility_id="verified-public-lot",
+        latitude=47.6578,
+        longitude=-122.3131,
+        access_status="public",
+        verification_status="source_verified",
+    )
+    unverified_lot = lots.iloc[[0]].assign(
+        facility_id="unverified-dimsum-lot",
+        latitude=47.5975,
+        longitude=-122.3258,
+        access_status="unknown",
+        verification_status="unverified",
+    )
+    store.facilities = pd.concat(
+        [store.facilities, verified_lot, unverified_lot],
+        ignore_index=True,
+    )
+
+    all_places = client.get(f"{API}/places").json()
+    assert all_places["total_count"] > 1
+
+    parked = client.post(
+        f"{API}/places/search",
+        json={"required_facility": "verified_parking", "facility_radius_m": 50},
+    )
+    assert parked.status_code == 200
+    body = parked.json()
+    assert body["status"] == "results"
+    assert [place["place_id"] for place in body["places"]] == [PLACE_ID]
+
+    bike_missing = client.get(f"{API}/places", params={"required_facility": "bicycle_parking"})
+    assert bike_missing.status_code == 200
+    bike_body = bike_missing.json()
+    assert bike_body["status"] == "empty"
+    assert "unavailable" in (bike_body.get("message") or "").lower()

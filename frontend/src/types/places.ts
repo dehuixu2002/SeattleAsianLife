@@ -72,6 +72,8 @@ export interface PlaceDetailSummary {
   directions_url?: string | null;
 }
 
+export type RequiredFacility = "verified_parking" | "bicycle_parking" | "transit";
+
 /** Query parameters matching Python `search_places` and Architecture V2 `GET /api/v1/places`. */
 export interface SearchPlacesParams {
   starts?: Landmark[];
@@ -84,6 +86,9 @@ export interface SearchPlacesParams {
   origin_lon?: number | null;
   max_distance_m?: number | null;
   open_now?: boolean;
+  required_facility?: RequiredFacility | null;
+  facility_radius_m?: number | null;
+  include_restricted_parking?: boolean;
   limit?: number;
   offset?: number;
 }

@@ -19,6 +19,7 @@ DatasetKey = Literal[
     "seattle_offstreet", "seattle_street", "osm_parking",
 ]
 DatasetStatus = Literal["loaded", "not_loaded", "error"]
+RequiredFacility = Literal["verified_parking", "bicycle_parking", "transit"]
 
 
 class PlaceQuery(BaseModel):
@@ -38,6 +39,9 @@ class PlaceQuery(BaseModel):
     origin_lon: float | None = Field(default=None, ge=-180, le=180)
     max_distance_m: float | None = Field(default=None, ge=0, le=50_000)
     open_now: bool = False
+    required_facility: RequiredFacility | None = None
+    facility_radius_m: float = Field(default=500.0, ge=0, le=5_000)
+    include_restricted_parking: bool = True
     limit: int = Field(default=50, ge=1, le=200)
     offset: NonNegativeInt = 0
 

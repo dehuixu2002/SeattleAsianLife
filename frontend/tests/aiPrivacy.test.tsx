@@ -84,3 +84,73 @@ it("resolves rich budget and open-now constraints locally in English and Chinese
   }));
   expect(fetch).not.toHaveBeenCalled();
 });
+
+it("preserves distance, verified parking, and open_now locally and after OpenRouter fallback", async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+    Response.json({ intent: "sushi", field: "cuisine", near_uw: true }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const apply = vi.fn();
+  const user = userEvent.setup();
+  render(<AiSearchPreview connected onApply={apply} />);
+
+  await user.click(screen.getByRole("button", { name: /AI search/ }));
+  fireEvent.change(screen.getByLabelText("Ask about Seattle"), {
+    target: { value: "Sushi near UW within 1 km open now" },
+  });
+  await user.click(screen.getByRole("button", { name: "Ask" }));
+  expect(apply).toHaveBeenLastCalledWith(expect.objectContaining({
+    cuisine: "sushi",
+    category: "restaurant",
+    origin_lat: 47.6559,
+    max_distance_m: 1000,
+    open_now: true,
+  }));
+  expect(fetch).not.toHaveBeenCalled();
+
+  await user.click(screen.getByRole("button", { name: /AI search/ }));
+  fireEvent.change(screen.getByLabelText("Ask about Seattle"), {
+    target: { value: "Korean food near UW with verified parking" },
+  });
+  await user.click(screen.getByRole("button", { name: "Ask" }));
+  expect(apply).toHaveBeenLastCalledWith(expect.objectContaining({
+    cuisine: "korean",
+    category: "restaurant",
+    origin_lat: 47.6559,
+    required_facility: "verified_parking",
+    include_restricted_parking: true,
+  }));
+  expect(fetch).not.toHaveBeenCalled();
+
+  await user.click(screen.getByRole("button", { name: /AI search/ }));
+  fireEvent.change(screen.getByLabelText("Ask about Seattle"), {
+    target: { value: "找一家UW周边500米以内、现在营业、有自行车架的点心" },
+  });
+  await user.click(screen.getByRole("button", { name: "Ask" }));
+  expect(apply).toHaveBeenLastCalledWith(expect.objectContaining({
+    cuisine: "dim_sum",
+    category: "restaurant",
+    origin_lat: 47.6559,
+    max_distance_m: 500,
+    open_now: true,
+    required_facility: "bicycle_parking",
+  }));
+  expect(fetch).not.toHaveBeenCalled();
+
+  await user.click(screen.getByRole("button", { name: /AI search/ }));
+  fireEvent.change(screen.getByLabelText("Ask about Seattle"), {
+    target: { value: "Chef special near UW within 1 km open now with verified parking" },
+  });
+  await user.click(screen.getByRole("button", { name: "Ask" }));
+  await user.click(screen.getByText("Send to OpenRouter"));
+  expect(fetch).toHaveBeenCalledTimes(1);
+  const applied = apply.mock.calls.at(-1)?.[0];
+  expect(applied).toMatchObject({
+    cuisine: "sushi",
+    origin_lat: 47.6559,
+    max_distance_m: 1000,
+    open_now: true,
+    required_facility: "verified_parking",
+  });
+  expect(applied?.limit).toBeUndefined();
+});
