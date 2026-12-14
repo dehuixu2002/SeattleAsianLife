@@ -67,7 +67,14 @@ def load_key(path: Path) -> str:
 
 def main() -> None:
     """Read one hidden key or piped value and save encrypted .env in this directory."""
-    value = getpass.getpass("OpenRouter key: ") if sys.stdin.isatty() else sys.stdin.readline()
+    if sys.stdin.isatty():
+        import warnings
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", getpass.GetPassWarning)
+            value = getpass.getpass("OpenRouter key: ")
+    else:
+        value = sys.stdin.readline()
     save_key(value.strip(), Path(".env"))
 
 

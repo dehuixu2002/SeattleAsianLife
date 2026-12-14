@@ -283,3 +283,20 @@ def test_cited_duplicate_requires_retained_branch(candidate, boundary, rule):
     assert clean.source_id.tolist() == [peer["source_id"]]
     clean, _, _, _ = process_candidates([candidate], boundary, curated=rule)
     assert clean.source_id.tolist() == [candidate["source_id"]]
+
+
+def test_collection_requires_dated_evidence_at_the_same_branch(candidate, boundary, rule):
+    key = candidate["source_id"]
+    candidate.update(category="other", address="1 Synthetic Ave", cuisine=None)
+    rule[key].update(collection="books", verified_at="2026-12-13",
+                     expected_address=candidate["address"], anchor=[47.65, -122.31])
+    clean, _, report, _ = process_candidates([candidate], boundary, curated=rule)
+    assert len(clean) == 1 and report["collections"] == {key: "books"}
+    for changed in ({"latitude": 47.66}, {"address": "Another unit"}, {"name": "New operator"}):
+        clean, review, report, _ = process_candidates(
+            [{**candidate, **changed}], boundary, curated=rule,
+        )
+        assert clean.empty and len(review) == 1 and not report["collections"]
+    for bad in ({"collection": []}, {"verified_at": "today"}, {"anchor": None}):
+        with pytest.raises(DataLoadError):
+            process_candidates([candidate], boundary, curated={key: {**rule[key], **bad}})

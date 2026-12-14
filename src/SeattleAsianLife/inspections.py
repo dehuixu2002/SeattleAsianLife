@@ -165,7 +165,17 @@ def get_inspection_history(
     inspections: pd.DataFrame,
     matches: pd.DataFrame,
 ) -> InspectionHistoryResult:
-    """Return grouped, newest-first inspection history for a confirmed match."""
+    """Group confirmed visits without modifying the input or querying the county.
+
+    Args:
+        place_id (str): Stable ID of the selected location.
+        inspections (pd.DataFrame): Clean county rows, possibly several per visit.
+        matches (pd.DataFrame): Place-to-establishment links and review states.
+
+    Returns:
+        InspectionHistoryResult: Match state, disclaimer and newest-first events.
+        Unconfirmed links yield no visits. Missing details leave an empty list.
+    """
     base: InspectionHistoryResult = {
         "place_id": str(place_id),
         "status": "error",
@@ -239,7 +249,16 @@ def get_latest_inspection(
     inspections: pd.DataFrame,
     matches: pd.DataFrame,
 ) -> InspectionSummary:
-    """Return the newest confirmed inspection while retaining missing-state semantics."""
+    """Read the most recent confirmed event without writing to either input.
+
+    Args:
+        place_id (str): Stable ID of the selected location.
+        inspections (pd.DataFrame): Normalized visit and violation records.
+        matches (pd.DataFrame): Establishment links keyed by place ID.
+
+    Returns:
+        InspectionSummary: Latest available visit or None, match state and disclaimer.
+    """
     history = get_inspection_history(place_id, inspections, matches)
     return {
         "place_id": history["place_id"],

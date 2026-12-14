@@ -1,0 +1,7 @@
+place_id,name,category,price,inspection_status
+P01,Lotus Noodles,restaurant,12.0,record available
+P02,Tea House,cafe,,no record
+P03,Market East,grocery,25.0,record available
+P04,Rice Bowl,restaurant,,no record
+P05,Matcha Corner,cafe,8.0,record available
+P06,Asian Pantry,grocery,30.0,record available

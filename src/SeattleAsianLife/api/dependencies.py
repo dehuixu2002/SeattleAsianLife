@@ -246,8 +246,14 @@ def load_snapshots(settings: dict[str, str] | None = None) -> SnapshotStore:
     store = SnapshotStore()
     if manifest_path:
         try:
-            store.places, manifest = load_place_snapshot(manifest_path)
-            store.collections = manifest.get("collections", {})
+            loaded_places, manifest = load_place_snapshot(manifest_path)
+            collections = manifest.get("collections", {})
+            if not isinstance(collections, dict) or not all(
+                isinstance(value, str) for value in collections.values()
+            ):
+                raise DataLoadError("Invalid collections in place manifest")
+            store.places = loaded_places
+            store.collections = collections
             snapshot_meta = manifest.get("source_snapshot")
             last_updated = (
                 snapshot_meta.get("snapshot_timestamp")

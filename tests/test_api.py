@@ -541,3 +541,26 @@ def test_suggestion_requires_configuration_and_rejects_extra_data(client, monkey
     url = f"{API}/search-suggestion"
     assert client.post(url, json={"question": "sushi"}).status_code == 503
     assert client.post(url, json={"question": "sushi", "lat": 47.6}).status_code == 422
+
+
+def test_street_pages_do_not_displace_offstreet_records(client):
+    store = client.app.state.snapshots
+    lots = store.facilities.loc[store.facilities.facility_type == "car_parking_lot"]
+    segments = [
+        lots.assign(facility_id=f"street-{n}", facility_type="street_parking",
+                    latitude=47.6578 + n / 10000, longitude=-122.3131)
+        for n in range(3)
+    ]
+    store.facilities = pd.concat([store.facilities, *segments], ignore_index=True)
+    path = f"{API}/places/{PLACE_ID}/accessibility"
+    for offset, expected in ((0, ["street-0", "street-1"]), (2, ["street-2"]), (3, [])):
+        data = client.get(path, params={
+            "include_street_parking": True, "include_unverified_parking": True,
+            "street_limit": 2, "street_offset": offset,
+        }).json()
+        assert data["street_total"] == 3
+        ids = [f["facility_id"] for f in data["car_parking"]]
+        assert [i for i in ids if i.startswith("street-")] == expected
+        assert lots.iloc[0].facility_id in ids
+    for invalid in ({"street_limit": 201}, {"street_limit": 0}, {"street_offset": -1}):
+        assert client.get(path, params=invalid).status_code == 422

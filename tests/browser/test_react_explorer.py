@@ -97,3 +97,44 @@ def test_mobile_search_result_and_detail_panels(browser, width):
         expect(details).to_have_attribute("aria-pressed", "true")
         expect(page.get_by_role("region", name="Place detail")).to_contain_text("King Noodle House")
         expect(page.locator("#explorer-details")).to_be_focused()
+
+
+def test_location_permission_cancel_reset_and_late_callback(browser):
+    with browser.new_context() as context:
+        page = context.new_page()
+        page.route("**/tile.openstreetmap.org/**", lambda route: route.abort())
+        page.add_init_script("""
+          window.geoRequests = [];
+          navigator.geolocation.getCurrentPosition = (success, failure) => {
+            window.geoRequests.push({success, failure});
+          };
+        """)
+        page.goto(MOCK_URL)
+        expect(page.get_by_text("Places (9)", exact=True)).to_be_visible()
+        assert page.evaluate("window.geoRequests.length") == 0
+        locate = page.get_by_role("button", name="Use my location")
+        pin = page.get_by_role("button", name="Starting point", exact=True)
+        coords = "{coords:{latitude:47.65,longitude:-122.31}}"
+        locate.click()
+        page.evaluate("window.geoRequests[0].failure()")
+        expect(page.get_by_text("Location unavailable.", exact=False)).to_be_visible()
+        expect(pin).to_have_count(0)
+        locate.click()
+        page.get_by_role("button", name="Cancel location").click()
+        page.evaluate(f"window.geoRequests[1].success({coords})")
+        expect(pin).to_have_count(0)
+        locate.click()
+        page.evaluate(f"window.geoRequests[2].success({coords})")
+        expect(pin).to_be_visible()
+        page.get_by_text("More filters", exact=False).click()
+        clear = page.get_by_role("button", name="Clear filters")
+        clear.click()
+        expect(pin).to_have_count(0)
+        locate.click()
+        clear.click()
+        expect(locate).to_be_visible()
+        page.evaluate(f"window.geoRequests[3].success({coords})")
+        page.get_by_label("Search places", exact=True).fill("King Noodle House")
+        page.get_by_role("button", name="Search", exact=True).click()
+        expect(page.get_by_text("Places (1)", exact=True)).to_be_visible()
+        expect(pin).to_have_count(0)

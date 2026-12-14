@@ -47,7 +47,8 @@ export function AiSearchPreview({ onApply, connected = false }: { connected?: bo
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
   const [local, setLocal] = useState(false);
-  async function ask() {
+  const [confirmSend, setConfirmSend] = useState(false);
+  async function ask(send = false) {
     const points = landmarks(question, false);
     const food = [
       ["vietnamese", /vietnamese|越南菜/i], ["sushi", /sushi|寿司/i],
@@ -67,7 +68,14 @@ export function AiSearchPreview({ onApply, connected = false }: { connected?: bo
       setOpen(false);
       return;
     }
-    if (!connected) return preview(question);
+    if (!connected || examples.some(example =>
+      example.prompt.toLowerCase() === question.trim().toLowerCase())) return preview(question);
+    if (!send) {
+      setError("");
+      setConfirmSend(true);
+      return;
+    }
+    setConfirmSend(false);
     if (busy) return;
     setLocal(false);
     const controller = new AbortController();
@@ -80,7 +88,7 @@ export function AiSearchPreview({ onApply, connected = false }: { connected?: bo
         body: JSON.stringify({ question }), signal: AbortSignal.any([controller.signal, AbortSignal.timeout(25000)]),
       });
       if (response.status === 422) {
-        setError("Try one cuisine or place type, such as sushi near UW.");
+        setError("Use one cuisine or place type. Remove addresses and personal details.");
         return;
       }
       if (!response.ok) throw new Error();
@@ -114,6 +122,7 @@ export function AiSearchPreview({ onApply, connected = false }: { connected?: bo
   function preview(input: string) {
     setError("");
     setLocal(true);
+    setConfirmSend(false);
     setQuestion(input);
     const example = examples.find(({ prompt }) => prompt.toLowerCase() === input.trim().toLowerCase());
     if (!example) return setError("Only the sample questions work for now. Try one above.");
@@ -130,7 +139,7 @@ export function AiSearchPreview({ onApply, connected = false }: { connected?: bo
       {open && (
         <div className="sal-ai-body">
           <p>{connected
-            ? "Two known landmarks and a supported cuisine work locally. Other questions go to OpenRouter. Omit personal details. Samples work offline."
+            ? "Try a cuisine between two landmarks. We ask before sending any question to OpenRouter."
             : "Ask about a cuisine between two landmarks or try a sample. Questions stay in this browser."}</p>
           <form aria-label="AI search preview" onSubmit={(event) => {
             event.preventDefault();
@@ -142,9 +151,15 @@ export function AiSearchPreview({ onApply, connected = false }: { connected?: bo
                 event.currentTarget.form?.requestSubmit();
               }
             }} disabled={busy} maxLength={300} aria-label="Ask about Seattle" placeholder="Ask about Seattle…" value={question}
-              onChange={(event) => { setError(""); setQuestion(event.target.value); }} />
+              onChange={(event) => { setConfirmSend(false); setError(""); setQuestion(event.target.value); }} />
             <button type="submit" className="sal-btn sal-btn--primary" disabled={busy || !question.trim()}>{busy ? "Asking…" : "Ask"}</button>
           </form>
+          {confirmSend && <div role="group" aria-label="Optional online search">
+            <p>Local search couldn’t interpret this question. Send the text above to OpenRouter
+              for classification? Leave out addresses and personal details.</p>
+            <button type="button" className="sal-btn" onClick={() => void ask(true)}>Send to OpenRouter</button>
+            <button type="button" className="sal-btn" onClick={() => setConfirmSend(false)}>Cancel</button>
+          </div>}
           {examples.map(({ prompt }) => (
             <button type="button" disabled={busy} key={prompt} className="sal-ai-example"
               onClick={() => preview(prompt)}>{prompt}</button>

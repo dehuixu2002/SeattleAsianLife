@@ -6,8 +6,7 @@ import type { InspectionSummary } from "./inspections";
  * Implemented in Python (`PlaceRecord` in `src/SeattleAsianLife/models.py`).
  *
  * Note on `cuisine`: preserves semicolon-separated normalized OSM cuisine tokens
- * (for example `"chinese;noodles"` or `"vietnamese;bakery"`). Live backend
- * token-based filtering depends on pending PR #34 (`fix/cuisine-search`).
+ * (for example `"chinese;noodles"` or `"vietnamese;bakery"`).
  */
 export interface PlaceRecord {
   place_id: string;

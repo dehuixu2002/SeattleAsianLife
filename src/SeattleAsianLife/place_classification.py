@@ -34,9 +34,9 @@ def validate_curation_entry(source_id: str, entry: dict) -> None:
     if not isinstance(entry, dict) or entry.get("decision") not in ("include", "exclude"):
         raise DataLoadError(f"Curation for {source_id} requires an include/exclude decision")
     if "collection" in entry:
-        if (entry["collection"] not in {
+        if (not isinstance(entry["collection"], str) or entry["collection"] not in {
             "market", "books", "stationery", "homeware", "museum", "garden",
-            "community", "bakery", "dessert",
+            "community", "bakery", "dessert", "tea",
         } or entry["decision"] != "include" or not entry.get("expected_address")
             or not str(entry.get("reference_url", "")).startswith("https://")
             or not isinstance(entry.get("anchor"), list) or len(entry["anchor"]) != 2

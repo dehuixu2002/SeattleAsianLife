@@ -1,123 +1,108 @@
-# SeattleAsianLife
+# Seattle Asian Life
 
-A searchable guide to Asian restaurants, cafés, grocery stores, and cultural destinations in Seattle, integrating place information with Public Health – Seattle & King County food establishment inspection records and regional transit, bicycle, and parking accessibility data.
+Where can two friends meet for a meal, and what public information can they check
+before going? This Python package and local map help UW students, Seattle residents
+and visitors compare restaurants, cafés, shops and cultural destinations. Developers
+can query the same records without starting a browser.
 
-> **Project Status:**
-> - **Implemented on `main`:** Core repository layout, CI workflow, shared data schemas (`src/SeattleAsianLife/models.py`), synthetic fixtures, place search (`search.py`), meter-based Haversine geospatial math (`geospatial.py`), GTFS/SDOT transportation acquisition & normalization (`transportation_data.py`), and destination accessibility summaries (`accessibility.py`, merged via [PR #31](https://github.com/dehuixu2002/SeattleAsianLife/pull/31)).
-> - **Architecture V2 (`main`, merged via [PR #32](https://github.com/dehuixu2002/SeattleAsianLife/pull/32)):** Unified local **React + TypeScript + Vite + React Leaflet** web frontend backed by a planned **FastAPI + Uvicorn** REST API wrapping `SeattleAsianLife`, alongside **offline BBBike OSM + SDOT off-street parking enrichment**.
-> - **Web Foundation (`feature/web-foundation`, [Issue #35](https://github.com/dehuixu2002/SeattleAsianLife/issues/35)):** Runnable React + TypeScript + Vite scaffold (`frontend/`) with shared API/component TypeScript contracts, deterministic mock client (`VITE_USE_MOCK_API=true`), Vitest + RTL tests, typed placeholders for Johnson's `feature/ui` panels, and `.github/workflows/frontend.yaml`. Live FastAPI endpoints (`feature/api`) and multi-valued live cuisine search ([PR #34](https://github.com/dehuixu2002/SeattleAsianLife/pull/34)) remain separate workstreams.
+## Install and run an offline example
 
-## Contributors
+From a clone with Python 3.10 or later, create an environment and install the package.
 
-- [dehuixu2002](https://github.com/dehuixu2002) — David Xu
-- [EvanFan1213](https://github.com/EvanFan1213) — Evan Fan
-- [xinyz62](https://github.com/xinyz62) — Johnson Zhang
-- [Yan15T](https://github.com/Yan15T) — Wentao Yan
-
-## Documentation & Specifications
-
-- [User Stories](./user_stories.md)
-- [Use Cases](./use_cases.md)
-- [Functional Specification](./docs/functional_specification.md)
-- [Component Specification](./docs/component_specification.md)
-- [Team Constitution & Amendment 1 (Pending Approval)](./docs/team_constitution.md)
-- [Data Sources & Contracts](./docs/data_sources_and_contracts.md)
-- [Place Processing & Shared Helper Handoff](./docs/place_data_processing.md)
-- [Place Acquisition & Local Data Policy](./data/raw/README.md)
-- [Transportation Snapshots & Parking Integration](./docs/transportation_snapshots.md)
-- [Technology Review Summary](./docs/technology_review.md)
-- [Implementation Issues & Branch Plan](./docs/implementation_issues.md)
-- Kiro Specs:
-  - [requirements.md](./.kiro/specs/seattle-asian-life/requirements.md)
-  - [design.md](./.kiro/specs/seattle-asian-life/design.md)
-  - [tasks.md](./.kiro/specs/seattle-asian-life/tasks.md)
-
-## Installation & Development Setup (Current Python Package)
-
-### Option A: Conda (`conda-forge`)
-
-```bash
-conda env create -f environment.yaml
-conda activate seattle-asian-life
-python -m pip install --no-build-isolation -e ".[dev,osm]"
-```
-
-### Option B: Existing Python (`>=3.10`) Virtual Environment
-
-```bash
+```sh
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install -e ".[dev,osm]"
+python -m pip install .
 ```
 
-### Web Frontend Development (`frontend/`, Node.js 22.12+)
+The wheel includes synthetic places, inspection rows, establishment links and
+transportation fixtures. Run this Python example without downloading data or
+setting an API key.
 
-The React + TypeScript + Vite web foundation defaults to deterministic offline mock data (`VITE_USE_MOCK_API=true` in `frontend/.env.example`) so UI development runs without a live FastAPI server.
+```python
+from importlib.resources import files
+import pandas as pd
+from SeattleAsianLife.search import search_places
+from SeattleAsianLife.inspections import get_inspection_history
 
-```bash
-cd frontend
-nvm use               # selects the same Node 22 version as Frontend CI
-npm ci
-cp .env.example .env.local  # optional
-npm run dev
+demo = files("SeattleAsianLife").joinpath("demo")
+places = pd.read_csv(demo.joinpath("places.csv"))
+place = search_places(places, keyword="Noodle House")["places"][0]
+history = get_inspection_history(
+    place["place_id"],
+    pd.read_csv(demo.joinpath("inspections.csv"), parse_dates=["inspection_date"]),
+    pd.read_csv(demo.joinpath("matches.csv")),
+)
+print(place["name"], history["match_status"])
 ```
 
-Frontend verification commands (also enforced by `.github/workflows/frontend.yaml`):
+Expected output is `SYNTHETIC: U-District Noodle House confirmed`.
+The link refers to the synthetic establishment's identity. A historical inspection
+cannot establish current food safety.
 
-```bash
-cd frontend
-npm run typecheck
-npm run lint
-npm test
-npm run build
+## Run the interactive guide
+
+Use Node 22 and npm from the project root. The integrated guide uses React,
+Leaflet and a local FastAPI server. Map tiles require internet access. Search
+and listing details work from the packaged data without a tile connection.
+
+```sh
+python -m pip install -e '.[api]'
+npm --prefix frontend ci
+npm --prefix frontend run build
+SAL --demo
 ```
 
-For HTTP development, set `VITE_USE_MOCK_API=false` and leave `VITE_API_BASE_URL` empty to use the Vite proxy. The handoff guide documents supported backend origins, the shared component props, and offline development. [Frontend Handoff Guide](./docs/frontend_handoff.md)
+To use Seattle data, follow the [snapshot instructions](docs/api_development.md)
+and start `SAL` without the demo flag. Try the collections menu or ask
+“Which Vietnamese restaurant is closest for both of us between UD and UW Red Square?”
+The guide minimizes the longer straight-line distance. Travel times, current
+parking availability and menu budgets require separate verification.
+See the [field demo and limitations](design/demo.md), [data policy](DATA_SOURCES.md)
+and [privacy controls](SECURITY.md). Optional online classification requires explicit
+confirmation for each question. The core library needs no model.
 
-See the project record for how AI was used in the web foundation review and remediation. [AI assistance disclosure](./docs/ai_assistance.md)
+## Development checks
 
-## Running Tests and Linting
-
-```bash
-python -m pytest
-python -m pytest --cov=SeattleAsianLife --cov-report=term-missing
+```sh
+python -m pip install -e '.[api,dev,osm,browser,secure]'
+python -m playwright install chromium
 ruff check .
+python -m pytest --cov=SeattleAsianLife
+npm --prefix frontend run typecheck
+npm --prefix frontend run lint
+npm --prefix frontend test
+npm --prefix frontend run build
 ```
 
-## Search and transportation example (Implemented on `main`)
+For the React browser tests, run `VITE_USE_MOCK_API=true npm --prefix frontend run dev -- --host 127.0.0.1 --strictPort`
+in a separate terminal. In the test terminal run
+`SEATTLEASIANLIFE_MOCK_UI_URL=http://127.0.0.1:5173 python -m pytest tests/browser`.
+The [test workflow](.github/workflows/testsuite.yaml) covers Python 3.10, 3.12 and
+3.13 with browser checks on 3.12. The [frontend workflow](.github/workflows/frontend.yaml)
+runs Node checks.
 
-Run the offline example from the repository root after installing the package:
+## Contributors and AI assistance
 
-```bash
-python examples/search_accessibility.py --keyword Chinese --category restaurant \
-  --max-price 20 --origin 47.6578 -122.3131 --search-radius 500 --facility-radius 500
-```
+| Contributor | Main contributions |
+| --- | --- |
+| [David Xu](https://github.com/dehuixu2002) | Place search, distance and travel queries, FastAPI, web foundation and data integration |
+| [Evan Fan](https://github.com/EvanFan1213) | County inspection processing, establishment matching, inspection histories and tests |
+| [Johnson Zhang](https://github.com/xinyz62) | Map and user interface, local guide launcher, place filters and UI tests |
+| [Wentao Yan](https://github.com/Yan15T) | Place ingestion, normalization, classification, publication and tests |
 
-The example reads synthetic place and facility fixtures, filters normalized places,
-and reports nearby transit and parking for the first result. Distances are straight-line
-meters. Unknown prices stay unknown and are excluded by a maximum-price filter. Real
-place sources may have sparse price coverage.
+ChatGPT and coding agents helped draft synthetic fixtures, compare libraries, write
+and review Python and TypeScript, investigate data gaps, test browser behavior and
+prepare documentation and presentation materials. Source-specific evidence remains
+in the [curation records](examples/curation/). The optional classifier proposes a
+filter. The local dataset supplies the results. See the [AI disclosure](docs/ai_assistance.md).
 
-Applications can call `search.search_places` and `accessibility.get_destination_accessibility`
-directly with the shared DataFrame schemas and receive `SearchResult` and `AccessibilitySummary`.
-The accessibility summary groups results by transit, bicycle parking and car parking, and
-includes per-category `source_availability` (`available`, `empty`, `not_loaded`, `error`) so UI
-callers can distinguish partial snapshot loads from zero nearby facilities or failed sources
-(category-level granularity; sub-sources within a category such as garages vs. street parking
-share the `car_parking` status). Invalid `destination` or `radius_m` error fields normalize to
-JSON `null`. Transit, cycling and driving modes select the matching group. Walking or no mode
-shows all nearby groups. Pass `None` for an unavailable transportation snapshot. An empty result
-describes the provided snapshot and search radius. Parking capacity and rates are static snapshot
-data.
+## Design and project records
 
-See [Transportation snapshots](docs/transportation_snapshots.md) for acquisition commands,
-field mappings and verified coverage.
-
-## Planned Local Architecture V2 Overview (Proposed — Pending Approval)
-
-- **Python Core (`src/SeattleAsianLife/`):** Independently importable and testable Pandas-based place cleaning, King County food inspection matching/history, search, geospatial distance (canonical **meters**), and transportation accessibility modules.
-- **REST API (`src/SeattleAsianLife/api/`, planned):** FastAPI + Uvicorn wrapping the core Python package under `/api/v1/` with Pydantic validation, OpenAPI docs, and strict JSON output (`null` for missing values).
-- **Web Frontend (`frontend/`, planned):** Single React + TypeScript + Vite + React Leaflet interface organized by clear component ownership (`api`, `types`, `hooks`, `search`, `results` owned by David; `map`, `details`, `inspections`, `accessibility`, `parking` owned by Johnson).
+- [30 user stories](design/user_stories.md), [use cases](design/use_cases.md) and [component design](design/component_specification.md)
+- [Technology review](design/technology_review_slides.pdf), [experiment](examples/technology_review/) and [final presentation](design/final_presentation.pdf)
+- [Functional specification](docs/functional_specification.md), [team agreement](docs/team_constitution.md) and [implementation issues](docs/implementation_issues.md)
+- [Place processing](docs/place_data_processing.md), [data contracts](docs/data_sources_and_contracts.md) and [transport snapshots](docs/transportation_snapshots.md)
 
 ## Data Sources & Attribution
 
@@ -134,43 +119,3 @@ Software code in this repository is licensed under the MIT License; upstream dat
 ## License
 
 This project's source code is licensed under the MIT License — see [LICENSE](./LICENSE). Third-party datasets follow their respective terms above.
-
-## UW discovery prototype
-
-Use Python 3.10 or newer. From the repository root, install the package and export the browser demo.
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e .
-python -m SeattleAsianLife.guide_export uw-discovery.html
-```
-
-The packaged demo uses copies of the team's cleaned place, inspection, and match CSVs
-from `tests/fixtures`. Records are synthetic. Confirmed establishment matches link
-inspection histories to places. Unknown prices and coordinates remain unavailable.
-Open `uw-discovery.html` for the exported preview. For the integrated React map and
-FastAPI server, install the API extra, then run:
-
-```sh
-npm --prefix frontend ci
-npm --prefix frontend run build
-./SAL --demo
-```
-
-For real snapshots use `SEATTLEASIANLIFE_LIVE_BUNDLE=/path/to/bundle ./SAL`
-(see [data preparation](DATA_SOURCES.md)). Use `--no-browser` to print the loopback URL,
-`--places-manifest PATH` to override bundle mode, or `--legacy --demo` for the old guide.
-Use my location sends coordinates to the local search API only after a click.
-Map tiles are requested from the configured map provider.
-
-To run the browser regressions locally:
-
-```bash
-python -m pip install -e '.[dev,browser]'
-python -m playwright install chromium
-python -m pytest tests/browser
-```
-
-The browser tests use synthetic fixture data. They download the same version of
-Leaflet used by the guide and block map tile requests during the tests.

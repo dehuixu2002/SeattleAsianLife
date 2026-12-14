@@ -18,7 +18,7 @@ From the repository root, install `.[api,osm]`, acquire the local inputs documen
 Use a canonical King County raw CSV for the inspection input.
 
 ```bash
-python examples/acquire_places.py
+python examples/acquire_places.py --download
 python examples/acquire_transportation.py
 python examples/acquire_osm_parking.py \
   --sdot-manifest data/raw/transportation/seattle_offstreet.manifest.json
@@ -66,27 +66,52 @@ when a reviewed row has an evidence URL.
 | `pricing_status` | Trusted fee or rate data with applicable hours or validation conditions. Treat missing fees as unknown. |
 | `source_provenance` | Original SDOT/OSM identifiers, source timestamps and conflicting field values. Static capacity describes recorded stalls. |
 
-`TASK-API-01/02` remain open for the production integrations and the enriched parking contract.
+## Runtime and data protection
 
-### Optional OpenRouter search
+Use `SAL --no-browser` after a local build. The launcher binds to loopback and
+discovers `data/processed/live/report.json`. A configured live bundle takes precedence
+over loose CSVs. For an update, build a new directory, set
+`SEATTLEASIANLIFE_LIVE_BUNDLE` to its path, start a new process and check
+`GET /api/v1/ready` plus `GET /api/v1/data-status`. Roll back by restarting against
+the prior directory. Keep the previous bundle until the new one passes. Readiness
+requires records from all eight sources and returns 503 on partial data. Health alone
+cannot verify completeness or freshness. Unknown retrieval dates stay null.
 
-Run the integrated guide with `OPENROUTER_API_KEY` in the server environment.
-Keep the key out of Vite, Git and browser storage. The default model is
-`meta/muse-ember-1.1:free`. Set `SAL_OPENROUTER_MODEL=openrouter/free` to try
-automatic free routing. Availability depends on provider limits and privacy settings.
-Only free model IDs on the server allowlist are accepted. The request excludes
-providers flagged for training on the submitted content. This does not promise
-zero retention.
+For search text and coordinates use `POST /api/v1/places/search` with a JSON body.
+It uses the same filters and pagination as GET. Avoid sensitive data in URLs.
+The `collection` values are market, books, stationery, homeware, museum, garden,
+community, tea, dessert and bakery. The current evidence and limitations are
+[documented here](../design/demo.md). Set `include_street_parking=true` to inspect
+curb rules. `street_offset` starts at 0, `street_limit` defaults to 100 and cannot
+exceed 200. Use `street_total` to page. Other facilities repeat across street pages.
 
-The Ask button posts a question (up to 300 characters) to
-`POST /api/v1/search-suggestion`. Only the entered text and a fixed classification
-instruction/schema go to OpenRouter. Never include personal data in the question.
-The browser immediately searches the returned category or cuisine. It recognizes
-U District (Sound Transit station N07), UW Red Square, Allen Center, Odegaard and HUB.
-For two landmarks the browser ranks all located matches by the larger straight-line
-distance, breaking ties by total distance and ID before pagination. A manual distance
-limit applies to both. Example buttons are local presets even when connected.
-Without a key or in demo mode the guide offers examples only.
+## Optional OpenRouter search
 
-Use this on loopback. Before exposing the endpoint on a public host, add access
-controls and rate limits to protect the account quota.
+On macOS, use a private local checkout with an empty or dedicated credential path.
+
+```sh
+python -m pip install -e '.[api,secure]'
+python -m SeattleAsianLife.credentials
+SAL --encrypted-env --no-browser
+```
+
+The first command after installation prompts without echo. It encrypts one key in
+an owner-only `.env` under the current working directory. The wrapping secret is
+separate in the macOS login keychain. Repeat the credential command after rotation.
+The launcher decrypts only with the explicit flag in live mode. It ignores credentials
+in demo mode. Other deployments can inject `OPENROUTER_API_KEY` at server startup.
+Keep credentials out of Vite, Git, logs, examples, screenshots and issue reports.
+
+Sample buttons and supported two-landmark questions resolve locally. For other
+questions the user can select **Send to OpenRouter** after reviewing the exact text.
+`POST /api/v1/search-suggestion` accepts up to 300 characters. It sends the question and
+a fixed classification task to an allowlisted free model, by default
+`meta/muse-ember-1.1:free`. The provider policy requests `data_collection=deny`.
+No retention guarantee is assumed. Only an allowed cuisine or category can affect
+the local search. No device coordinates are attached. Ordinary search still works
+when the provider fails. Never enter identifying details.
+
+The separate experimental `/api/v1/ai-search` endpoint uses its own explicit
+`SAL_AI_API_KEY`, `SAL_AI_BASE_URL` and `SAL_AI_MODEL` settings. It can send query text,
+prior filters and origin flags. Leave it unconfigured for the free guide.
+The web UI uses only the suggestion endpoint. See [security boundaries](../SECURITY.md).

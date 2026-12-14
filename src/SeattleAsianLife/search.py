@@ -36,7 +36,19 @@ def search_places(
     token equals the single normalized ``cuisine`` query token. A radius requires an
     origin. With an origin alone, unlocated places sort last. Unknown prices are kept
     as None and excluded when max_price is supplied. Without an origin, input order is
-    preserved.
+    preserved. This function reads the frame without modifying it or performing I/O.
+
+    Args:
+        places (pd.DataFrame): Rows with the canonical place columns.
+        keyword (str | None): Literal text in a searchable place field.
+        category (PlaceCategory | None): One normalized category.
+        cuisine (str | None): One complete cuisine token.
+        max_price (float | None): Inclusive upper bound on listed prices.
+        origin (tuple[float, float] | None): Latitude and longitude in degrees.
+        max_distance_m (float | None): Inclusive straight-line radius in meters.
+
+    Returns:
+        SearchResult: Status, count, matching records and optional distance metadata.
     """
     result: SearchResult = {
         "status": "empty", "total_count": 0, "places": [], "distance_unit": DISTANCE_UNIT,

@@ -46,7 +46,24 @@ def compute_place_accessibility(
     street_limit: int = 100,
     street_offset: int = 0,
 ) -> dict:
-    """Compute nearby accessibility for a place while applying Parking V2 visibility rules."""
+    """Filter a destination's nearby facilities without modifying the snapshot.
+
+    Args:
+        store (SnapshotStore): Loaded facility data and source states.
+        place (PlaceSearchRecord): Destination ID and coordinates.
+        mode (TransportationMode | None): Optional travel mode restriction.
+        radius_m (float): Inclusive straight-line distance from the destination.
+        include_restricted_parking (bool): Include customer or permit parking.
+        include_unverified_parking (bool): Include unknown or disputed lots.
+        include_street_parking (bool | None): Show curb rules independently. None
+            inherits the legacy unverified parking flag.
+        street_limit (int): Maximum street segments on this page.
+        street_offset (int): Number of nearest street segments to skip.
+
+    Returns:
+        dict: Nearby records, category status and total eligible street segments.
+        Street pagination leaves all other types intact. No network calls occur.
+    """
     place_id = place["place_id"]
     result = get_destination_accessibility(
         place_id,

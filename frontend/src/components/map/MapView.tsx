@@ -364,7 +364,7 @@ export function MapView({
       {showNearby && (visibleFacilities.curbTotal ?? 0) > 100 && (
         <p role="status">Showing the nearest 100 of {visibleFacilities.curbTotal} street segments.</p>
       )}
-      {basemapUnavailable ? (
+      {tiles && basemapUnavailable ? (
         <p className="sal-map-warning" role="status">Map tiles unavailable. Pins and results are still available.</p>
       ) : null}
       {showNearby && showProviderCredits ? <TransitCredit stops={visibleFacilities.transit} /> : null}

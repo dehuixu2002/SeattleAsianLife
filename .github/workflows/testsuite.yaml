@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   tests:
     name: Testing (${{ matrix.os }}, Python ${{ matrix.python-version }})
@@ -64,6 +67,7 @@ jobs:
         run: |
           python -m pip install ".[browser]"
           python -m playwright install --with-deps chromium
+          set -euo pipefail
           npm --prefix frontend ci
           export SEATTLEASIANLIFE_MOCK_UI_URL=http://127.0.0.1:5173
           VITE_USE_MOCK_API=true frontend/node_modules/.bin/vite frontend --host 127.0.0.1 --strictPort &

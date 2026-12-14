@@ -377,6 +377,8 @@ body {
     height: clamp(290px, 54dvh, 550px);
   }
 
+  .sal-explorer-panel { scroll-margin-top: 4rem; }
+
   .sal-explorer-navigation {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -620,7 +622,7 @@ body {
 .sal-ai-body { padding: 0 0.8rem 0.8rem; font-size: 0.88rem; }
 .sal-ai-body p { margin: 0 0 0.6rem; }
 .sal-ai-body form { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.5rem; }
-.sal-ai-body textarea { resize: vertical; flex: 1; min-width: 0; padding: 0.6rem; border: 1px solid #cdbbd5; border-radius: 9px; font: inherit; }
+.sal-ai-body textarea { line-height: 1.35; resize: vertical; flex: 1; min-width: 0; padding: 0.6rem; border: 1px solid #cdbbd5; border-radius: 9px; font: inherit; }
 .sal-ai-example { display: block; padding: 0.5rem 0; color: #175e56; text-decoration: underline; text-underline-offset: 3px; }
 .sal-ai-body [aria-live]:not(:empty) { border-top: 1px solid #cdbbd5; padding-top: 0.7rem; margin-top: 0.5rem; }
 
