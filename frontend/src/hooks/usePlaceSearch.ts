@@ -13,7 +13,7 @@ export const DEFAULT_SEARCH_PARAMS: SearchPlacesParams = {
   max_distance_m: null,
   required_facility: null,
   facility_radius_m: null,
-  include_restricted_parking: true,
+  include_restricted_parking: false,
   limit: 50,
   offset: 0,
 };

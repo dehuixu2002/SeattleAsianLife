@@ -87,6 +87,8 @@ export interface SearchPlacesParams {
   max_distance_m?: number | null;
   open_now?: boolean;
   required_facility?: RequiredFacility | null;
+  additional_facilities?: RequiredFacility[];
+  free_parking?: boolean;
   facility_radius_m?: number | null;
   include_restricted_parking?: boolean;
   limit?: number;

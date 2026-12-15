@@ -17,6 +17,7 @@ import {
   getVisibleFacilities,
   type AccessibilityQueryParams,
   type ParkingLayerVisibility,
+  type SearchPlacesParams,
 } from "./types";
 
 export interface AppProps {
@@ -151,6 +152,24 @@ export function App({ apiClient, demo = false }: AppProps) {
   }, [params, runSearch, setParams]);
 
   const originCoords = searchState.data?.origin ?? null;
+  function syncFacilities(filters: SearchPlacesParams) {
+    const kind = filters.required_facility;
+    if (!kind) return;
+    const modes = { verified_parking: "driving", bicycle_parking: "cycling", transit: "transit" } as const;
+    const multiple = !!filters.additional_facilities?.length;
+    setAccessibilityParams({
+      mode: multiple ? undefined : modes[kind],
+      radius_m: filters.facility_radius_m ?? 500,
+    });
+    setParkingVisibility(prev => ({
+      ...prev,
+      ...(kind === "verified_parking" && {
+        showPublicPermissive: true,
+        showRestrictedCustomer: !!filters.include_restricted_parking,
+      }),
+      ...((multiple || kind !== "verified_parking") && { showTransitAndBike: true }),
+    }));
+  }
 
   return (
     <div className="sal-shell">
@@ -216,22 +235,17 @@ export function App({ apiClient, demo = false }: AppProps) {
 
       <main className="sal-layout">
         <div className="sal-search-bar">
-          <AiSearchPreview key={`${resetId}-${aiResetKey}`} connected={!demo && client.mode === "live" &&
+          <AiSearchPreview
+            origin={params.origin_lat != null && params.origin_lon != null && !params.starts?.[1]
+              ? [params.origin_lat, params.origin_lon] : null}
+            key={`${resetId}-${aiResetKey}`} connected={!demo && client.mode === "live" &&
             document.getElementById("root")?.dataset.ai === "openrouter"} onApply={(filters) => {
             const next = { ...DEFAULT_SEARCH_PARAMS, ...filters };
             if (filters.required_facility) {
-              const modeMap = {
-                verified_parking: "driving",
-                bicycle_parking: "cycling",
-                transit: "transit",
-              } as const;
-              setAccessibilityParams((prev) => ({
-                ...prev,
-                mode: modeMap[filters.required_facility!],
-                ...(filters.include_restricted_parking !== undefined
-                  ? { include_restricted_parking: filters.include_restricted_parking }
-                  : {}),
-              }));
+              next.facility_radius_m = accessibilityParams.radius_m ?? 500;
+              syncFacilities(next);
+            } else {
+              setAccessibilityParams(prev => ({ radius_m: prev.radius_m }));
             }
             setSelectedPlaceId(null);
             setSelectedFacilityId(null);
@@ -260,6 +274,10 @@ export function App({ apiClient, demo = false }: AppProps) {
                   next.max_distance_m !== params.max_distance_m ||
                   next.open_now !== params.open_now ||
                   next.required_facility !== params.required_facility ||
+                  next.additional_facilities !== params.additional_facilities ||
+                  next.free_parking !== params.free_parking ||
+                  next.include_restricted_parking !== params.include_restricted_parking ||
+                  next.facility_radius_m !== params.facility_radius_m ||
                   next.starts !== params.starts)
               ) {
                 setAiFiltersActive(false);
@@ -269,7 +287,7 @@ export function App({ apiClient, demo = false }: AppProps) {
             onAccessibilityParamsChange={setAccessibilityParams}
             onSubmit={(override) => {
               setKeepSelection(false);
-              if (aiFiltersActive) {
+              if (aiFiltersActive && (params.keyword?.trim() || override)) {
                 const cleaned = override?.collection
                   ? { ...DEFAULT_SEARCH_PARAMS, collection: override.collection, offset: 0 }
                   : { ...DEFAULT_SEARCH_PARAMS, keyword: params.keyword ?? "", offset: 0 };
@@ -279,6 +297,7 @@ export function App({ apiClient, demo = false }: AppProps) {
                 setParams(cleaned);
                 void runSearch(cleaned);
               } else {
+                syncFacilities(override ?? params);
                 void runSearch(override);
               }
               setPanel("results");

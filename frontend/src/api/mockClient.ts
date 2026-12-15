@@ -244,30 +244,24 @@ export class MockPlacesApiClient implements PlacesApiClient {
       .filter(({ distance_m }) =>
         maxDistance == null || (distance_m != null && distance_m <= maxDistance),
       );
-    if (params.required_facility && filtered.length > 0) {
-      const checks = await Promise.all(
-        filtered.map(async (place) => {
-          const modeMap = {
-            verified_parking: "driving",
-            bicycle_parking: "cycling",
-            transit: "transit",
-          } as const;
-          const acc = await this.getPlaceAccessibility(
-            place.place_id,
-            {
-              mode: modeMap[params.required_facility!],
-              radius_m: params.facility_radius_m ?? 500,
-              include_restricted_parking: params.include_restricted_parking ?? true,
-              include_unverified_parking: false,
-              include_street_parking: false,
-            },
-            options,
-          );
-          if (params.required_facility === "verified_parking") return acc.car_parking.length > 0;
-          if (params.required_facility === "bicycle_parking") return acc.bicycle_parking.length > 0;
-          return acc.transit_stops.length > 0;
-        }),
-      );
+    const requirements = new Set(params.additional_facilities);
+    if (params.required_facility) requirements.add(params.required_facility);
+    if (params.free_parking) requirements.add("verified_parking");
+    if (requirements.size) {
+      const checks = await Promise.all(filtered.map(async (place) => {
+        const acc = await this.getPlaceAccessibility(place.place_id, {
+          radius_m: params.facility_radius_m ?? 500,
+          include_restricted_parking: params.include_restricted_parking ?? false,
+          include_unverified_parking: false,
+          include_street_parking: false,
+        }, options);
+        return [...requirements].every(kind => {
+          if (kind === "transit") return acc.transit_stops.length > 0;
+          if (kind === "bicycle_parking") return acc.bicycle_parking.length > 0;
+          return acc.car_parking.some(lot => !params.free_parking ||
+            (lot.pricing_status === "free" && !lot.source_provenance?.price_conditions));
+        });
+      }));
       filtered = filtered.filter((_, index) => checks[index]);
     }
     if (origin) {

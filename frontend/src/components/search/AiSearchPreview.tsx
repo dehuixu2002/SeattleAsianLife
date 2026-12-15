@@ -39,23 +39,18 @@ function parseDistanceMeters(input: string): { meters?: number; clamped?: boolea
   return {};
 }
 
-function parseFacilityRequirement(input: string): {
-  required_facility?: RequiredFacility;
-  include_restricted_parking?: boolean;
-} {
+function parseFacilityRequirement(input: string): SearchPlacesParams {
+  const kinds: RequiredFacility[] = [];
   const bikePattern =
     /(?:with|has|have|near|nearby|prefer|need|require)?\s*(?:bicycle|bike)\s*(?:racks?|parking)|(?:有|带|附近有?|优先有?)\s*(?:自行车架|停自行车)/i;
   const bikeNegated =
     /\b(?:no|without|don'?t\s+need|do\s+not\s+need|not\s+need(?:ing)?|skip|ignore|exclude)\s+(?:bicycle|bike)\s*(?:racks?|parking)\b|\b(?:bicycle|bike)\s*(?:racks?|parking)\s+(?:not\s+needed|not\s+required|optional|unnecessary)\b|(?:不需要|不用|不需|无需|不要|免|没有必要|不必)\s*(?:考虑|要求)?\s*(?:自行车架|停自行车)/i.test(
       input,
     );
-  if (!bikeNegated && bikePattern.test(input)) {
-    return { required_facility: "bicycle_parking" };
-  }
 
   const inputWithoutBike = input.replace(/(?:bicycle|bike)\s*(?:racks?|parking)/gi, "");
   const parkingNegated =
-    /\b(?:no|without|don'?t\s+need|do\s+not\s+need|not\s+need(?:ing)?|skip|ignore|exclude|never\s+mind(?:\s+about)?)\s+(?:verified\s+|public\s+|car\s+|nearby\s+)?parking(?:\s+(?:lot|garage|needed|required))?\b|\bparking\s+(?:not\s+needed|not\s+required|optional|unnecessary)\b|(?:不需要|不用|不需|无需|不要|别考虑|不用管|免|没有必要|不必)\s*(?:考虑|管|要求)?\s*(?:核验|验证|官方|公共|附近|有)?\s*(?:的)?\s*停车(?:场|库)?|停车(?:不重要|不需要|不用|可选)/i.test(
+    /\b(?:no|without|don'?t\s+need|do\s+not\s+need|not\s+need(?:ing)?|skip|ignore|exclude|never\s+mind(?:\s+about)?)\s+(?:(?:free|verified|public|car|nearby)\s+)*parking(?:\s+(?:lot|garage|needed|required))?\b|\bparking\s+(?:not\s+needed|not\s+required|optional|unnecessary)\b|(?:不需要|不用|不需|无需|不要|别考虑|不用管|免|没有必要|不必)\s*(?:考虑|管|要求)?\s*(?:核验|验证|官方|公共|附近|有|免费)?\s*(?:的)?\s*停车(?:场|库)?|停车(?:不重要|不需要|不用|可选)/i.test(
       inputWithoutBike,
     );
   if (
@@ -64,12 +59,9 @@ function parseFacilityRequirement(input: string): {
       inputWithoutBike,
     )
   ) {
-    const publicOnly = /\bpublic\s+parking\b|公共停车/i.test(inputWithoutBike);
-    return {
-      required_facility: "verified_parking",
-      include_restricted_parking: !publicOnly,
-    };
+    kinds.push("verified_parking");
   }
+  if (!bikeNegated && bikePattern.test(input)) kinds.push("bicycle_parking");
 
   const transitNegated =
     /\b(?:no|without|don'?t\s+need|do\s+not\s+need|not\s+need(?:ing)?|skip|ignore|exclude)\s+(?:public\s+)?(?:transit|bus(?:\s+stops?)?|light\s+rail)\b|\b(?:transit|bus|light\s+rail)\s+(?:not\s+needed|not\s+required|optional|unnecessary)\b|(?:不需要|不用|不需|无需|不要|免|不必)\s*(?:公交|地铁|轻轨)/i.test(
@@ -77,13 +69,22 @@ function parseFacilityRequirement(input: string): {
     );
   if (
     !transitNegated &&
-    /(?:with|has|have|near|nearby|prefer|access to|by)\s+(?:public\s+)?(?:transit|bus(?:\s+stops?)?|light\s+rail)|(?:有|靠近|附近有?)\s*(?:公交|地铁|轻轨)/i.test(
+    /(?:with|has|have|near|nearby|prefer|access to|by|and|plus)\s+(?:public\s+)?(?:transit|bus(?:\s+stops?)?|light\s+rail)|(?:有|靠近|附近有?|和|及|跟)\s*(?:公交|地铁|轻轨)/i.test(
       input,
     )
   ) {
-    return { required_facility: "transit" };
+    kinds.push("transit");
   }
-  return {};
+  if (!kinds.length) return {};
+  const filters: SearchPlacesParams = { required_facility: kinds[0] };
+  if (kinds.length > 1) filters.additional_facilities = kinds.slice(1);
+  if (kinds[0] === "verified_parking") {
+    filters.include_restricted_parking =
+      /\b(?:include|including|allow)\s+(?:customer|permit|restricted)|包括顾客|允许受限/i.test(input)
+      && !/public\s+parking|公共停车/i.test(input);
+    filters.free_parking = /\bfree\s+(?:(?:public|car|verified)\s+)*parking\b|免费(?:公共)?停车/i.test(inputWithoutBike);
+  }
+  return filters;
 }
 
 function extractPromptConstraints(input: string) {
@@ -110,7 +111,7 @@ function extractPromptConstraints(input: string) {
     distanceClamped: Boolean(distance.clamped),
     nearUw,
     unverifiable,
-    ...facility,
+    facility,
   };
 }
 
@@ -151,7 +152,13 @@ const examples: { prompt: string; filters: SearchPlacesParams }[] = [
   },
 ];
 
-export function AiSearchPreview({ onApply, connected = false }: { connected?: boolean; onApply: (filters: SearchPlacesParams) => void }) {
+interface AiSearchProps {
+  connected?: boolean;
+  origin?: [number, number] | null;
+  onApply: (filters: SearchPlacesParams) => void;
+}
+
+export function AiSearchPreview({ onApply, connected = false, origin }: AiSearchProps) {
   const [question, setQuestion] = useState("");
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -161,7 +168,7 @@ export function AiSearchPreview({ onApply, connected = false }: { connected?: bo
   const [local, setLocal] = useState(false);
   const [confirmSend, setConfirmSend] = useState(false);
   async function ask(send = false) {
-    const points = landmarks(question, false);
+    if (busy) return;
     const food = [
       ["vietnamese", /\bvietnamese\b|越南菜?/i], ["sushi", /\bsushi\b|寿司/i],
       ["dim_sum", /\bdim\s*sum\b|点心|早茶/i], ["bubble_tea", /\bbubble\s*tea\b|\bboba\b|珍珠?奶茶/i],
@@ -179,59 +186,55 @@ export function AiSearchPreview({ onApply, connected = false }: { connected?: bo
       : /\bcaf[eé]\b|\bcoffee\b|咖啡[店馆]/i.test(question) ? "cafe"
       : undefined;
     const constraints = extractPromptConstraints(question);
-    const pointsWithUw = points.length > 0 ? points : constraints.nearUw ? [redSquare] : [];
-    const firstPoint = pointsWithUw[0];
-    const hasConstraint =
-      pointsWithUw.length > 0 ||
-      constraints.maxPrice !== undefined ||
-      constraints.openNow ||
-      constraints.maxDistanceM !== undefined ||
-      constraints.required_facility !== undefined;
-    if ((token || inferredCategory) && hasConstraint) {
-      if (pointsWithUw.length > 2) {
-        setError("For two people, name two starting points, such as U District and UW Red Square.");
-        return;
+    const points = landmarks(question, constraints.nearUw);
+    const meeting = /朋友|我们俩|两人|friend|meet halfway|both of us|between/i.test(question);
+    const nearMe = /\bnear me\b|\bof me\b|\bmy location\b|我附近|我周围|离我/i.test(question);
+    if (points.length > 2 || (points.length < 2 && meeting)) {
+      setError("For two people, name two starting points, such as U District and UW Red Square.");
+      return;
+    }
+    const useSelected = !points.length && (nearMe || constraints.maxDistanceM !== undefined);
+    if (useSelected && !origin) {
+      setError("Choose a starting point on the map or name a landmark before searching nearby.");
+      return;
+    }
+    if (constraints.distanceClamped) {
+      setError("Choose a distance of 50 km or less.");
+      return;
+    }
+    const notice = constraints.unverifiable
+      ? "Distances are straight-line estimates. Travel times and available parking spaces cannot be confirmed."
+      : constraints.facility.free_parking
+        ? "Only lots listed as free qualify. Check posted restrictions before parking."
+        : "";
+    function applyIntent(intent: SearchPlacesParams, nearUW = false) {
+      const starts = points.length ? points : nearUW && !useSelected ? [redSquare] : [];
+      const start = starts[0];
+      const filters: SearchPlacesParams = { ...intent, ...constraints.facility };
+      if (constraints.maxPrice !== undefined) filters.max_price = constraints.maxPrice;
+      if (constraints.openNow) filters.open_now = true;
+      if (start) {
+        filters.starts = starts;
+        filters.origin_lat = start.lat;
+        filters.origin_lon = start.lon;
+        if (starts.length === 2) filters.limit = 5;
+      } else if (useSelected && origin) {
+        [filters.origin_lat, filters.origin_lon] = origin;
       }
-      const next: SearchPlacesParams = {
-        ...(token ? { cuisine: token } : {}),
-        ...(inferredCategory
-          ? { category: inferredCategory }
-          : token === "bubble_tea"
-            ? {}
-            : { category: "restaurant" as const }),
-        ...(constraints.maxPrice !== undefined ? { max_price: constraints.maxPrice } : {}),
-        ...(constraints.openNow ? { open_now: true } : {}),
-        ...(constraints.required_facility
-          ? {
-              required_facility: constraints.required_facility,
-              include_restricted_parking: constraints.include_restricted_parking ?? true,
-            }
-          : {}),
-        ...(firstPoint
-          ? {
-              starts: pointsWithUw,
-              origin_lat: firstPoint.lat,
-              origin_lon: firstPoint.lon,
-              ...(pointsWithUw.length === 2 ? { limit: 5 } : {}),
-              ...(constraints.maxDistanceM !== undefined
-                ? { max_distance_m: constraints.maxDistanceM }
-                : {}),
-            }
-          : {}),
-      };
-      setLocal(true);
-      const notes: string[] = [];
-      if (constraints.maxDistanceM !== undefined && !firstPoint) {
-        notes.push("Specify a starting point (such as near UW) to apply the distance limit.");
-      } else if (constraints.distanceClamped) {
-        notes.push("Search radius exceeds 50,000 m API limit and was capped at 50,000 m.");
-      }
-      if (constraints.unverifiable) {
-        notes.push("Note: Travel time minutes and live parking spots are unavailable; showing straight-line results and verified filters.");
-      }
-      setError(notes.join(" "));
-      onApply(next);
+      if (constraints.maxDistanceM !== undefined) filters.max_distance_m = constraints.maxDistanceM;
+      setError(notice);
+      setConfirmSend(false);
+      onApply(filters);
       setOpen(false);
+    }
+    if ((token || inferredCategory) && (points.length || useSelected ||
+        constraints.maxPrice !== undefined || constraints.openNow || constraints.facility.required_facility)) {
+      setLocal(true);
+      applyIntent({
+        ...(token ? { cuisine: token } : {}),
+        ...(inferredCategory ? { category: inferredCategory }
+          : token === "bubble_tea" ? {} : { category: "restaurant" as const }),
+      });
       return;
     }
     if (!connected || examples.some(example =>
@@ -242,7 +245,6 @@ export function AiSearchPreview({ onApply, connected = false }: { connected?: bo
       return;
     }
     setConfirmSend(false);
-    if (busy) return;
     setLocal(false);
     const controller = new AbortController();
     request.current = controller;
@@ -264,38 +266,10 @@ export function AiSearchPreview({ onApply, connected = false }: { connected?: bo
             : field !== "cuisine" || !/^[a-z_]{1,40}$/.test(intent))) throw new Error();
       const filters: SearchPlacesParams = field === "category"
         ? { category: intent as PlaceCategory } : { cuisine: intent };
-      const constraints = extractPromptConstraints(question);
-      if (constraints.openNow) filters.open_now = true;
-      if (constraints.maxPrice !== undefined) filters.max_price = constraints.maxPrice;
-      if (constraints.required_facility) {
-        filters.required_facility = constraints.required_facility;
-        filters.include_restricted_parking = constraints.include_restricted_parking ?? true;
-      }
-      const starts = landmarks(question, near_uw);
-      if (starts.length > 2 || (starts.length < 2 &&
-          /朋友|我们俩|friend|meet halfway|both of us/i.test(question))) {
-        setError("For two people, name two starting points, such as U District and UW Red Square.");
-        return;
-      }
-      const first = starts[0];
-      if (first) {
-        Object.assign(filters, {
-          starts,
-          origin_lat: first.lat,
-          origin_lon: first.lon,
-          ...(starts.length === 2 ? { limit: 5 } : {}),
-          ...(constraints.maxDistanceM !== undefined
-            ? { max_distance_m: constraints.maxDistanceM }
-            : {}),
-        });
-      } else if (constraints.maxDistanceM !== undefined) {
-        setError("Specify a starting point (such as near UW) to apply the distance limit.");
-      }
       if (field === "cuisine" && /吃|restaurant|dinner|lunch/i.test(question)
           && intent !== "bubble_tea") filters.category = "restaurant";
       if (controller.signal.aborted) return;
-      onApply(filters);
-      setOpen(false);
+      applyIntent(filters, near_uw);
     } catch {
       setError("AI search is unavailable. Try a sample below or use regular search.");
     } finally {
@@ -347,11 +321,9 @@ export function AiSearchPreview({ onApply, connected = false }: { connected?: bo
             <button type="button" disabled={busy} key={prompt} className="sal-ai-example"
               onClick={() => preview(prompt)}>{prompt}</button>
           ))}
-          <div aria-live="polite">
-            {error && <p>{error}</p>}
-          </div>
         </div>
       )}
+      {error && <p role="status" className="sal-field-error">{error}</p>}
     </div>
   );
 }

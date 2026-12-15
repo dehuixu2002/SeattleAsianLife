@@ -118,7 +118,7 @@ it("preserves distance, verified parking, and open_now locally and after OpenRou
     category: "restaurant",
     origin_lat: 47.6559,
     required_facility: "verified_parking",
-    include_restricted_parking: true,
+    include_restricted_parking: false,
   }));
   expect(fetch).not.toHaveBeenCalled();
 
@@ -211,4 +211,57 @@ it("prefers bicycle_parking for 'bike parking' and respects facility negation", 
     origin_lat: 47.5984,
   }));
   expect(fetch).not.toHaveBeenCalled();
+});
+
+it("keeps the selected point private, asks for missing origins and honors both meeting starts", async () => {
+  const user = userEvent.setup();
+  const apply = vi.fn();
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  const { rerender } = render(<AiSearchPreview connected onApply={apply} />);
+  const toggle = () => user.click(screen.getByRole("button", { name: /AI search/ }));
+  await toggle();
+  await user.type(screen.getByLabelText("Ask about Seattle"), "Sushi within 1 km of me{Enter}");
+  expect(screen.getByText(/Choose a starting point/)).toBeVisible();
+  expect(apply).not.toHaveBeenCalled();
+  rerender(<AiSearchPreview connected origin={[47.655123, -122.305123]} onApply={apply} />);
+  await user.click(screen.getByRole("button", { name: "Ask" }));
+  expect(apply.mock.calls.at(-1)?.[0]).toMatchObject({
+    origin_lat: 47.655123, origin_lon: -122.305123, max_distance_m: 1000,
+  });
+  await toggle();
+  fireEvent.change(screen.getByLabelText("Ask about Seattle"), {
+    target: { value: "Vietnamese food between U District and UW" },
+  });
+  await user.click(screen.getByRole("button", { name: "Ask" }));
+  expect(apply.mock.calls.at(-1)?.[0].starts).toHaveLength(2);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it("intersects facilities and distinguishes free, public, and explicitly restricted lots", async () => {
+  const user = userEvent.setup();
+  const apply = vi.fn();
+  render(<AiSearchPreview onApply={apply} />);
+  async function ask(value: string) {
+    await user.click(screen.getByRole("button", { name: /AI search/ }));
+    fireEvent.change(screen.getByLabelText("Ask about Seattle"), { target: { value } });
+    await user.click(screen.getByRole("button", { name: "Ask" }));
+    return apply.mock.calls.at(-1)?.[0];
+  }
+  expect(await ask("Sushi near UW with transit and bike racks")).toMatchObject({
+    required_facility: "bicycle_parking", additional_facilities: ["transit"],
+  });
+  expect(await ask("Sushi near UW with bike racks and transit")).toMatchObject({
+    required_facility: "bicycle_parking", additional_facilities: ["transit"],
+  });
+  for (const q of ["华大附近有免费停车场的韩餐", "Korean near UW with free public parking"]) {
+    expect(await ask(q)).toMatchObject({
+      required_facility: "verified_parking", include_restricted_parking: false, free_parking: true,
+    });
+  }
+  expect(await ask("Sushi near UW including customer parking")).toMatchObject({
+    required_facility: "verified_parking", include_restricted_parking: true,
+  });
+  await ask("Sushi near UW with guaranteed parking");
+  expect(screen.getByText(/available parking spaces cannot be confirmed/)).toBeVisible();
 });

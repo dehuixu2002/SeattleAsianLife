@@ -530,6 +530,10 @@ def test_openrouter_only_sends_question_and_constrains_output(client, monkeypatc
     assert ai_search.suggest(query).model_dump() == {
         "intent": "vietnamese", "field": "cuisine", "near_uw": True,
     }
+    for address in ("123 Example Blvd", "123 West Example Avenue", "我住在例子路123号"):
+        with pytest.raises(ai_search.HTTPException) as blocked:
+            ai_search.suggest(ai_search.Question(question=address))
+        assert blocked.value.status_code == 422
     monkeypatch.setenv("SAL_OPENROUTER_MODEL", "paid/model")
     with pytest.raises(ai_search.HTTPException) as err:
         ai_search.suggest(query)
@@ -661,3 +665,43 @@ def test_required_facility_batch_filtering_handles_large_snapshot_quickly(client
     assert resp.status_code == 200
     assert resp.json()["total_count"] > 0
     assert elapsed_ms < 500.0
+
+
+def test_json_rejects_bad_types_and_unknown_filters_but_get_accepts_numbers(client):
+    for payload in ({"max_price": True}, {"unknown_filter": True}, {"open_now": "no"}):
+        assert client.post(f"{API}/places/search", json=payload).status_code == 422
+    assert client.get(f"{API}/places?max_price=20").status_code == 200
+
+
+def test_free_parking_and_multiple_facilities_intersect_before_pagination(client):
+    store = client.app.state.snapshots
+    base = store.facilities.iloc[[0]].assign(
+        latitude=47.6578, longitude=-122.3131, facility_type="car_parking_lot",
+        access_status="public", verification_status="source_verified",
+        pricing_status="free", source_provenance="{}",
+    )
+    query = {"required_facility": "verified_parking", "facility_radius_m": 50}
+
+    def ids(**extra):
+        res = client.post(f"{API}/places/search", json={**query, **extra})
+        assert res.status_code == 200
+        return [place["place_id"] for place in res.json()["places"]]
+
+    store.facilities = base
+    assert ids(free_parking=True) == [PLACE_ID]
+    assert ids(free_parking=True, additional_facilities=["transit"]) == []
+    store.facilities = pd.concat([
+        base, base.assign(facility_type="bus_stop", facility_id="test-stop"),
+    ], ignore_index=True)
+    assert ids(free_parking=True, additional_facilities=["transit"]) == [PLACE_ID]
+    store.facilities = base.assign(access_status="customers")
+    assert ids() == []
+    assert ids(include_restricted_parking=True) == [PLACE_ID]
+    for status in ("free_with_validation", "unknown", "paid"):
+        store.facilities = base.assign(pricing_status=status)
+        assert ids() == [PLACE_ID]
+        assert ids(free_parking=True) == []
+    store.facilities = base.assign(source_provenance='{"price_conditions":"weekends"}')
+    assert ids(free_parking=True) == []
+    store.facilities = base.assign(verification_status="unverified")
+    assert ids(free_parking=True) == []
