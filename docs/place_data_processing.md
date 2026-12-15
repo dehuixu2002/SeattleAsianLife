@@ -85,8 +85,9 @@ Curation is an optional JSON map from exact OSM `source_id` to `decision`
 `reference_url` and `reason`. A name mismatch returns the candidate to review.
 A matching, cited `include` takes precedence over cuisine evidence and preserves
 the source cuisine. Schema, city boundary, access, activity and duplicate checks
-still apply. Store local curation under `data/curation/`. The published configuration
-retains the supplied evidence and its checksum for periodic owner review.
+still apply. The CLI uses [Seattle landmark decisions](../examples/curation/seattle_places.json)
+by default. Use `--curation` to supply a local replacement, which can live under
+`data/curation/`. The published configuration retains evidence and its checksum.
 
 ## Shared helper and inspection handoff
 
@@ -143,7 +144,7 @@ use `acquire_places.py` for uncurated, city-scoped production acquisition.
 
 ## Data policy, prices and limitations
 
-Downloaded PBFs, source manifests, manual production curation and generated
+Downloaded PBFs, source manifests, local curation overrides and generated
 production datasets stay outside Git. Only small **synthetic** Final Project
 fixtures are used in tests. The earlier four-record real snapshot and its generated
 outputs were removed from tracking by a normal commit; history was not rewritten.

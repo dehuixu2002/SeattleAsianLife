@@ -252,3 +252,130 @@ def test_explicit_cultural_and_access_evidence(candidate, boundary):
     inactive = {**candidate, "osm_tags": {"disused": "yes"}}
     clean, review, _, _ = process_candidates([inactive], boundary)
     assert clean.empty and review.loc[0, "review_reason"] == "explicitly_inactive"
+
+
+def test_cited_cuisine_preserves_existing_tokens_and_requires_address(candidate, boundary, rule):
+    candidate.update(cuisine="chinese;cantonese", address="1 Example St")
+    rule[candidate["source_id"]].update(add_cuisine="dim_sum", expected_address="1 Example St")
+    clean, _, _, _ = process_candidates([candidate], boundary, curated=rule)
+    assert clean.loc[0, "cuisine"] == "chinese;cantonese;dim_sum"
+    candidate["address"] = "2 Example St"
+    clean, review, _, _ = process_candidates([candidate], boundary, curated=rule)
+    assert clean.empty and review.loc[0, "review_reason"] == "curation_address_mismatch"
+
+
+def test_cited_address_does_not_follow_relocated_branch(candidate, boundary, rule):
+    location = {"address": "1 Example St", "city": "Seattle", "zip_code": "98105"}
+    rule[candidate["source_id"]].update(location=location, anchor=[47.65, -122.31])
+    clean, _, _, _ = process_candidates([candidate], boundary, curated=rule)
+    assert clean.loc[0, "address"] == "1 example st"
+    candidate["latitude"] += 0.01
+    clean, review, _, _ = process_candidates([candidate], boundary, curated=rule)
+    assert clean.empty and review.loc[0, "review_reason"] == "curation_location_mismatch"
+
+
+def test_cited_duplicate_requires_retained_branch(candidate, boundary, rule):
+    peer = {**candidate, "source_id": "osm:node/8", "address": "1 Example St"}
+    rule[candidate["source_id"]].update(
+        decision="exclude", duplicate_of=peer["source_id"], retained_address=peer["address"],
+    )
+    clean, _, _, _ = process_candidates([candidate, peer], boundary, curated=rule)
+    assert clean.source_id.tolist() == [peer["source_id"]]
+    clean, _, _, _ = process_candidates([candidate], boundary, curated=rule)
+    assert clean.source_id.tolist() == [candidate["source_id"]]
+
+
+def test_collection_requires_dated_evidence_at_the_same_branch(candidate, boundary, rule):
+    key = candidate["source_id"]
+    candidate.update(category="other", address="1 Synthetic Ave", cuisine=None)
+    rule[key].update(collection="books", verified_at="2026-12-13",
+                     expected_address=candidate["address"], anchor=[47.65, -122.31])
+    clean, _, report, _ = process_candidates([candidate], boundary, curated=rule)
+    assert len(clean) == 1 and report["collections"] == {key: "books"}
+    for changed in ({"latitude": 47.66}, {"address": "Another unit"}, {"name": "New operator"}):
+        clean, review, report, _ = process_candidates(
+            [{**candidate, **changed}], boundary, curated=rule,
+        )
+        assert clean.empty and len(review) == 1 and not report["collections"]
+    for bad in ({"collection": []}, {"verified_at": "today"}, {"anchor": None}):
+        with pytest.raises(DataLoadError):
+            process_candidates([candidate], boundary, curated={key: {**rule[key], **bad}})
+
+
+def test_asian_language_tags_and_scripts_auto_approve_markets_but_block_landmarks(
+    candidate, boundary
+):
+    rows = [
+        {
+            **candidate,
+            "source_id": "osm:node/9901",
+            "name": "Hau Hau Market",
+            "category": "supermarket",
+            "cuisine": None,
+            "osm_tags": {"name:zh": "好好市場"},
+        },
+        {
+            **candidate,
+            "source_id": "osm:node/9902",
+            "name": "Ba Mien Seafood Market",
+            "category": "supermarket",
+            "cuisine": None,
+            "osm_tags": {"name:vi": "Ba Miền"},
+        },
+        {
+            **candidate,
+            "source_id": "osm:node/9903",
+            "name": "Thanh Sơn Tofu",
+            "category": "deli",
+            "cuisine": None,
+            "osm_tags": {},
+        },
+        {
+            **candidate,
+            "source_id": "osm:node/9904",
+            "name": "Space Needle",
+            "category": "cultural",
+            "cuisine": None,
+            "osm_tags": {
+                "tourism": "attraction",
+                "name:zh": "太空针塔",
+                "name:ko": "스페이스 니들",
+                "wikidata": "Q5317",
+            },
+        },
+        {
+            **candidate,
+            "source_id": "osm:node/9905",
+            "name": "Starbucks",
+            "category": "cafe",
+            "cuisine": None,
+            "osm_tags": {"brand": "Starbucks", "name:zh": "星巴克"},
+        },
+        {
+            **candidate,
+            "source_id": "osm:node/9906",
+            "name": "Crêpe de France",
+            "category": "cafe",
+            "cuisine": None,
+            "osm_tags": {},
+        },
+        {
+            **candidate,
+            "source_id": "osm:node/9907",
+            "name": "Fogo de Chão",
+            "category": "restaurant",
+            "cuisine": "brazilian;steak_house",
+            "osm_tags": {},
+        },
+    ]
+    clean, review, _, audit = process_candidates(rows, boundary)
+    assert set(clean["source_id"]) == {"osm:node/9901", "osm:node/9902", "osm:node/9903"}
+    assert set(clean["category"]) == {"grocery", "restaurant"}
+    rejected_or_uncertain = {r["source_id"]: r["review_reason"] for r in review.to_dict("records")}
+    assert "osm:node/9904" in rejected_or_uncertain
+    assert "osm:node/9905" in rejected_or_uncertain
+    assert "osm:node/9906" in rejected_or_uncertain
+    assert "osm:node/9907" in rejected_or_uncertain
+    reasons = {a["source_id"]: a["classification_reason"] for a in audit}
+    assert reasons["osm:node/9901"] == "asian_language_evidence"
+    assert reasons["osm:node/9903"] == "asian_language_evidence"

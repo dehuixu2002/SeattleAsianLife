@@ -6,12 +6,12 @@ import type { InspectionSummary } from "./inspections";
  * Implemented in Python (`PlaceRecord` in `src/SeattleAsianLife/models.py`).
  *
  * Note on `cuisine`: preserves semicolon-separated normalized OSM cuisine tokens
- * (for example `"chinese;noodles"` or `"vietnamese;bakery"`). Live backend
- * token-based filtering depends on pending PR #34 (`fix/cuisine-search`).
+ * (for example `"chinese;noodles"` or `"vietnamese;bakery"`).
  */
 export interface PlaceRecord {
   place_id: string;
   name: string;
+  collection?: string | null;
   category: PlaceCategory | string;
   source: string;
   source_id: string;
@@ -22,13 +22,21 @@ export interface PlaceRecord {
   latitude?: number | null;
   longitude?: number | null;
   price?: number | null;
+  menu_sample?: { item: string; reference_url: string; verified_at: string } | null;
   website?: string | null;
   opening_hours?: string | null;
   updated_at?: string | null;
 }
 
 /** Implemented in Python (`PlaceSearchRecord` in `models.py`). */
+export interface Landmark {
+  label: string;
+  lat: number;
+  lon: number;
+}
+
 export interface PlaceSearchRecord extends PlaceRecord {
+  secondDistance?: number;
   distance_m?: number | null;
 }
 
@@ -40,6 +48,7 @@ export type SearchStatus = "results" | "empty" | "invalid_origin" | "error";
  * Architecture V2 pagination fields (`returned_count`, `limit`, `offset`).
  */
 export interface SearchResult {
+  starts?: Landmark[];
   status: SearchStatus;
   total_count: number;
   places: PlaceSearchRecord[];
@@ -63,15 +72,23 @@ export interface PlaceDetailSummary {
   directions_url?: string | null;
 }
 
+export type RequiredFacility = "verified_parking" | "bicycle_parking" | "transit";
+
 /** Query parameters matching Python `search_places` and Architecture V2 `GET /api/v1/places`. */
 export interface SearchPlacesParams {
+  starts?: Landmark[];
   keyword?: string;
+  collection?: string;
   category?: PlaceCategory | "";
   cuisine?: string;
   max_price?: number | null;
   origin_lat?: number | null;
   origin_lon?: number | null;
   max_distance_m?: number | null;
+  open_now?: boolean;
+  required_facility?: RequiredFacility | null;
+  facility_radius_m?: number | null;
+  include_restricted_parking?: boolean;
   limit?: number;
   offset?: number;
 }

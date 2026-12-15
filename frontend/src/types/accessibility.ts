@@ -13,6 +13,10 @@ export interface ParkingSourceProvenance {
   osm_id?: string | null;
   sdot_updated_at?: string | null;
   osm_updated_at?: string | null;
+  access_conditions?: string | null;
+  price_conditions?: string | null;
+  verification_url?: string | null;
+  verified_at?: string | null;
   notes?: string | null;
 }
 
@@ -89,6 +93,7 @@ export interface AccessibilitySummary {
   distance_caveat: string;
   transit_stops: NearbyFacilityRecord[];
   bicycle_parking: NearbyFacilityRecord[];
+  street_total?: number;
   car_parking: NearbyFacilityRecord[];
   destination?: [number, number] | null;
   mode?: TransportationMode | null;
@@ -102,6 +107,7 @@ export interface AccessibilityQueryParams {
   radius_m?: number;
   include_restricted_parking?: boolean;
   include_unverified_parking?: boolean;
+  include_street_parking?: boolean;
 }
 
 /**
@@ -113,6 +119,7 @@ export interface ParkingLayerVisibility {
   showPublicPermissive: boolean;
   showRestrictedCustomer: boolean;
   showUnverified: boolean;
+  showCurb?: boolean;
 }
 
 export const DEFAULT_PARKING_LAYER_VISIBILITY: ParkingLayerVisibility = {
@@ -120,4 +127,5 @@ export const DEFAULT_PARKING_LAYER_VISIBILITY: ParkingLayerVisibility = {
   showPublicPermissive: true,
   showRestrictedCustomer: true,
   showUnverified: false,
+  showCurb: false,
 };

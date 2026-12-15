@@ -56,13 +56,11 @@ To avoid merge conflicts between `feature/ui` and `feature/frontend-core` / `fea
 | `frontend/src/types/` | David Xu (`dehuixu2002`) | Consume exported contracts; request changes before editing |
 | `frontend/src/api/`, `mocks/`, `hooks/` | David Xu (`dehuixu2002`) | Do not bypass `PlacesApiClient` or compute distances in UI components |
 | `frontend/src/components/{common,search,results}/`, `App.tsx`, `main.tsx` | David Xu (`dehuixu2002`) | Foundation shell and search/result orchestration |
-| `frontend/src/components/map/` | **Johnson Zhang (`xinyz62`)** | Replace `MapViewPlaceholder.tsx` with React Leaflet map layers |
-| `frontend/src/components/details/` | **Johnson Zhang (`xinyz62`)** | Replace `PlaceDetailPlaceholder.tsx` with full detail cards & missing-field badges |
-| `frontend/src/components/inspections/` | **Johnson Zhang (`xinyz62`)** | Replace `InspectionHistoryPlaceholder.tsx` |
-| `frontend/src/components/accessibility/` | **Johnson Zhang (`xinyz62`)** | Replace `AccessibilitySummaryPlaceholder.tsx` |
-| `frontend/src/components/parking/` | **Johnson Zhang (`xinyz62`)** | Replace `ParkingControlsPlaceholder.tsx` |
-
-Keep the placeholder exports when replacing their implementations, or coordinate any import changes in `App.tsx` with David.
+| `frontend/src/components/map/` | **Johnson Zhang (`xinyz62`)** | React Leaflet map, origin selection and facility layers |
+| `frontend/src/components/details/` | **Johnson Zhang (`xinyz62`)** | Place metadata and directions |
+| `frontend/src/components/inspections/` | **Johnson Zhang (`xinyz62`)** | Inspection history, match status and violations |
+| `frontend/src/components/accessibility/` | **Johnson Zhang (`xinyz62`)** | Nearby facilities and source availability |
+| `frontend/src/components/parking/` | **Johnson Zhang (`xinyz62`)** | Parking groups and selected facility provenance |
 
 ## 4. Component interfaces and selection
 
@@ -70,16 +68,16 @@ Consume the props from `frontend/src/types/components.ts`. The shell owns reques
 
 | Panel | Inputs and interactions |
 | --- | --- |
-| Map | `searchResult`, `selectedPlaceId`, `selectedFacilityId`, `accessibilityState`, `visibleFacilities`, `activeMode`, `parkingVisibility`, `onSelectPlace`, `onSelectFacility` |
-| Place details | `selectedPlaceId`, `detailState: AsyncState<PlaceDetailSummary>` |
-| Inspection history | `selectedPlaceId`, `inspectionState: AsyncState<InspectionHistoryResult>` |
+| Map | `searchResult`, `selectedPlace`, `selectedPlaceId`, `selectedFacilityId`, `radiusM`, `originCoords`, `visibleFacilities`, `onSelectPlace`, `onSelectFacility`, `onSelectOrigin` |
+| Place details | `selectedPlaceId`, `detailState: AsyncState<PlaceDetailSummary>`, `onRetry` |
+| Inspection history | `selectedPlaceId`, `inspectionState: AsyncState<InspectionHistoryResult>`, `onRetry` |
 | Accessibility | `selectedPlaceId`, `accessibilityState: AsyncState<AccessibilitySummary>`, `visibleFacilities`, `selectedFacilityId`, `parkingVisibility`, `onSelectFacility`, `onReload` |
-| Parking controls | `accessibilityState`, `visibleFacilities`, `selectedFacilityId`, `parkingVisibility`, `onParkingVisibilityChange`, `onSelectFacility` |
+| Parking controls | `visibleFacilities`, `selectedFacilityId`, `parkingVisibility`, `onParkingVisibilityChange`, `onSelectFacility` |
 
 - `usePlaceDetail` starts the detail and inspection requests independently. `usePlaceAccessibility` starts its own request when the selected place, travel mode, radius, or either parking request flag changes. Changes to `showTransitAndBike` and `showPublicPermissive` are local display changes. `showRestrictedCustomer` and `showUnverified` also control the corresponding `include_*` query flags. Defaults include restricted parking and hide unverified parking.
 - Use `visibleFacilities.transit`, `.bicycleParking`, and `.carParking` for markers, lists, visible counts, and selection. Use `accessibilityState.data?.source_availability` for API category availability. The API counts describe the query results before local layers are hidden. Per-dataset status is separate and comes from `/api/v1/data-status`.
-- Both selection callbacks accept an ID or `null`. A new place clears the facility. A successful search that excludes the selected place, including an empty search, clears both. Refreshing search shows the previous results with a loading label. Failed search clears the results and reports the error, while an already selected place remains open for reference or retry. Reset clears both selections and restores default filters. Reselecting a place retries its requests.
-- New accessibility requests clear the previous accessibility data and any facility selection. Hiding a facility clears its selection, and callbacks ignore facility IDs outside the current visible collection. Cleanup aborts old requests, and a late response for a previous place or query cannot replace the current data. Use the independent `idle`, `loading`, `success`, and `error` states so a slow inspection cannot block the map or details.
+- Both selection callbacks accept an ID or `null`. A new place clears the facility. Pagination preserves the selected place and detail. A new search that excludes the selected place from its returned results clears both selections. Refreshing search shows the previous results with a loading label. On failure, the selected place remains open for reference or retry. Reset clears both selections and restores default filters.
+- When accessibility refreshes, the facility selection is restored if that facility is still visible after the response. Otherwise it is cleared. Callbacks ignore facility IDs outside the current visible collection. Cleanup aborts old requests. A slow inspection request does not block the map or details.
 - Show successful accessibility outcomes such as `empty`, `invalid_coordinates`, and `unavailable` separately. For category metadata, `empty` can mean a loaded source was skipped for the mode. Keep `not_loaded` and `error` distinct. For example, `sal_syn_mikes_001` has nearby garage data and missing bicycle data, and `sal_osm_node_900006` has an unavailable transportation snapshot.
 - Show the inspection disclaimer on food-safety views. An unavailable or uncertain match conveys uncertainty about the records. Show the distance caveat wherever the UI displays straight-line distance. Unknown parking rates and access stay unknown, restricted or opted-in unverified records need a visible label, and capacity describes static snapshot stalls. Never use it as a count of vacant spaces.
 
@@ -98,5 +96,20 @@ For `TASK-API-02`, test raw legacy records with absent or null eligibility, sour
 The HTTP client checks runtime JSON shapes at all six endpoints. Isolated headless Chrome and Vitest controlled HTTP tests verified the frontend HTTP boundary (proxied and absolute base URLs) against a temporary server, while real FastAPI backend integration awaits `feature/api` and user-attached desktop Chrome DevTools verification remains optional.
 
 ## 6. Leaflet integration
+
+The React explorer has an offline-data browser regression. In one shell, start it in Mock mode.
+
+```sh
+cd frontend
+VITE_USE_MOCK_API=true npm run dev -- --host 127.0.0.1 --port 5178
+```
+
+From the repo root in another shell, with the dev and browser Python extras and Chromium installed, run the regression.
+
+```sh
+SEATTLEASIANLIFE_MOCK_UI_URL=http://127.0.0.1:5178 python -m pytest tests/browser/test_react_explorer.py
+```
+
+The checks block external tiles and exercise origin selection, keyboard markers, parking visibility, and mobile panels at 320 and 390 pixels. The default explorer shows destinations. Select a place and choose **Getting there** to reveal nearby pins and **Map options**. The live visitor page omits diagnostic status. For development, use `/api/v1/data-status` directly.
 
 The entry point imports `leaflet/dist/leaflet.css`. Give `MapContainer` an explicit responsive height and call `invalidateSize()` after changing the size or revealing a hidden map. Preserve visible linked OpenStreetMap attribution when using its data or tiles. For the OSM community tile server use its HTTPS tile URL, allow the browser to send a referrer, respect cache headers, and avoid prefetch and bulk/offline downloads. Choose a tile provider whose usage terms suit the deployment. [Leaflet map reference](https://leafletjs.com/reference-1.9.4.html#map-invalidatesize) · [OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/) · [OpenStreetMap attribution](https://www.openstreetmap.org/copyright)

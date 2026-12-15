@@ -12,8 +12,8 @@ describe("Workstream H frontend-core search and selection coordination", () => {
 
     await screen.findByText(/SYNTHETIC: U-District Noodle House/);
 
-    const originSelect = screen.getByLabelText("Starting origin");
-    const radiusInput = screen.getByLabelText("Search radius (m)");
+    const originSelect = screen.getByLabelText("Starting point");
+    const radiusInput = screen.getByLabelText("Distance from start (m)");
     expect(radiusInput).toBeDisabled();
 
     await user.selectOptions(originSelect, "uw-red-square");
@@ -26,7 +26,7 @@ describe("Workstream H frontend-core search and selection coordination", () => {
     });
     expect(screen.getAllByText(/\d+ m \(\d+\.\d{2} km · \d+\.\d{2} mi\)/).length).toBeGreaterThan(0);
 
-    await user.click(screen.getByRole("button", { name: "Reset" }));
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(originSelect).toHaveValue("");
     expect(radiusInput).toBeDisabled();
     expect(radiusInput).toHaveValue("");
@@ -42,24 +42,24 @@ describe("Workstream H frontend-core search and selection coordination", () => {
     await user.click(noodleButton);
 
     await waitFor(() => {
-      expect(screen.getByLabelText("Map panel placeholder")).toHaveTextContent(
-        "Selected place: sal_osm_node_900001",
+      expect(screen.getByLabelText("Seattle discovery map")).toHaveTextContent(
+        "Selected SYNTHETIC: U-District Noodle House",
       );
     });
 
-    await user.selectOptions(screen.getByLabelText("Starting origin"), "uw-red-square");
-    const searchRadius = screen.getByLabelText("Search radius (m)");
+    await user.selectOptions(screen.getByLabelText("Starting point"), "uw-red-square");
+    const searchRadius = screen.getByLabelText("Distance from start (m)");
     await user.type(searchRadius, "60000");
     expect(screen.getByText(/Enter a search radius from 0 to 50000 m\./)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Search" })).toBeDisabled();
 
     await user.clear(searchRadius);
-    await user.selectOptions(screen.getByLabelText("Starting origin"), "");
-    await user.type(screen.getByLabelText("Search keyword"), "Northgate");
+    await user.selectOptions(screen.getByLabelText("Starting point"), "");
+    await user.type(screen.getByLabelText("Search places"), "Northgate");
     await user.click(screen.getByRole("button", { name: "Search" }));
 
     await waitFor(() => {
-      expect(screen.getByLabelText("Map panel placeholder")).toHaveTextContent("Selected place: none");
+      expect(screen.getByLabelText("Seattle discovery map")).toHaveTextContent("No place selected");
     });
   });
 });

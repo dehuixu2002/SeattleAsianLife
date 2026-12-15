@@ -14,11 +14,13 @@ from SeattleAsianLife import (
 from SeattleAsianLife.parking_enrichment import (
     extract_osm_parking,
     filter_recommended_parking,
+    load_parking_curation,
     map_osm_access_status,
     map_osm_parking_type,
     map_osm_pricing_status,
     resolve_offstreet_parking,
 )
+from SeattleAsianLife.transportation_data import clean_transportation_facilities
 
 
 def test_parking_v2_contracts_and_non_inference_defaults():
@@ -100,14 +102,81 @@ def test_address_match_enriches_unknown_sdot_and_preserves_provenance():
     assert provenance["osm_id"] == "osm:way/1289748774"
 
 
+@pytest.mark.parametrize("matched", [False, True])
+def test_conditional_access_is_opt_in_and_fee_is_not_a_rate(matched):
+    location = {
+        "name": "Example Garage", "address": "4259 Roosevelt Way NE",
+        "latitude": 47.6594, "longitude": -122.3176, "facility_type": "parking_garage",
+    }
+    osm = [{
+        **location,
+        "source_id": "osm:way/1",
+        "parking_rate": "yes",
+        "osm_tags": {
+            "access": "yes",
+            "motorcar:conditional": "permit @ (Mo-Fr 06:00-21:00)",
+            "fee": "yes",
+            "fee:conditional": "no @ (Su)",
+        },
+    }]
+    city = pd.DataFrame([{**location, "source_id": "1"}]) if matched else pd.DataFrame()
+    clean, _ = resolve_offstreet_parking(city, osm)
+    row = clean.iloc[0]
+    assert row["access_status"] == "unknown"
+    assert row["verification_status"] == "unverified"
+    assert row["pricing_status"] == "unknown"
+    assert pd.isna(row["parking_rate"])
+    provenance = json.loads(row["source_provenance"])
+    assert "permit @" in provenance["access_conditions"]
+    assert "no @ (Su)" in provenance["price_conditions"]
+    assert filter_recommended_parking(clean).empty
+    assert len(filter_recommended_parking(clean, include_unverified=True)) == 1
+
+
+def test_operator_evidence_requires_matching_identity_and_preserves_source_restrictions(tmp_path):
+    osm = {
+        "source_id": "osm:way/1", "name": "Example Garage", "parking": "underground",
+        "latitude": 47.6594, "longitude": -122.3176,
+    }
+    evidence = {
+        "expected_name": "Example Garage", "access_status": "public", "pricing_status": "paid",
+        "address": "1 Example Ave", "parking_rate": "$5/hour",
+        "restrictions": "Visitors use level 2.",
+        "verification_url": "https://example.org/garage", "verified_at": "2026-12-12",
+    }
+    path = tmp_path / "curation.json"
+    path.write_text(json.dumps({"osm_parking:osm:way/1": evidence}))
+    curation = load_parking_curation(path)
+
+    clean, review = resolve_offstreet_parking(pd.DataFrame(), [osm], curation=curation)
+    assert review.empty
+    assert clean.iloc[0]["verification_status"] == "manually_verified"
+    assert clean.iloc[0]["parking_rate"] == "$5/hour"
+    provenance = json.loads(clean.iloc[0]["source_provenance"])
+    assert provenance["osm_id"] == "osm:way/1"
+    assert provenance["verification_url"] == evidence["verification_url"]
+    assert len(filter_recommended_parking(clean)) == 1
+
+    clean, review = resolve_offstreet_parking(
+        pd.DataFrame(), [{**osm, "name": "A Different Garage"}], curation=curation,
+    )
+    assert review["review_reason"].tolist() == ["curation_identity_mismatch"]
+    assert filter_recommended_parking(clean).empty
+
+    limited = {**osm, "access": "yes", "access:conditional": "permit @ (Mo-Fr)"}
+    clean, review = resolve_offstreet_parking(pd.DataFrame(), [limited], curation=curation)
+    assert review["review_reason"].tolist() == ["curation_source_conflict"]
+    assert filter_recommended_parking(clean).empty
+
 @pytest.mark.parametrize("raw_shape", ["flat", "extracted"])
-def test_motorcar_restriction_excludes_matched_public_parking(raw_shape):
+@pytest.mark.parametrize("restriction", ["motorcar", "motor_vehicle", "vehicle"])
+def test_motorcar_restriction_excludes_matched_public_parking(raw_shape, restriction):
     location = {
         "name": "University Garage", "address": "4259 Roosevelt Way NE",
         "latitude": 47.6594, "longitude": -122.3176,
         "facility_type": "parking_garage",
     }
-    tags = {"access": "yes", "motorcar": "no"}
+    tags = {"access": "yes", restriction: "no"}
     osm = {**location, "source_id": "osm:way/123"}
     if raw_shape == "flat":
         osm.update(tags)
@@ -122,6 +191,37 @@ def test_motorcar_restriction_excludes_matched_public_parking(raw_shape):
     assert review.loc[0, "review_reason"] == "excluded_private_or_prohibited"
     assert map_osm_access_status("yes", "no") == "prohibited"
     assert map_osm_access_status("yes", "destination") == "unknown"
+    assert map_osm_access_status("private", "yes", motor_vehicle_tag="no") == "public"
+
+
+@pytest.mark.parametrize("unknown_first", [True, False])
+def test_sdot_location_deduplication_retains_classified_parking(unknown_first):
+    location = {
+        "name": "University Garage", "address": "4259 Roosevelt Way NE",
+        "latitude": 47.6594, "longitude": -122.3176,
+    }
+    unknown = {**location, "source_id": "41"}
+    garage = {**location, "source_id": "42", "facility_type": "parking_garage"}
+    records = [unknown, garage] if unknown_first else [garage, unknown]
+    clean, review = resolve_offstreet_parking(pd.DataFrame(records), [])
+    assert clean["facility_type"].tolist() == ["parking_garage"]
+    assert review["source_id"].tolist() == ["41"]
+    assert review["review_reason"].tolist() == ["duplicate_sdot_location"]
+
+
+def test_unknown_v2_statuses_cannot_turn_into_public_parking():
+    raw = pd.DataFrame([{
+        "facility_id": "test:1", "source_id": "1", "source": "OpenStreetMap",
+        "name": "Garage", "facility_type": "parking_garage",
+        "latitude": 47.6594, "longitude": -122.3176,
+        "access_status": "publc", "verification_status": "unverifed", "pricing_status": "no",
+    }])
+    clean, review = clean_transportation_facilities(raw, include_parking_v2=True)
+    assert clean.loc[0, "access_status"] == "unknown"
+    assert clean.loc[0, "verification_status"] == "unverified"
+    assert clean.loc[0, "pricing_status"] == "unknown"
+    assert filter_recommended_parking(clean).empty
+    assert review.loc[0, "review_reason"].startswith("invalid parking status")
 
 
 def test_operator_only_similarity_is_rejected():
@@ -338,3 +438,101 @@ def test_one_to_many_collision_and_empty_inputs():
     assert collision["type"] == "1:N"
     assert set(collision["osm_ids"]) == {"osm:way/901", "osm:way/902"}
     assert "conflict_flagged" in set(review["review_reason"])
+
+
+@pytest.mark.parametrize("offset,expected", [(0.00015, 1), (0.01, 2)])
+def test_operator_duplicate_requires_close_identity_and_quarantines_capacity(offset, expected):
+    city = pd.DataFrame([{
+        "source_id": "21", "name": "Public Market Garage", "address": "1 Western AV, Seattle, WA",
+        "latitude": 47.61 + offset, "longitude": -122.34,
+        "facility_type": "parking_garage", "capacity": 540,
+    }])
+    osm = {
+        "source_id": "osm:way/2", "name": "Pike Place Market Parking",
+        "address": "1 Western Avenue",
+        "parking": "multi-storey", "latitude": 47.61, "longitude": -122.34, "capacity": 575,
+    }
+    rule = {
+        "expected_name": osm["name"], "access_status": "public", "pricing_status": "paid",
+        "address": osm["address"], "parking_rate": "$8/hour", "restrictions": "Check hours",
+        "verification_url": "https://example.org/garage", "verified_at": "2026-12-12",
+        "duplicate_id": "seattle_offstreet:21", "duplicate_name": "Public Market Garage",
+        "duplicate_address": "1 Western AV, Seattle, WA",
+    }
+    clean, review = resolve_offstreet_parking(
+        city, [osm], curation={"osm_parking:osm:way/2": rule},
+    )
+    assert len(clean) == expected
+    if expected == 1:
+        assert clean.capacity.isna().all()
+        assert "operator_confirmed_duplicate" in review.review_reason.tolist()
+    else:
+        assert "duplicate_identity_mismatch" in review.review_reason.tolist()
+
+
+@pytest.mark.parametrize("address,kind,expected", [
+    ("1 Example Ave", None, True),
+    ("2 Example Ave", None, False),
+    ("1 Example Ave", "car_parking_lot", False),
+])
+def test_city_operator_evidence_requires_address_and_compatible_type(
+    tmp_path, address, kind, expected,
+):
+    city = pd.DataFrame([{
+        "source_id": "1", "name": "Operator 1", "address": address,
+        "latitude": 47.61, "longitude": -122.34, "facility_type": kind, "capacity": 20,
+    }])
+    rule = {
+        "expected_name": "Operator 1", "expected_address": "1 Example Ave",
+        "display_name": "Reviewed Garage", "facility_type": "parking_garage",
+        "access_status": "public", "pricing_status": "unknown", "address": "1 Example Ave",
+        "parking_rate": "Check signs.", "restrictions": "Check opening hours.",
+        "verification_url": "https://example.org/garage", "verified_at": "2026-12-12",
+    }
+    path = tmp_path / "review.json"
+    path.write_text(json.dumps({"seattle_offstreet:1": rule}))
+    clean, review = resolve_offstreet_parking(city, [], curation=load_parking_curation(path))
+    if expected:
+        assert clean.loc[0, "name"] == "Reviewed Garage"
+        assert clean.loc[0, "facility_type"] == "parking_garage"
+        assert len(filter_recommended_parking(clean)) == 1
+        assert review.empty
+    else:
+        assert filter_recommended_parking(clean).empty
+        assert "curation_identity_mismatch" in review.review_reason.tolist()
+
+
+@pytest.mark.parametrize(
+    "tag", ["street_side", "lane", "on_kerb", "half_on_kerb", "shoulder", "no"],
+)
+def test_street_tags_never_supply_garage_access(tag):
+    base = {"name": "Garage 1", "address": "10 Main St", "latitude": 47.6, "longitude": -122.3}
+    city = pd.DataFrame([{**base, "source_id": "1", "facility_type": "parking_garage"}])
+    osm = [{**base, "source_id": "osm:way/9", "osm_tags": {"parking": tag, "access": "yes"}}]
+    clean, review = resolve_offstreet_parking(city, osm)
+    assert clean.source_id.tolist() == ["1"]
+    assert clean.access_status.tolist() == ["unknown"]
+    assert review.source_id.tolist() == ["osm:way/9"]
+    assert review.review_reason.tolist() == [
+        "explicit_no_parking" if tag == "no" else "street_parking_out_of_scope"
+    ]
+
+
+def test_venue_evidence_does_not_follow_a_relocated_garage(tmp_path):
+    evidence = {"osm_parking:osm:way/1": {
+        "expected_name": "Garage", "expected_point": "47.6,-122.3",
+        "verification_url": "https://example.org", "verified_at": "2026-12-14",
+        "access_status": "customers", "pricing_status": "paid", "parking_rate": "Posted",
+        "restrictions": "Visitors", "address": "10 Main St",
+    }}
+    path = tmp_path / "evidence.json"
+    path.write_text(json.dumps(evidence))
+    osm = [{"name": "Garage", "source_id": "osm:way/1", "parking": "multi-storey",
+            "latitude": 47.61, "longitude": -122.3}]
+    rules = load_parking_curation(path)
+    clean, review = resolve_offstreet_parking(pd.DataFrame(), osm, curation=rules)
+    assert clean.access_status.tolist() == ["unknown"]
+    assert review.review_reason.tolist() == ["curation_identity_mismatch"]
+    osm[0]["latitude"] = 47.6
+    clean, _ = resolve_offstreet_parking(pd.DataFrame(), osm, curation=rules)
+    assert clean.access_status.tolist() == ["customers"]

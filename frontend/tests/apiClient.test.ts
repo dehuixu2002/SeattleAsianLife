@@ -252,8 +252,13 @@ describe("HttpPlacesApiClient (offline mocked fetch)", () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
     const calledUrl = mockFetch.mock.calls[0]?.[0];
     expect(calledUrl).toBe(
-      "http://127.0.0.1:8000/api/v1/places?cuisine=chinese&max_price=20&origin_lat=47.66&origin_lon=-122.31&limit=10",
+      "http://127.0.0.1:8000/api/v1/places/search",
     );
+    const init = mockFetch.mock.calls[0]?.[1];
+    expect(init?.method).toBe("POST");
+    expect(JSON.parse(String(init?.body))).toEqual({
+      cuisine: "chinese", max_price: 20, origin_lat: 47.66, origin_lon: -122.31, limit: 10,
+    });
   });
 
   it("parses structured API error envelopes into ApiClientError", async () => {
@@ -335,8 +340,9 @@ describe("HTTP boundary regression contract", () => {
       radius_m: 0, include_restricted_parking: false, include_unverified_parking: false,
     }, { signal });
     expect(fetchImpl).toHaveBeenNthCalledWith(1,
-      "/api/v1/places?keyword=%E8%8C%B6+%26+%E5%92%96%E5%95%A1&max_price=0&offset=0",
-      expect.objectContaining({ signal }));
+      "/api/v1/places/search",
+      expect.objectContaining({ signal, method: "POST", cache: "no-store",
+        body: JSON.stringify({keyword: "茶 & 咖啡", max_price: 0, offset: 0}) }));
     expect(fetchImpl).toHaveBeenNthCalledWith(2,
       "/api/v1/places/%E8%A1%97%2FA%20%231/accessibility?radius_m=0&include_restricted_parking=false&include_unverified_parking=false",
       expect.objectContaining({ signal }));
@@ -530,5 +536,22 @@ describe("Explicit null and serialized Python output compatibility", () => {
         payload: { code: "INVALID_RESPONSE", httpStatus: 200 },
       });
     }
+  });
+
+  it("filters by required_facility in MockPlacesApiClient and forwards it in HttpPlacesApiClient", async () => {
+    const mock = new MockPlacesApiClient();
+    const parked = await mock.searchPlaces({ required_facility: "verified_parking" });
+    expect(parked.status).toBe("results");
+    expect(parked.total_count).toBeGreaterThan(0);
+    expect(parked.total_count).toBeLessThan((await mock.searchPlaces()).total_count);
+
+    const mockFetch = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      Response.json(parked, { status: 200, headers: { "Content-Type": "application/json" } }),
+    );
+    const http = new HttpPlacesApiClient("http://127.0.0.1:8000", mockFetch);
+    await http.searchPlaces({ required_facility: "verified_parking", facility_radius_m: 500 });
+    expect(mockFetch.mock.calls[0]?.[0]).toBe(
+      "http://127.0.0.1:8000/api/v1/places?required_facility=verified_parking&facility_radius_m=500",
+    );
   });
 });

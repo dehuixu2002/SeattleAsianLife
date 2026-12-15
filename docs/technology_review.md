@@ -1,6 +1,6 @@
 # SeattleAsianLife — Technology Review Summary & Decision Record
 
-**Status:** Experiment verified locally by team; original experiment artifacts pending commit to repository  
+**Status:** Three-engine comparison reproduced on December 14, 2026
 **Primary Component Spec Reference:** [Component Specification](./component_specification.md)
 
 ---
@@ -59,13 +59,9 @@ All three implementations produced outputs matching the expected reference CSV.
 
 ---
 
-## 4. Presentation & Remaining Experiment Artifacts
+## 4. Presentation and reproduction
 
-- **Presentation slides:** Archived at [technology_review_slides.pdf](./technology_review_slides.pdf).
-
-The original Technology Review script and synthetic CSV files are **not yet committed** to this repository. To preserve reproducibility and course documentation, the team should add the original files (without fabricating replacements) under `examples/technology_review/`:
-
-- `examples/technology_review/review.py` — original comparison runner script
-- `examples/technology_review/` — synthetic input CSV files, expected output CSV, and captured run output
-- `examples/technology_review/requirements.txt` (or separate environment notes) — pinning `pandas==3.1.2`, `polars==1.44.2`, `duckdb==2.0.1` separately from the main package `pyproject.toml`
-- `examples/technology_review/README.md` — exact reproduction instructions (`python review.py all`)
+See the [technology review slides](../design/technology_review_slides.pdf) and the
+[comparison runner and fixtures](../examples/technology_review/README.md).
+The [December 14 run](../examples/technology_review/results.json) used the three versions
+listed above. All three matched the six expected rows, including missing values.

@@ -3,6 +3,7 @@
 import argparse
 import csv
 import json
+import math
 from html import escape
 from importlib.resources import files
 from pathlib import Path
@@ -37,7 +38,8 @@ def load_places():
         source_statuses = dict.fromkeys(("transit", "bicycle_parking", "car_parking"), "error")
     for place in places:
         for field in ("price", "latitude", "longitude"):
-            place[field] = float(place[field]) if place[field] else None
+            value = float(place[field]) if place[field] else None
+            place[field] = value if value is not None and math.isfinite(value) else None
         match = matches.get(place["place_id"], {})
         place["match_status"] = match.get("match_status", "unmatched")
         place["inspections"] = []
@@ -70,7 +72,7 @@ def export_preview(output, *, places=None, live=False, manifest=None):
     template_path = files(__package__).joinpath("demo", "uw_discovery_guide.html")
     template = template_path.read_text(encoding="utf-8")
     data = json.dumps(
-        load_places() if places is None else places, ensure_ascii=False,
+        load_places() if places is None else places, ensure_ascii=False, allow_nan=False,
     ).replace("<", r"\u003c")
     template = template.replace("/* LIVE_SEARCH */ false", "true" if live else "false")
     label = "Demonstration data"

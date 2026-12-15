@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import unicodedata
 from collections import defaultdict
+from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import pandas as pd
 
@@ -20,19 +23,20 @@ from .models import (
 )
 from .osm_places import DEFAULT_PBF, ensure_pbf
 
+_OPERATOR_PHRASES = (
+    "diamond parking",
+    "republic parking",
+    "laz parking",
+    "u park",
+    "sp plus",
+)
 _OPERATOR_STOPWORDS = {
     "diamond",
-    "diamond parking",
-    "u park",
-    "u-park",
     "upark",
     "impark",
     "republic",
-    "republic parking",
-    "sp+",
-    "sp plus",
+    "sp",
     "laz",
-    "laz parking",
     "parking",
     "lot",
     "garage",
@@ -79,6 +83,13 @@ _OSM_ACCESS_MAP = {
     "prohibited": "prohibited",
 }
 
+_CONDITIONAL_ACCESS_TAGS = (
+    "access:conditional", "vehicle:conditional", "motor_vehicle:conditional",
+    "motorcar:conditional",
+)
+_CONDITIONAL_PRICE_TAGS = ("fee:conditional", "charge:conditional")
+_CONDITION_FIELDS = ("access_conditions", "price_conditions")
+
 
 def _text(value: Any) -> str | None:
     if value is None or (pd.api.types.is_scalar(value) and pd.isna(value)):
@@ -96,19 +107,41 @@ def _norm(value: Any) -> str:
 
 def _norm_address(value: Any) -> str:
     tokens = _norm(value).split()
-    return " ".join(_STREET_ALIASES.get(tok, tok) for tok in tokens)
+    normalized = " ".join(_STREET_ALIASES.get(tok, tok) for tok in tokens)
+    return re.sub(r"\s+seattle(?:\s+wa(?:\s+\d{5}(?:\s+\d{4})?)?)?$", "", normalized)
 
 
 def _extract_lot_numbers(value: Any) -> set[str]:
     text = _norm(value)
     if not text:
         return set()
-    return set(re.findall(r"\b(?:lot|stall|site|wx|wu)?\s*(\d+[a-z]?)\b", text))
+    return set(
+        re.findall(r"\b(?:lot|stall|site|wx|wu)?\s*(\d+[a-z]?)\b(?!\s*(?:hours?|hrs?)\b)", text)
+    )
+
+
+def _first_text(*values: Any) -> str | None:
+    for value in values:
+        text = _text(value)
+        if text is not None:
+            return text
+    return None
 
 
 def _strip_operator_words(value: Any) -> str:
-    tokens = [tok for tok in _norm(value).split() if tok not in _OPERATOR_STOPWORDS]
+    text = _norm(value)
+    for phrase in _OPERATOR_PHRASES:
+        text = re.sub(rf"\b{re.escape(phrase)}\b", " ", text)
+    tokens = [tok for tok in text.split() if tok not in _OPERATOR_STOPWORDS]
     return " ".join(tokens)
+
+
+def _clean_review_record(record: dict[str, Any], reason: str) -> dict[str, Any]:
+    cleaned = {key: value for key, value in record.items() if key not in {"_idx", "_polygon"}}
+    if isinstance(cleaned.get("osm_tags"), dict):
+        cleaned["osm_tags"] = json.dumps(cleaned["osm_tags"], sort_keys=True)
+    cleaned["review_reason"] = reason
+    return cleaned
 
 
 def _parse_capacity(value: Any) -> int | None:
@@ -131,9 +164,13 @@ def map_osm_parking_type(parking_tag: Any) -> str:
     return _OSM_PARKING_TYPE_MAP.get(key, "offstreet_parking_unknown")
 
 
-def map_osm_access_status(access_tag: Any, motorcar_tag: Any = None) -> str:
-    """Prefer the car-specific OSM access tag when it is present."""
-    return _OSM_ACCESS_MAP.get(_norm(motorcar_tag) or _norm(access_tag), "unknown")
+def map_osm_access_status(
+    access_tag: Any, motorcar_tag: Any = None, *,
+    motor_vehicle_tag: Any = None, vehicle_tag: Any = None,
+) -> str:
+    """Use the most specific tag applicable to cars, even when its value is unknown."""
+    tag = _first_text(motorcar_tag, motor_vehicle_tag, vehicle_tag, access_tag)
+    return _OSM_ACCESS_MAP.get(_norm(tag), "unknown")
 
 
 def map_osm_pricing_status(fee_tag: Any) -> str:
@@ -144,6 +181,19 @@ def map_osm_pricing_status(fee_tag: Any) -> str:
     if key == "yes":
         return "paid"
     return "unknown"
+
+
+def _conditions(row: dict, tags: dict, keys: tuple[str, ...]) -> str | None:
+    findings = []
+    for key in keys:
+        if condition := _first_text(row.get(key), tags.get(key)):
+            findings.append(f"{key}={condition}")
+    return " | ".join(findings) or None
+
+
+def _osm_rate(value: Any) -> str | None:
+    rate = _text(value)
+    return rate if rate and rate.casefold() not in {"yes", "no"} else None
 
 
 def _osm_dependencies():
@@ -169,6 +219,7 @@ def extract_osm_parking(
     """Extract Seattle ``amenity=parking`` features offline from a BBBike PBF snapshot."""
     osmium, wkb, LineString, Polygon, Point, shape, unary_union = _osm_dependencies()
     from shapely.errors import GEOSException
+    from shapely.prepared import prep
 
     path = Path(pbf_path)
     source_meta = ensure_pbf(path, download=download, expected_sha256=expected_sha256)
@@ -191,6 +242,8 @@ def extract_osm_parking(
     boundaries: list[Any] = []
 
     class ParkingCollector(osmium.SimpleHandler):
+        """Osmium stream handler extracting Seattle parking facilities and boundary."""
+
         def _save(
             self,
             obj: Any,
@@ -217,11 +270,14 @@ def extract_osm_parking(
                 "latitude": point.y if point is not None else None,
                 "longitude": point.x if point is not None else None,
                 "facility_type": map_osm_parking_type(tags.get("parking")),
-                "access_status": map_osm_access_status(tags.get("access"), tags.get("motorcar")),
+                "access_status": map_osm_access_status(
+                    tags.get("access"), tags.get("motorcar"),
+                    motor_vehicle_tag=tags.get("motor_vehicle"), vehicle_tag=tags.get("vehicle"),
+                ),
                 "pricing_status": map_osm_pricing_status(tags.get("fee")),
                 "capacity": _parse_capacity(tags.get("capacity")),
                 "operating_hours": _text(tags.get("opening_hours")),
-                "parking_rate": _text(tags.get("charge") or tags.get("fee")),
+                "parking_rate": _osm_rate(tags.get("charge")),
                 "updated_at": str(obj.timestamp),
                 "osm_tags": tags,
                 "_polygon": area_geom,
@@ -231,11 +287,13 @@ def extract_osm_parking(
                 records[key] = row
 
         def node(self, node: Any) -> None:
+            """Record an OSM node tagged `amenity=parking`."""
             if dict(node.tags).get("amenity") == "parking":
                 pt = Point(node.location.lon, node.location.lat) if node.location.valid() else None
                 self._save(node, "node", node.id, point=pt)
 
         def way(self, way: Any) -> None:
+            """Extract polygon or line geometry for an OSM parking way."""
             if dict(way.tags).get("amenity") != "parking":
                 return
             pt, geom = None, None
@@ -253,9 +311,11 @@ def extract_osm_parking(
             self._save(way, "way", way.id, point=pt, area_geom=geom)
 
         def relation(self, relation: Any) -> None:
+            """Record an OSM parking relation awaiting area resolution."""
             self._save(relation, "relation", relation.id)
 
         def area(self, area: Any) -> None:
+            """Capture Seattle boundary polygon or multipolygon parking area."""
             tags = dict(area.tags)
             is_city = (
                 city_geom is None
@@ -293,10 +353,11 @@ def extract_osm_parking(
             raise DataLoadError("Expected one complete Seattle administrative polygon in the PBF")
         city_geom = boundaries[0]
 
+    prepared_city = prep(city_geom)
     in_city: list[dict[str, Any]] = []
     for row in records.values():
         coords = _coordinate_pair((row["latitude"], row["longitude"]))
-        if coords is not None and city_geom.covers(Point(coords[1], coords[0])):
+        if coords is not None and prepared_city.covers(Point(coords[1], coords[0])):
             in_city.append(row)
     return in_city, source_meta
 
@@ -372,11 +433,11 @@ def _is_candidate_match(sdot: dict[str, Any], osm: dict[str, Any]) -> str | None
 def _normalize_sdot_input(sdot_raw: pd.DataFrame) -> list[dict[str, Any]]:
     rows = []
     for row in sdot_raw.to_dict("records"):
-        if str(row.get("OUTOFSERV", "")).strip().upper() in {"Y", "YES", "TRUE", "1"}:
+        if (_text(row.get("OUTOFSERV")) or "").upper() in {"Y", "YES", "TRUE", "1"}:
             continue
-        source_id = _text(row.get("source_id") or row.get("OBJECTID"))
-        buslic_id = _text(row.get("BUSLIC_ID") or row.get("sdot_buslic_id"))
-        raw_type = _text(row.get("facility_type") or row.get("FAC_TYPE"))
+        source_id = _first_text(row.get("source_id"), row.get("OBJECTID"))
+        buslic_id = _first_text(row.get("BUSLIC_ID"), row.get("sdot_buslic_id"))
+        raw_type = _first_text(row.get("facility_type"), row.get("FAC_TYPE"))
         ftype = (
             raw_type
             if raw_type in {"car_parking_lot", "parking_garage", "offstreet_parking_unknown"}
@@ -393,10 +454,13 @@ def _normalize_sdot_input(sdot_raw: pd.DataFrame) -> list[dict[str, Any]]:
                 or (f"seattle_offstreet:{source_id}" if source_id else None),
                 "source_id": source_id,
                 "sdot_buslic_id": buslic_id,
-                "name": _text(
-                    row.get("name") or row.get("FAC_NAME") or row.get("DEA_FACILITY_NAME")
+                "name": _first_text(
+                    row.get("name"),
+                    row.get("FAC_NAME"),
+                    row.get("DEA_FACILITY_NAME"),
+                    row.get("OP_NAME"),
                 ),
-                "address": _text(row.get("address") or row.get("DEA_FACILITY_ADDRESS")),
+                "address": _first_text(row.get("address"), row.get("DEA_FACILITY_ADDRESS")),
                 "latitude": row.get("latitude"),
                 "longitude": row.get("longitude"),
                 "facility_type": ftype,
@@ -413,9 +477,126 @@ def _normalize_sdot_input(sdot_raw: pd.DataFrame) -> list[dict[str, Any]]:
     return rows
 
 
+def load_parking_curation(path: Path) -> dict[str, dict[str, str]]:
+    """Load operator-confirmed decisions keyed by the exact normalized facility ID."""
+    fields = {
+        "expected_name", "verification_url", "verified_at", "access_status",
+        "pricing_status", "parking_rate", "restrictions", "address",
+    }
+    reviewed_access = {"public", "permissive", "customers", "permit", "unknown"}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError("Expected an object keyed by facility ID")
+        for facility_id, entry in data.items():
+            optional = {"expected_point", "expected_address", "facility_type", "display_name"}
+            if not facility_id.strip() or not isinstance(entry, dict) or (
+                set(entry) - optional not in (
+                    fields, fields | {"duplicate_id", "duplicate_name", "duplicate_address"},
+                )
+            ):
+                raise ValueError(f"Missing or unexpected fields for {facility_id}")
+            if not all(isinstance(value, str) and value.strip() for value in entry.values()):
+                raise ValueError(f"Evidence fields must be nonempty strings for {facility_id}")
+            if "expected_point" in entry and _coordinate_pair(
+                tuple(float(part) for part in entry["expected_point"].split(","))
+            ) is None:
+                raise ValueError(f"Invalid expected point for {facility_id}")
+            if "facility_type" in entry and (
+                entry["facility_type"] not in {"parking_garage", "car_parking_lot"}
+                or "expected_address" not in entry
+            ):
+                raise ValueError(f"Invalid facility type or missing address for {facility_id}")
+            url = urlsplit(entry["verification_url"])
+            if url.scheme != "https" or not url.hostname:
+                raise ValueError(f"Expected an HTTPS evidence URL for {facility_id}")
+            if date.fromisoformat(entry["verified_at"]).isoformat() != entry["verified_at"]:
+                raise ValueError(f"Expected an ISO verification date for {facility_id}")
+            if entry["access_status"] not in reviewed_access:
+                raise ValueError(f"Invalid reviewed parking access for {facility_id}")
+            if entry["pricing_status"] not in {"paid", "free_with_validation", "free", "unknown"}:
+                raise ValueError(f"Invalid reviewed parking pricing for {facility_id}")
+        return data
+    except (OSError, ValueError) as exc:
+        raise DataLoadError(f"Cannot read parking evidence {path}: {exc}") from exc
+
+
+def _apply_parking_curation(
+    rows: list[dict[str, Any]], evidence: dict[str, dict[str, str]],
+) -> list[dict[str, str]]:
+    by_id = {row["facility_id"]: row for row in rows}
+    skipped = []
+    for facility_id, entry in evidence.items():
+        row = by_id.get(facility_id)
+        if (
+            not row or _norm(row["name"]) != _norm(entry["expected_name"])
+            or ("expected_point" in entry and calculate_distance(
+                (row["latitude"], row["longitude"]),
+                tuple(float(part) for part in entry["expected_point"].split(",")),
+            ) > 40)
+            or ("expected_address" in entry
+                and _norm(row["address"]) != _norm(entry["expected_address"]))
+            or ("facility_type" in entry and row["facility_type"] not in
+                {"offstreet_parking_unknown", entry["facility_type"]})
+        ):
+            skipped.append({
+                "facility_id": facility_id, "review_reason": "curation_identity_mismatch",
+            })
+            continue
+        provenance = json.loads(row["source_provenance"])
+        if (
+            row["conflict_details"] or provenance.get("access_conditions")
+            or row["access_status"] in {"private", "prohibited"}
+            or (row["access_status"] in {"permit", "customers"}
+                and entry["access_status"] in {"public", "permissive"})
+        ):
+            skipped.append({
+                "facility_id": facility_id, "review_reason": "curation_source_conflict",
+            })
+            continue
+        if duplicate_id := entry.get("duplicate_id"):
+            other = by_id.get(duplicate_id)
+            if (
+                other and other is not row and other in rows and duplicate_id not in evidence
+                and other["facility_type"] == row["facility_type"]
+                and calculate_distance(
+                    (other["latitude"], other["longitude"]), (row["latitude"], row["longitude"])
+                ) <= 30
+                and other["access_status"] == "unknown" and not other["conflict_details"]
+                and _norm(other["name"]) == _norm(entry["duplicate_name"])
+                and _norm(other["address"]) == _norm(entry["duplicate_address"])
+                and _norm(row["address"]) == _norm(entry["address"])
+            ):
+                skipped.append({**other, "review_reason": "operator_confirmed_duplicate",
+                                "canonical_id": facility_id})
+                rows.remove(other)
+                provenance["duplicate_id"] = duplicate_id
+                if other["capacity"] != row["capacity"]:
+                    row["capacity"] = None
+            else:
+                skipped.append({"facility_id": duplicate_id,
+                                "review_reason": "duplicate_identity_mismatch"})
+        provenance.update({key: entry[key] for key in ("verification_url", "verified_at")})
+        row.update({
+            key: entry[key] for key in (
+                "access_status", "pricing_status", "parking_rate", "restrictions", "address",
+            )
+        })
+        if "display_name" in entry:
+            provenance["notes"] = f"Original source name: {row['name']}"
+            row["name"] = entry["display_name"]
+        if "facility_type" in entry:
+            row["facility_type"] = entry["facility_type"]
+        row["verification_status"] = "manually_verified"
+        row["source_provenance"] = json.dumps(provenance, sort_keys=True)
+    return skipped
+
+
 def resolve_offstreet_parking(
     sdot_raw: pd.DataFrame,
     osm_candidates: list[dict[str, Any]] | pd.DataFrame,
+    *,
+    curation: dict[str, dict[str, str]] | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Conservatively resolve SDOT off-street rows against offline OSM parking features.
 
@@ -435,14 +616,22 @@ def resolve_offstreet_parking(
     review_rows: list[dict[str, Any]] = []
 
     valid_sdot: list[dict[str, Any]] = []
+    seen_sdot_ids: set[str] = set()
     seen_sdot_loc: set[tuple[str, str, float, float]] = set()
-    for sdot in sdot_rows:
+    # A classified row must reserve the ID and location before its unclassified duplicate.
+    preferred_order = sorted(
+        sdot_rows, key=lambda row: row["facility_type"] == "offstreet_parking_unknown",
+    )
+    for sdot in preferred_order:
         coords = _coordinate_pair((sdot.get("latitude"), sdot.get("longitude")))
         if not sdot.get("source_id") or not sdot.get("name") or coords is None:
             review_rows.append({**sdot, "review_reason": "invalid_sdot_identity_or_coordinates"})
             continue
         if sdot.get("capacity") == 0:
             review_rows.append({**sdot, "review_reason": "zero_capacity_non_facility"})
+            continue
+        if sdot["source_id"] in seen_sdot_ids:
+            review_rows.append({**sdot, "review_reason": "duplicate_sdot_id"})
             continue
         loc_key = (
             _norm(sdot["name"]),
@@ -453,32 +642,65 @@ def resolve_offstreet_parking(
         if sdot.get("address") and loc_key in seen_sdot_loc:
             review_rows.append({**sdot, "review_reason": "duplicate_sdot_location"})
             continue
+        seen_sdot_ids.add(sdot["source_id"])
         if sdot.get("address"):
             seen_sdot_loc.add(loc_key)
         sdot["latitude"], sdot["longitude"] = coords
         valid_sdot.append(sdot)
 
     valid_osm: list[dict[str, Any]] = []
+    seen_osm_ids: set[str] = set()
     for idx, osm in enumerate(osm_list):
         coords = _coordinate_pair((osm.get("latitude"), osm.get("longitude")))
-        if not osm.get("source_id") or coords is None:
-            review_rows.append({**osm, "review_reason": "invalid_osm_identity_or_coordinates"})
+        source_id = _text(osm.get("source_id"))
+        if not source_id or coords is None:
+            review_rows.append(_clean_review_record(osm, "invalid_osm_identity_or_coordinates"))
             continue
-        tags = osm.get("osm_tags")
-        motorcar = _text(osm.get("motorcar"))
-        if motorcar is None and isinstance(tags, dict):
-            motorcar = _text(tags.get("motorcar"))
-        access = map_osm_access_status(osm.get("access"), motorcar)
-        if motorcar is None:
-            access = osm.get("access_status") or access
+        if source_id in seen_osm_ids:
+            review_rows.append(_clean_review_record(osm, "duplicate_osm_id"))
+            continue
+        seen_osm_ids.add(source_id)
+        embedded_tags = osm.get("osm_tags")
+        tags = embedded_tags if isinstance(embedded_tags, dict) else {}
+        # Keep curb features out of off-street matching, even when their
+        # addresses coincide with an SDOT garage. Street data is loaded separately.
+        parking_tag = (_first_text(tags.get("parking"), osm.get("parking")) or "").casefold()
+        if parking_tag in {"street_side", "lane", "on_kerb", "half_on_kerb", "shoulder"}:
+            review_rows.append(_clean_review_record(osm, "street_parking_out_of_scope"))
+            continue
+        if parking_tag == "no":
+            review_rows.append(_clean_review_record(osm, "explicit_no_parking"))
+            continue
+        motorcar = _first_text(osm.get("motorcar"), tags.get("motorcar"))
+        motor_vehicle = _first_text(osm.get("motor_vehicle"), tags.get("motor_vehicle"))
+        vehicle = _first_text(osm.get("vehicle"), tags.get("vehicle"))
+        general = _first_text(osm.get("access"), tags.get("access"))
+        access = map_osm_access_status(
+            general, motorcar, motor_vehicle_tag=motor_vehicle, vehicle_tag=vehicle,
+        )
+        if all(tag is None for tag in (general, motorcar, motor_vehicle, vehicle)):
+            access = _text(osm.get("access_status")) or access
+        access_conditions = _conditions(osm, tags, _CONDITIONAL_ACCESS_TAGS)
+        price_conditions = _conditions(osm, tags, _CONDITIONAL_PRICE_TAGS)
+        if access_conditions and access not in {"private", "prohibited"}:
+            access = "unknown"
         item = {
             **osm,
             "_idx": idx,
             "latitude": coords[0],
             "longitude": coords[1],
-            "facility_type": osm.get("facility_type") or map_osm_parking_type(osm.get("parking")),
+            "facility_type": _text(osm.get("facility_type"))
+            or map_osm_parking_type(osm.get("parking")),
             "access_status": access,
-            "pricing_status": osm.get("pricing_status") or map_osm_pricing_status(osm.get("fee")),
+            "access_conditions": access_conditions,
+            "price_conditions": price_conditions,
+            "pricing_status": "unknown" if price_conditions else (
+                _text(osm.get("pricing_status"))
+                or map_osm_pricing_status(_first_text(osm.get("fee"), tags.get("fee")))
+            ),
+            "parking_rate": None if price_conditions else _osm_rate(
+                _first_text(osm.get("charge"), tags.get("charge"), osm.get("parking_rate"))
+            ),
             "capacity": _parse_capacity(osm.get("capacity")),
         }
         valid_osm.append(item)
@@ -486,7 +708,15 @@ def resolve_offstreet_parking(
     sdot_to_osm: dict[int, list[tuple[int, str]]] = defaultdict(list)
     osm_to_sdot: dict[int, list[int]] = defaultdict(list)
     for si, sdot in enumerate(valid_sdot):
+        s_lat, s_lon = sdot["latitude"], sdot["longitude"]
+        d_lat = 0.002
+        d_lon = 0.002 / max(0.1, math.cos(math.radians(s_lat)))
         for oi, osm in enumerate(valid_osm):
+            if abs(s_lat - osm["latitude"]) > d_lat:
+                continue
+            lon_diff = abs(((s_lon - osm["longitude"] + 180.0) % 360.0) - 180.0)
+            if lon_diff > d_lon:
+                continue
             basis = _is_candidate_match(sdot, osm)
             if basis is not None:
                 sdot_to_osm[si].append((oi, basis))
@@ -504,6 +734,7 @@ def resolve_offstreet_parking(
         ftype = sdot["facility_type"]
         access = "unknown"
         pricing = sdot["pricing_status"]
+        rate = sdot["parking_rate"]
         capacity = sdot["capacity"]
         verification = (
             "source_verified" if ftype != "offstreet_parking_unknown" else "unverified"
@@ -516,6 +747,7 @@ def resolve_offstreet_parking(
             provenance["osm_id"] = osm["source_id"]
             provenance["osm_updated_at"] = osm.get("updated_at")
             provenance["notes"] = f"Matched via {basis}"
+            provenance.update({key: osm[key] for key in _CONDITION_FIELDS if osm[key]})
 
             if len(osm_to_sdot[oi]) > 1:
                 conflicts["collision"] = {
@@ -537,9 +769,16 @@ def resolve_offstreet_parking(
                 conflicts["facility_type"] = {"sdot": ftype, "osm": osm["facility_type"]}
 
             access = osm["access_status"]
-            if pricing == "unknown":
+            if osm["price_conditions"]:
+                pricing, rate = "unknown", None
+            elif pricing == "unknown":
                 pricing = osm["pricing_status"]
-            verification = "conflict_flagged" if conflicts else "cross_source_matched"
+                rate = osm["parking_rate"]
+            verification = (
+                "conflict_flagged" if conflicts else
+                "unverified" if osm["access_conditions"] else
+                "cross_source_matched"
+            )
         elif len(links) > 1:
             for oi, _ in links:
                 matched_osm_indices.add(oi)
@@ -547,6 +786,19 @@ def resolve_offstreet_parking(
                 "type": "1:N",
                 "osm_ids": [valid_osm[oi]["source_id"] for oi, _ in links],
             }
+            restricted_ids = [
+                valid_osm[oi]["source_id"] for oi, _ in links
+                if valid_osm[oi]["access_status"] in {"private", "prohibited"}
+            ]
+            if restricted_ids:
+                conflicts["restricted_candidates"] = restricted_ids
+                review_rows.append({
+                    **sdot,
+                    "source_provenance": json.dumps(provenance, sort_keys=True),
+                    "conflict_details": json.dumps(conflicts, sort_keys=True),
+                    "review_reason": "conflict_flagged",
+                })
+                continue
             verification = "conflict_flagged"
 
         if access in {"private", "prohibited"}:
@@ -579,7 +831,7 @@ def resolve_offstreet_parking(
                 "longitude": sdot["longitude"],
                 "address": sdot.get("address"),
                 "capacity": capacity,
-                "parking_rate": sdot.get("parking_rate"),
+                "parking_rate": rate,
                 "operating_hours": sdot.get("operating_hours"),
                 "restrictions": sdot.get("restrictions"),
                 "route_ids": None,
@@ -598,12 +850,13 @@ def resolve_offstreet_parking(
         if oi in matched_osm_indices:
             continue
         if osm["access_status"] in {"private", "prohibited"}:
-            review_rows.append({**osm, "review_reason": "excluded_private_or_prohibited"})
+            review_rows.append(_clean_review_record(osm, "excluded_private_or_prohibited"))
             continue
         provenance = {
             "osm_id": osm["source_id"],
             "osm_updated_at": osm.get("updated_at"),
         }
+        provenance.update({key: osm[key] for key in _CONDITION_FIELDS if osm[key]})
         verification = (
             "source_verified"
             if osm["facility_type"] != "offstreet_parking_unknown"
@@ -614,7 +867,7 @@ def resolve_offstreet_parking(
             {
                 "facility_id": f"osm_parking:{osm['source_id']}",
                 "facility_type": osm["facility_type"],
-                "name": osm.get("name") or "OSM Parking",
+                "name": _text(osm.get("name")) or "OSM Parking",
                 "latitude": osm["latitude"],
                 "longitude": osm["longitude"],
                 "address": osm.get("address"),
@@ -634,6 +887,8 @@ def resolve_offstreet_parking(
             }
         )
 
+    if curation:
+        review_rows.extend(_apply_parking_curation(clean_rows, curation))
     clean_df = pd.DataFrame(clean_rows, columns=PARKING_V2_COLUMNS, dtype=object).astype(
         PARKING_V2_DTYPES
     )

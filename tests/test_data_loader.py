@@ -130,7 +130,11 @@ def test_csv_rejects_malformed_tables(tmp_path, contents):
 
 def test_csv_missing_cells_literal_na_bom_and_multiline_text(tmp_path):
     path = tmp_path / "records.csv"
-    path.write_text('\ufeffsource_id,zip_code,name,price\n0007,00123,"First\nSecond",\nNA,NA,,\n')
+    path.write_text(
+        '\ufeffsource_id,zip_code,name,price\n0007,00123,"First\nSecond",\nNA,NA,,\n',
+        encoding="utf-8",
+        newline="",
+    )
     frame = read_csv_records(path)
     assert frame.loc[0, "source_id"] == "0007"
     assert frame.loc[0, "zip_code"] == "00123"

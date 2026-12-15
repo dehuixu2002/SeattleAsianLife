@@ -53,14 +53,17 @@ export class HttpPlacesApiClient implements PlacesApiClient {
     path: string,
     validate: (value: unknown) => value is T,
     options: ApiRequestOptions = {},
+    payload?: object,
   ): Promise<T> {
     const url = `${this.apiBaseUrl}${path}`;
     const fetchImpl = this.fetchImpl;
     let response: Response;
     try {
       response = await fetchImpl(url, {
-        method: "GET",
-        headers: { Accept: "application/json" },
+        method: payload ? "POST" : "GET",
+        headers: { Accept: "application/json", ...(payload ? { "Content-Type": "application/json" } : {}) },
+        body: payload ? JSON.stringify(payload) : undefined,
+        cache: "no-store",
         signal: options.signal,
       });
     } catch (error) {
@@ -110,7 +113,8 @@ export class HttpPlacesApiClient implements PlacesApiClient {
     params: SearchPlacesParams = {},
     options: ApiRequestOptions = {},
   ): Promise<SearchResult> {
-    const query = buildQueryString({
+    const fields = {
+      collection: params.collection,
       keyword: params.keyword?.trim(),
       category: params.category,
       cuisine: params.cuisine?.trim(),
@@ -118,10 +122,22 @@ export class HttpPlacesApiClient implements PlacesApiClient {
       origin_lat: params.origin_lat,
       origin_lon: params.origin_lon,
       max_distance_m: params.max_distance_m,
+      open_now: params.open_now ? true : undefined,
+      required_facility: params.required_facility || undefined,
+      facility_radius_m: params.required_facility ? params.facility_radius_m : undefined,
+      include_restricted_parking:
+        params.required_facility === "verified_parking" &&
+        params.include_restricted_parking === false
+          ? false
+          : undefined,
       limit: params.limit,
       offset: params.offset,
-    });
-    return this.requestJson(`/api/v1/places${query}`, isSearchResult, options);
+    };
+    if (fields.keyword || fields.cuisine || fields.max_price != null || fields.origin_lat != null || fields.origin_lon != null) {
+      const body = Object.fromEntries(Object.entries(fields).filter(([, v]) => v != null && v !== ""));
+      return this.requestJson("/api/v1/places/search", isSearchResult, options, body);
+    }
+    return this.requestJson(`/api/v1/places${buildQueryString(fields)}`, isSearchResult, options);
   }
 
   async getPlaceDetail(
@@ -155,6 +171,7 @@ export class HttpPlacesApiClient implements PlacesApiClient {
       mode: params.mode,
       radius_m: params.radius_m,
       include_restricted_parking: params.include_restricted_parking,
+      include_street_parking: params.include_street_parking,
       include_unverified_parking: params.include_unverified_parking,
     });
     return this.requestJson(

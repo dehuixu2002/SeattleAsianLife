@@ -16,18 +16,24 @@ from .models import (
     CategoryAvailability,
     FacilityType,
     NearbyFacilitiesResult,
+    ProposedFacilityType,
     TransportationMode,
 )
 
 _TRANSIT: tuple[FacilityType, ...] = ("bus_stop", "light_rail_station")
 _BIKE: tuple[FacilityType, ...] = ("bicycle_rack",)
-_CAR: tuple[FacilityType, ...] = ("car_parking_lot", "parking_garage", "street_parking")
-_CATEGORY_GROUPS: tuple[tuple[str, tuple[FacilityType, ...]], ...] = (
+_CAR: tuple[ProposedFacilityType, ...] = (
+    "car_parking_lot",
+    "parking_garage",
+    "street_parking",
+    "offstreet_parking_unknown",
+)
+_CATEGORY_GROUPS: tuple[tuple[str, tuple[ProposedFacilityType, ...]], ...] = (
     ("transit", _TRANSIT),
     ("bicycle_parking", _BIKE),
     ("car_parking", _CAR),
 )
-_MODE_TYPES: dict[TransportationMode, tuple[FacilityType, ...]] = {
+_MODE_TYPES: dict[TransportationMode, tuple[ProposedFacilityType, ...]] = {
     "transit": _TRANSIT, "cycling": _BIKE, "driving": _CAR,
 }
 _STATIC_NOTICE = "Parking capacity and rates describe static snapshot information."
@@ -70,7 +76,7 @@ def _add_static_notice(result: NearbyFacilitiesResult | AccessibilitySummary) ->
 
 
 def _count_category_records(
-    transportation_data: pd.DataFrame | None, types: tuple[FacilityType, ...],
+    transportation_data: pd.DataFrame | None, types: tuple[ProposedFacilityType, ...],
 ) -> int:
     if transportation_data is None or "facility_type" not in transportation_data.columns:
         return 0

@@ -122,6 +122,9 @@ def _events(rows: pd.DataFrame) -> tuple[list[InspectionEvent], bool]:
                 "violation_points": _value(row.violation_points),
             }
             for row in ordered.itertuples()
+            if (str(_value(row.violation_type) or "").strip()
+                or str(_value(row.violation_description) or "").strip()
+                or _value(row.violation_points) not in (None, 0))
         ]
         event: InspectionEvent = {
             # The event identity is establishment + source serial; row-level
@@ -162,7 +165,17 @@ def get_inspection_history(
     inspections: pd.DataFrame,
     matches: pd.DataFrame,
 ) -> InspectionHistoryResult:
-    """Return grouped, newest-first inspection history for a confirmed match."""
+    """Group confirmed visits without modifying the input or querying the county.
+
+    Args:
+        place_id (str): Stable ID of the selected location.
+        inspections (pd.DataFrame): Clean county rows, possibly several per visit.
+        matches (pd.DataFrame): Place-to-establishment links and review states.
+
+    Returns:
+        InspectionHistoryResult: Match state, disclaimer and newest-first events.
+        Unconfirmed links yield no visits. Missing details leave an empty list.
+    """
     base: InspectionHistoryResult = {
         "place_id": str(place_id),
         "status": "error",
@@ -198,16 +211,20 @@ def get_inspection_history(
                 ),
             )
             return base
-        if status != "confirmed" or pd.isna(match.establishment_id):
+        establishment_id = (
+            "" if pd.isna(match.establishment_id) else str(match.establishment_id).strip()
+        )
+        if status != "confirmed" or not establishment_id:
             base.update(
                 status="unavailable",
                 match_status="unmatched",
                 message="No confirmed inspection match is available.",
             )
             return base
-        establishment_id = str(match.establishment_id)
         base["establishment_id"] = establishment_id
-        rows = inspections[inspections.establishment_id.astype("string") == establishment_id]
+        rows = inspections[
+            inspections.establishment_id.astype("string").str.strip() == establishment_id
+        ]
         events, withheld_conflict = _events(rows)
         base.update(status="available" if events else "unavailable", inspections=events)
         if withheld_conflict:
@@ -232,7 +249,16 @@ def get_latest_inspection(
     inspections: pd.DataFrame,
     matches: pd.DataFrame,
 ) -> InspectionSummary:
-    """Return the newest confirmed inspection while retaining missing-state semantics."""
+    """Read the most recent confirmed event without writing to either input.
+
+    Args:
+        place_id (str): Stable ID of the selected location.
+        inspections (pd.DataFrame): Normalized visit and violation records.
+        matches (pd.DataFrame): Establishment links keyed by place ID.
+
+    Returns:
+        InspectionSummary: Latest available visit or None, match state and disclaimer.
+    """
     history = get_inspection_history(place_id, inspections, matches)
     return {
         "place_id": history["place_id"],

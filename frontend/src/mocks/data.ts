@@ -113,7 +113,7 @@ export const SYNTHETIC_PLACES: PlaceRecord[] = [
     place_id: "sal_osm_node_900006",
     name: "SYNTHETIC: Harbor Dim Sum",
     category: "restaurant",
-    cuisine: "chinese;cantonese",
+    cuisine: "chinese;cantonese;dim_sum",
     address: "610 S Weller St",
     city: "Seattle",
     zip_code: "98104",

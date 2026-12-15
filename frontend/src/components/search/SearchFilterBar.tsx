@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   PLACE_CATEGORIES,
   TRANSPORTATION_MODES,
+  type RequiredFacility,
   type SearchFilterBarProps,
 } from "../../types";
 
@@ -13,6 +14,10 @@ export const UW_ORIGIN_PRESETS = [
   { id: "uw-allen", label: "UW Paul G. Allen Center", lat: 47.6533, lon: -122.3059 },
   { id: "uw-odegaard", label: "UW Odegaard Library", lat: 47.6564, lon: -122.3104 },
   { id: "uw-hub", label: "UW HUB", lat: 47.6555, lon: -122.3051 },
+  // Sound Transit GTFS station N07, used as the U District reference point.
+  { id: "u-district", label: "U District Station", lat: 47.660301, lon: -122.314132 },
+  { id: "capitol-hill", label: "Capitol Hill Station", lat: 47.6196, lon: -122.3204 },
+  { id: "chinatown-id", label: "Chinatown / International District", lat: 47.5984, lon: -122.3279 },
 ] as const;
 
 function selectedPresetId(lat?: number | null, lon?: number | null): string {
@@ -22,7 +27,7 @@ function selectedPresetId(lat?: number | null, lon?: number | null): string {
   const match = UW_ORIGIN_PRESETS.find(
     (preset) => Math.abs(preset.lat - lat) < 1e-6 && Math.abs(preset.lon - lon) < 1e-6,
   );
-  return match?.id ?? "";
+  return match?.id ?? "custom";
 }
 
 type ParseOutcome =
@@ -47,15 +52,13 @@ function parseFiniteNonNegative(
   return { ok: true, value: numeric };
 }
 
-/** Foundation search & layer-toggle bar owned by David Xu (`dehuixu2002`). */
 export function SearchFilterBar({
+  useSamplePrices = true,
   params,
   accessibilityParams,
   isLoading,
-  parkingVisibility,
   onParamsChange,
   onAccessibilityParamsChange,
-  onParkingVisibilityChange,
   onSubmit,
   onReset,
 }: SearchFilterBarProps) {
@@ -84,6 +87,12 @@ export function SearchFilterBar({
   const radiusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestAccessParamsRef = useRef(accessibilityParams);
   latestAccessParamsRef.current = accessibilityParams;
+  const latestPriceTextRef = useRef(priceText);
+  latestPriceTextRef.current = priceText;
+  const latestSearchRadiusTextRef = useRef(searchRadiusText);
+  latestSearchRadiusTextRef.current = searchRadiusText;
+  const latestRadiusTextRef = useRef(radiusText);
+  latestRadiusTextRef.current = radiusText;
 
   const clearRadiusTimer = () => {
     if (radiusTimerRef.current !== null) {
@@ -93,6 +102,51 @@ export function SearchFilterBar({
   };
 
   useEffect(() => clearRadiusTimer, []);
+
+  useEffect(() => {
+    const parsed = parseFiniteNonNegative(latestPriceTextRef.current, { errorMessage: "" });
+    if (parsed.ok && parsed.value === (params.max_price ?? null)) {
+      return;
+    }
+    setPriceText(
+      params.max_price != null && Number.isFinite(params.max_price)
+        ? String(params.max_price)
+        : "",
+    );
+    setPriceError(null);
+  }, [params.max_price]);
+
+  useEffect(() => {
+    const parsed = parseFiniteNonNegative(latestSearchRadiusTextRef.current, {
+      max: 50_000,
+      errorMessage: "",
+    });
+    if (parsed.ok && parsed.value === (params.max_distance_m ?? null)) {
+      return;
+    }
+    setSearchRadiusText(
+      params.max_distance_m != null && Number.isFinite(params.max_distance_m)
+        ? String(params.max_distance_m)
+        : "",
+    );
+    setSearchRadiusError(null);
+  }, [params.max_distance_m]);
+
+  useEffect(() => {
+    const parsed = parseFiniteNonNegative(latestRadiusTextRef.current, {
+      max: 5000,
+      errorMessage: "",
+    });
+    if (parsed.ok && parsed.value === (accessibilityParams.radius_m ?? null)) {
+      return;
+    }
+    setRadiusText(
+      accessibilityParams.radius_m != null && Number.isFinite(accessibilityParams.radius_m)
+        ? String(accessibilityParams.radius_m)
+        : "",
+    );
+    setRadiusError(null);
+  }, [accessibilityParams.radius_m]);
 
   const handlePriceChange = (raw: string) => {
     setPriceText(raw);
@@ -118,6 +172,7 @@ export function SearchFilterBar({
       setSearchRadiusError(null);
       onParamsChange({
         ...params,
+        starts: undefined,
         origin_lat: null,
         origin_lon: null,
         max_distance_m: null,
@@ -127,6 +182,8 @@ export function SearchFilterBar({
     }
     onParamsChange({
       ...params,
+      starts: params.starts?.[1] && params.starts[1].label !== preset.label
+        ? [preset, params.starts[1]] : undefined,
       origin_lat: preset.lat,
       origin_lon: preset.lon,
       offset: 0,
@@ -189,11 +246,10 @@ export function SearchFilterBar({
 
   return (
     <form
-      className="sal-search-bar"
       aria-label="Place search filters"
       onSubmit={(event) => {
         event.preventDefault();
-        if (priceError || searchRadiusError || radiusError) {
+        if (priceError || searchRadiusError) {
           return;
         }
         if (radiusTimerRef.current !== null && !radiusError) {
@@ -215,19 +271,58 @@ export function SearchFilterBar({
         onSubmit();
       }}
     >
-      <div className="sal-search-grid">
+      <div className="sal-quick-search">
         <label className="sal-field">
-          <span>Search keyword</span>
+          <span className="sal-visually-hidden">Search places</span>
           <input
             type="search"
             name="keyword"
-            placeholder="Name, address, cuisine or category"
+            placeholder="Try sushi or noodles"
             value={params.keyword ?? ""}
             onChange={(event) =>
               onParamsChange({ ...params, keyword: event.target.value, offset: 0 })
             }
           />
         </label>
+        <button type="submit" className="sal-btn sal-btn--primary"
+          disabled={isLoading || priceError !== null || searchRadiusError !== null}>
+          {isLoading ? "Searching…" : "Search"}
+        </button>
+      </div>
+
+      {!useSamplePrices && <label className="sal-field">
+        <span className="sal-visually-hidden">Explore a collection</span>
+        <select aria-label="Explore a collection" value={params.collection ?? ""}
+          onChange={(event) => {
+            const next = { ...params, collection: event.target.value || undefined,
+              category: "" as const, cuisine: "", keyword: "", offset: 0 };
+            onParamsChange(next);
+            onSubmit(next);
+          }}>
+          <option value="">Explore all collections</option>
+          <optgroup label="Shops &amp; markets">
+            <option value="market">Groceries &amp; fresh markets</option>
+            <option value="books">Bookstores</option>
+            <option value="stationery">Stationery</option>
+            <option value="homeware">Home goods</option>
+          </optgroup>
+          <optgroup label="Culture &amp; community">
+            <option value="museum">Museums</option>
+            <option value="garden">Gardens</option>
+            <option value="community">Community centers</option>
+          </optgroup>
+          <optgroup label="Sweet stops">
+            <option value="tea">Bubble tea &amp; matcha</option>
+            <option value="dessert">Desserts</option>
+            <option value="bakery">Bakeries</option>
+          </optgroup>
+        </select>
+      </label>}
+      <details className="sal-disclosure">
+        <summary>More filters{params.category || params.cuisine || params.max_price != null ||
+          params.origin_lat != null || params.max_distance_m != null || params.open_now ||
+          params.required_facility ? " · options set" : ""}</summary>
+      <div className="sal-search-grid">
 
         <label className="sal-field">
           <span>Category</span>
@@ -252,7 +347,7 @@ export function SearchFilterBar({
         </label>
 
         <label className="sal-field">
-          <span>Cuisine token</span>
+          <span>Cuisine</span>
           <input
             type="text"
             name="cuisine"
@@ -265,12 +360,13 @@ export function SearchFilterBar({
         </label>
 
         <label className="sal-field">
-          <span>Max price ($)</span>
+          <span>{useSamplePrices ? "Max price ($)" : "Max menu item price ($)"}</span>
           <input
             type="text"
             inputMode="decimal"
             name="max_price"
             placeholder="Any"
+            aria-describedby="sal-price-coverage"
             aria-invalid={priceError !== null}
             value={priceText}
             onChange={(event) => handlePriceChange(event.target.value)}
@@ -281,9 +377,13 @@ export function SearchFilterBar({
             </span>
           ) : null}
         </label>
+        <p id="sal-price-coverage" className="sal-search-note">
+          {useSamplePrices ? "A budget excludes places without a listed price."
+            : "Only places with a dated menu example qualify. Other dishes, tax and tips may cost more."}
+        </p>
 
         <label className="sal-field">
-          <span>Travel mode</span>
+          <span>How you’ll get there</span>
           <select
             name="mode"
             value={accessibilityParams.mode ?? ""}
@@ -304,23 +404,46 @@ export function SearchFilterBar({
         </label>
 
         <label className="sal-field">
-          <span>Starting origin</span>
+          <span>Starting point</span>
           <select
             name="origin_preset"
             value={selectedPresetId(params.origin_lat, params.origin_lon)}
             onChange={(event) => handleOriginPresetChange(event.target.value)}
           >
-            <option value="">All Seattle (no origin)</option>
+            <option value="">Anywhere in Seattle</option>
             {UW_ORIGIN_PRESETS.map((preset) => (
               <option key={preset.id} value={preset.id}>
                 {preset.label}
               </option>
             ))}
+            {params.origin_lat != null &&
+            params.origin_lon != null &&
+            selectedPresetId(params.origin_lat, params.origin_lon) === "custom" ? (
+              <option value="custom">
+                Custom starting point
+              </option>
+            ) : null}
           </select>
         </label>
 
+        {params.origin_lat != null && params.origin_lon != null && (
+          <label className="sal-field">
+            <span>Second starting point</span>
+            <select value={params.starts?.[1]?.label ?? ""} onChange={event => {
+              const second = UW_ORIGIN_PRESETS.find(item => item.label === event.target.value);
+              const first = UW_ORIGIN_PRESETS.find(item =>
+                item.id === selectedPresetId(params.origin_lat, params.origin_lon)) ??
+                { label: "Custom starting point", lat: params.origin_lat!, lon: params.origin_lon! };
+              onParamsChange({ ...params, starts: second ? [first, second] : undefined, offset: 0 });
+            }}>
+              <option value="">Just me</option>
+              {UW_ORIGIN_PRESETS.filter(item => item.id !== selectedPresetId(params.origin_lat, params.origin_lon))
+                .map(item => <option key={item.id}>{item.label}</option>)}
+            </select>
+          </label>
+        )}
         <label className="sal-field">
-          <span>Search radius (m)</span>
+          <span>{params.starts?.length === 2 ? "Maximum distance for each (m)" : "Distance from start (m)"}</span>
           <input
             type="text"
             inputMode="decimal"
@@ -339,7 +462,7 @@ export function SearchFilterBar({
         </label>
 
         <label className="sal-field">
-          <span>Accessibility radius (m)</span>
+          <span>Look for stops and parking within (m)</span>
           <input
             type="text"
             inputMode="decimal"
@@ -356,79 +479,47 @@ export function SearchFilterBar({
           ) : null}
         </label>
 
-        <div className="sal-actions">
-          <button
-            type="submit"
-            className="sal-btn sal-btn--primary"
-            disabled={
-              isLoading ||
-              priceError !== null ||
-              searchRadiusError !== null ||
-              radiusError !== null
-            }
+        <label className="sal-field">
+          <span>Require nearby verified facility</span>
+          <select
+            name="required_facility"
+            value={params.required_facility ?? ""}
+            onChange={(event) => {
+              const value = (event.target.value || null) as RequiredFacility | null;
+              onParamsChange({
+                ...params,
+                required_facility: value,
+                facility_radius_m: value ? (accessibilityParams.radius_m ?? 500) : null,
+                offset: 0,
+              });
+            }}
           >
-            {isLoading ? "Searching..." : "Search"}
-          </button>
+            <option value="">Any</option>
+            <option value="verified_parking">Verified car parking</option>
+            <option value="bicycle_parking">Bicycle racks</option>
+            <option value="transit">Transit stops</option>
+          </select>
+        </label>
+
+        <label className="sal-checkbox-field">
+          <input
+            type="checkbox"
+            name="open_now"
+            checked={!!params.open_now}
+            onChange={(event) =>
+              onParamsChange({ ...params, open_now: event.target.checked || undefined, offset: 0 })
+            }
+          />
+          <span>Open now only (Seattle time)</span>
+        </label>
+
+        <div className="sal-actions">
           <button type="button" className="sal-btn" onClick={handleFormReset}>
-            Reset
+            Clear filters
           </button>
         </div>
       </div>
-
-      <div className="sal-toggles" aria-label="Shared mobility layer visibility">
-        <label>
-          <input
-            type="checkbox"
-            checked={parkingVisibility.showTransitAndBike}
-            onChange={(event) =>
-              onParkingVisibilityChange({
-                ...parkingVisibility,
-                showTransitAndBike: event.target.checked,
-              })
-            }
-          />{" "}
-          Transit &amp; Bike
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={parkingVisibility.showPublicPermissive}
-            onChange={(event) =>
-              onParkingVisibilityChange({
-                ...parkingVisibility,
-                showPublicPermissive: event.target.checked,
-              })
-            }
-          />{" "}
-          Public &amp; Permissive Parking
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={parkingVisibility.showRestrictedCustomer}
-            onChange={(event) =>
-              onParkingVisibilityChange({
-                ...parkingVisibility,
-                showRestrictedCustomer: event.target.checked,
-              })
-            }
-          />{" "}
-          Customer / Permit Parking
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={parkingVisibility.showUnverified}
-            onChange={(event) =>
-              onParkingVisibilityChange({
-                ...parkingVisibility,
-                showUnverified: event.target.checked,
-              })
-            }
-          />{" "}
-          Unverified SDOT/OSM (Verify signage)
-        </label>
-      </div>
+      </details>
     </form>
   );
 }

@@ -25,6 +25,7 @@ def process_candidates(records: list[dict], boundary: dict, *, curated: dict | N
     try:
         from shapely.geometry import Point, shape
         from shapely.ops import unary_union
+        from shapely.prepared import prep
     except ImportError as exc:
         raise DataLoadError(
             "Production geographic validation requires the optional 'osm' extra"
@@ -38,11 +39,30 @@ def process_candidates(records: list[dict], boundary: dict, *, curated: dict | N
         ):
             raise ValueError("A complete polygon boundary is required")
         city = unary_union(geometries)
+        prepared_city = prep(city)
     except (KeyError, TypeError, ValueError) as exc:
         raise DataLoadError(f"Invalid Seattle boundary: {exc}") from exc
     eligible, review_rows, audit = [], [], []
+    by_id = {r.get("source_id"): r for r in records}
     for record in records:
+        rule = (curated or {}).get(record.get("source_id"), {})
         decision = classify_destination(record, curated)
+        if rule.get("duplicate_of") and decision["reason"] == "curated_exclude":
+            peer = by_id.get(rule["duplicate_of"])
+            if not (
+                peer and peer.get("address") and not record.get("address")
+                and peer["address"] == rule.get("retained_address")
+                and peer.get("name") == record.get("name")
+                and classify_destination(peer, curated)["status"] == "confirmed"
+                and all(validate_coordinates(r.get("latitude"), r.get("longitude"))
+                        for r in (record, peer))
+                and prepared_city.covers(Point(float(peer["longitude"]), float(peer["latitude"])))
+                and calculate_distance(
+                    (record["latitude"], record["longitude"]),
+                    (peer["latitude"], peer["longitude"]),
+                ) <= 100
+            ):
+                decision = classify_destination(record)
         row = {
             **record,
             "cuisine": decision["cuisine"] or None,
@@ -51,9 +71,18 @@ def process_candidates(records: list[dict], boundary: dict, *, curated: dict | N
             "classification_evidence": json.dumps(decision["evidence"], ensure_ascii=False),
         }
         located = validate_coordinates(row.get("latitude"), row.get("longitude"))
+        if located and decision["reason"] == "curated_include" and "location" in rule:
+            location = rule["location"]
+            if calculate_distance((row["latitude"], row["longitude"]), tuple(rule["anchor"])) > 40:
+                row["classification_status"] = decision["status"] = "uncertain"
+                row["classification_reason"] = decision["reason"] = "curation_location_mismatch"
+            elif all(not row.get(k) or str(row[k]).casefold() == v.casefold()
+                     for k, v in location.items()):
+                row.update(location)
         geographic = (
             "inside_seattle"
-            if located and city.covers(Point(float(row["longitude"]), float(row["latitude"])))
+            if located
+            and prepared_city.covers(Point(float(row["longitude"]), float(row["latitude"])))
             else "outside_seattle"
             if located
             else "invalid_or_missing_coordinates"
@@ -69,7 +98,10 @@ def process_candidates(records: list[dict], boundary: dict, *, curated: dict | N
             )
         else:
             # Preserve the original value for schema checks before cuisine normalization.
-            eligible.append({**row, "cuisine": record.get("cuisine")})
+            original = record.get("cuisine")
+            if isinstance(original, str) and decision["reason"] == "curated_include":
+                original = row["cuisine"]
+            eligible.append({**row, "cuisine": original})
     columns = list(dict.fromkeys(key for record in eligible for key in record))
     for column in ("name", "category", "source", "source_id"):
         if column not in columns:
@@ -89,6 +121,7 @@ def process_candidates(records: list[dict], boundary: dict, *, curated: dict | N
     raw_frame = pd.DataFrame(records)
 
     def missing(frame):
+        """Compute per-field missing counts and fractions for audit reporting."""
         result = {}
         for field in ("price", "address", "cuisine", "latitude", "longitude", "city"):
             values = frame[field] if field in frame else pd.Series([None] * len(frame))
@@ -116,8 +149,18 @@ def process_candidates(records: list[dict], boundary: dict, *, curated: dict | N
     cid = clean["latitude"].between(south, north) & clean["longitude"].between(west, east)
     report = {
         "rules_version": RULES_VERSION,
+        "collections": {
+            source_id: curated[source_id]["collection"]
+            for source_id in clean.source_id
+            if (curated or {}).get(source_id, {}).get("collection")
+        },
         "source_type_counts": dict(
-            Counter(row["source_id"].split(":")[1].split("/")[0] for row in records)
+            Counter(
+                str(row["source_id"]).split(":")[1].split("/")[0]
+                if ":" in str(row.get("source_id") or "")
+                else "unknown"
+                for row in records
+            )
         ),
         "geometry_method_counts": dict(
             Counter(row.get("geometry_method", "unspecified") for row in records)

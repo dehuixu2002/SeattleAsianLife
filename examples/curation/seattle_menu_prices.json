@@ -1,0 +1,674 @@
+{
+  "sal_osm_node_1411670996": {
+    "expected_name": "saigon deli",
+    "expected_address": "4142 brooklyn avenue northeast",
+    "item": "Bánh mì",
+    "price_usd": 8.5,
+    "reference_url": "https://saigondeliuw.com/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_5281182571": {
+    "expected_name": "korean tofu house",
+    "expected_address": "4142 brooklyn avenue northeast",
+    "item": "Mixed tofu soup",
+    "price_usd": 15.99,
+    "reference_url": "https://www.koreantofuhouse.com/collections/all",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2462449107": {
+    "expected_name": "grillbird",
+    "expected_address": "6820 greenwood avenue north",
+    "item": "Chicken teriyaki bowl",
+    "price_usd": 16,
+    "reference_url": "https://www.grillbird.com/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_way_224143656": {
+    "expected_name": "grillbird teriyaki",
+    "expected_address": "6501 35th avenue southwest",
+    "item": "Chicken teriyaki bowl",
+    "price_usd": 16,
+    "reference_url": "https://www.grillbird.com/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_3311160767": {
+    "expected_name": "thai ocean",
+    "expected_address": "401 northeast ravenna boulevard unit c",
+    "item": "Phad Thai",
+    "price_usd": 14.95,
+    "reference_url": "https://www.thaiocean.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2190510635": {
+    "expected_name": "thai fusion",
+    "expected_address": "15 nickerson street unit a",
+    "item": "Phad Thai (base)",
+    "price_usd": 15.95,
+    "reference_url": "https://www.thaifusionseattle.com/menu-1",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_5348536354": {
+    "expected_name": "jewel of india",
+    "expected_address": "4735 university way northeast",
+    "item": "Chicken tikka masala",
+    "price_usd": 18.99,
+    "reference_url": "https://www.jewelofindiawa.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2135536811": {
+    "expected_name": "dumpling the noodle",
+    "expected_address": "1723 north 45th street",
+    "item": "Pork and onion buns (4)",
+    "price_usd": 11.95,
+    "reference_url": "https://dumplingthenoodle.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_5502253231": {
+    "expected_name": "araya's place",
+    "expected_address": "5240 university way northeast unit a",
+    "item": "Phad Thai",
+    "price_usd": 18,
+    "reference_url": "https://www.arayasplace.com/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_10281498858": {
+    "expected_name": "di fiora",
+    "expected_address": "1320 university street unit 1",
+    "item": "Pad Thai Korat with chicken",
+    "price_usd": 20.5,
+    "reference_url": "https://www.difiora.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2995184294": {
+    "expected_name": "ba bar",
+    "expected_address": "2685 northeast 46th street",
+    "item": "Pandan French toast (weekend brunch)",
+    "price_usd": 9.95,
+    "reference_url": "https://www.babarseattle.com/university-village/menu/brunch/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2327651989": {
+    "expected_name": "shiro's sushi",
+    "expected_address": "2401 2nd avenue",
+    "item": "Chef's choice (16 pieces, table, per guest)",
+    "price_usd": 75,
+    "reference_url": "https://shiros.com/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_1292326964": {
+    "expected_name": "45th vegetarian thai",
+    "expected_address": "1718 north 45th street",
+    "item": "Pad Thai",
+    "price_usd": 16.95,
+    "reference_url": "https://www.45thvegetarianthai.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2131716758": {
+    "expected_name": "pinto bistro thai & sushi bar",
+    "expected_address": "408 broadway east",
+    "item": "Pad Thai (online)",
+    "price_usd": 16.95,
+    "reference_url": "https://pintobistro.com/order",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2159323152": {
+    "expected_name": "kyoto teriyaki",
+    "expected_address": "803 east pike street",
+    "item": "Chicken teriyaki",
+    "price_usd": 16.99,
+    "reference_url": "https://kyototeriyakiseattle.com/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_1772997191": {
+    "expected_name": "sai sushi & sake",
+    "expected_address": "25 west mercer street",
+    "item": "Signature omakase per guest (+20% service)",
+    "price_usd": 210,
+    "reference_url": "https://www.saisushiandsake.com/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_11215863311": {
+    "expected_name": "ltd edition sushi",
+    "expected_address": "1641 nagle place unit 6",
+    "item": "Sushi bar omakase per guest (+20% service)",
+    "price_usd": 195,
+    "reference_url": "https://www.ltdeditionsushi.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_1774033170": {
+    "expected_name": "kati vegan thai",
+    "expected_address": "1190 thomas street",
+    "item": "Veggie noodles",
+    "price_usd": 19,
+    "reference_url": "https://www.kativeganthai.com/shop/sweets/WAAY323NXXJV4PQRZSLZAACJ",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2323794502": {
+    "expected_name": "korean tofu house express",
+    "expected_address": "4520 university way northeast",
+    "item": "Mixed tofu soup",
+    "price_usd": 15.99,
+    "reference_url": "https://koreantofuhouseexpress.com/collections/all",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_1730897388": {
+    "expected_name": "sushi nori",
+    "expected_address": "2366 eastlake avenue east unit 101",
+    "item": "Unagi don",
+    "price_usd": 22,
+    "reference_url": "https://www.sushinoriseattle.com/menu/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2159323138": {
+    "expected_name": "ayutthaya thai cuisine",
+    "expected_address": "727 east pike street",
+    "item": "Larb (pickup)",
+    "price_usd": 14,
+    "reference_url": "https://www.ayutthayathaiseattle.com/online-ordering",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2300443395": {
+    "expected_name": "sushi kappo tamura",
+    "expected_address": "2968 eastlake avenue east",
+    "item": "California roll (sample menu, 20% dine-in charge)",
+    "price_usd": 18,
+    "reference_url": "https://www.sushikappotamura.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2322647961": {
+    "expected_name": "chili's south indian cuisine",
+    "expected_address": "4220 university way northeast",
+    "item": "Vegetable Pakoda",
+    "price_usd": 7.99,
+    "reference_url": "https://chilissouthindianrestaurant.com/seattle-university-of-washington-chili-s-south-indian-cuisine-food-menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_way_223484895": {
+    "expected_name": "slurp station aburasoba - uw",
+    "expected_address": "4701 brooklyn avenue northeast",
+    "item": "Salt Based Aburasoba",
+    "price_usd": 14.99,
+    "reference_url": "https://slurpstation.com/menu/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_way_224037472": {
+    "expected_name": "sisi kay thai",
+    "expected_address": "1612 north 45th street",
+    "item": "Fried Spring Rolls",
+    "price_usd": 11.95,
+    "reference_url": "https://sisikayseattle.com/-food-menu?source=pop_up&spot_id=193797&destination=food_menu&promotion=walk_ins",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_4915711231": {
+    "expected_name": "india bistro",
+    "expected_address": "6417 roosevelt way northeast unit 106",
+    "item": "Gobi Manchurian",
+    "price_usd": 15.0,
+    "reference_url": "https://indiabistroroosevelt.com/food-menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_13179085608": {
+    "expected_name": "daruma sando",
+    "expected_address": "1651 north 34th street",
+    "item": "Pork Katsu Sando",
+    "price_usd": 12.75,
+    "reference_url": "https://darumasando.us/seattle-katsu-sando-curry-menu/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2462325274": {
+    "expected_name": "kricket club",
+    "expected_address": "2404 northeast 65th street",
+    "item": "Chilli Gobhi",
+    "price_usd": 16.0,
+    "reference_url": "https://kricketclub.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_1669418041": {
+    "expected_name": "kwanjai thai",
+    "expected_address": "469 north 36th street",
+    "item": "Chicken Satay",
+    "price_usd": 14.95,
+    "reference_url": "https://kwanjaithaicuisine.com/kwanjai-thai-cuisine-menu/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2131717379": {
+    "expected_name": "star",
+    "expected_address": "538 broadway east",
+    "item": "Hamachi Carpaccio",
+    "price_usd": 15.0,
+    "reference_url": "https://starbroadway.com/seattle-capitol-hill-star-sushi-and-bar-food-menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2131716739": {
+    "expected_name": "tandoori flame",
+    "expected_address": "345 15th avenue east unit 201",
+    "item": "Samosa Chat",
+    "price_usd": 11.0,
+    "reference_url": "https://tandooriflameindiangrill.com/food-menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2077272332": {
+    "expected_name": "mirch masala",
+    "expected_address": "213 broadway east",
+    "item": "Vegetable Samosa",
+    "price_usd": 7.95,
+    "reference_url": "https://www.mirchmasalaseattle.com/seattle-east-seattle-mirch-masala-food-menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2108353384": {
+    "expected_name": "kathmandu momocha",
+    "expected_address": "520 terry avenue north",
+    "item": "Himalayan Fries",
+    "price_usd": 7.95,
+    "reference_url": "https://kathmandumomocha.com/food-menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_3006168197": {
+    "expected_name": "manao",
+    "expected_address": "1222 east pine street",
+    "item": "Stir-fried beef and broccoli",
+    "price_usd": 18.0,
+    "reference_url": "https://manaoseattle.com/menu/87641443",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_11577973532": {
+    "expected_name": "pinoyshki bakery & cafe",
+    "expected_address": "715 east pine street",
+    "item": "Ube Sticky Bun",
+    "price_usd": 7.0,
+    "reference_url": "https://pinoyshki.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_3968905431": {
+    "expected_name": "nohm sushi",
+    "expected_address": "1099 stewart street",
+    "item": "Crab Sunomono Salad",
+    "price_usd": 9.0,
+    "reference_url": "https://nohmseattle.com/-food-menu?source=pop_up&spot_id=388179&destination=food_menu&promotion=walk_ins",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2158750405": {
+    "expected_name": "mint & martini",
+    "expected_address": "1420 12th avenue",
+    "item": "Chicken 65",
+    "price_usd": 17.99,
+    "reference_url": "https://mintandmartiniseattle.com/seattle-mint-and-martini-seattle-food-menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2561809377": {
+    "expected_name": "vinason",
+    "expected_address": "2134 westlake avenue",
+    "item": "Pho",
+    "price_usd": 11.0,
+    "reference_url": "https://vinason.net/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2158750345": {
+    "expected_name": "fern",
+    "expected_address": "1400 10th avenue",
+    "item": "Spring Rolls",
+    "price_usd": 9.95,
+    "reference_url": "https://fernthaioncaphill.com/seattle-fern-thai-eatery-and-bar-food-menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_4817363151": {
+    "expected_name": "meat moot",
+    "expected_address": "400 fairview avenue north unit p001",
+    "item": "Beef Brisket",
+    "price_usd": 19.99,
+    "reference_url": "https://meatmoot.com.tr/menu/seattlemenu/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2158768434": {
+    "expected_name": "zaika",
+    "expected_address": "1100 pike street",
+    "item": "Bharwan Paneer Tikka",
+    "price_usd": 14.0,
+    "reference_url": "https://www.zaikaseattle.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2400976433": {
+    "expected_name": "côba",
+    "expected_address": "530 1st avenue north",
+    "item": "Banh Khot CoBa",
+    "price_usd": 17.0,
+    "reference_url": "https://www.cobaseattle.com/seattle-queen-anne-coba-food-menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2400949080": {
+    "expected_name": "tsuki shokudo",
+    "expected_address": "537 1st avenue north",
+    "item": "Pork Gyoza",
+    "price_usd": 9.5,
+    "reference_url": "https://tsukishokudo.com/food-menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2135503020": {
+    "expected_name": "hummingbird sushi",
+    "expected_address": "11 mercer street",
+    "item": "Sashimi Dinner (14 pieces)",
+    "price_usd": 46.0,
+    "reference_url": "https://www.hummingbirdsushi.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2400976422": {
+    "expected_name": "moontree sushi and tapas",
+    "expected_address": "516 1st avenue north",
+    "item": "Salmon Skin Salad",
+    "price_usd": 12.0,
+    "reference_url": "https://moontreeseattle.com/seattle-moon-tree-sushi-and-tapas-food-menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2400976352": {
+    "expected_name": "tyger tyger",
+    "expected_address": "114 republican street",
+    "item": "Pork Belly Buns",
+    "price_usd": 13.0,
+    "reference_url": "https://tygertygerseattle.com/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_10930765134": {
+    "expected_name": "chan seattle",
+    "expected_address": "724 pine street",
+    "item": "Chicken Wings",
+    "price_usd": 14.0,
+    "reference_url": "https://chanseattle.com/seattle-down-town-chan-seattle-food-menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2327716528": {
+    "expected_name": "kanak",
+    "expected_address": "2211 4th avenue",
+    "item": "Vegetable Samosa",
+    "price_usd": 7.0,
+    "reference_url": "https://kanakindianseattle.com/seattle-belltown-kanak-indian-cuisine-food-menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_7997435434": {
+    "expected_name": "thai lucene",
+    "expected_address": "412 broadway unit 102",
+    "item": "Crispy Spring Rolls",
+    "price_usd": 9.0,
+    "reference_url": "https://thailucine.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2138396734": {
+    "expected_name": "shiku",
+    "expected_address": "5310 ballard avenue northwest",
+    "item": "Chirashi Bowl",
+    "price_usd": 38.0,
+    "reference_url": "https://shikusushi.com/food-menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_way_232080293": {
+    "expected_name": "nom house",
+    "expected_address": "1111 3rd avenue unit g",
+    "item": "Banh Mi (Whole)",
+    "price_usd": 11.99,
+    "reference_url": "https://nomhousekitchen.com/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2422371770": {
+    "expected_name": "secret savory",
+    "expected_address": "2213 northwest market street",
+    "item": "Khao Tom",
+    "price_usd": 14.0,
+    "reference_url": "https://thesecretsavory.com/seattle-ballard-secret-savory-food-menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_8652427017": {
+    "expected_name": "cheeky cafe",
+    "expected_address": "1700 south jackson street",
+    "item": "Bacon Eggs Toast",
+    "price_usd": 15.5,
+    "reference_url": "https://cheekycafeseattle.com/",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2375463070": {
+    "expected_name": "than vi",
+    "expected_address": "1046 south jackson street",
+    "item": "Banh Xeo Khai Vi",
+    "price_usd": 16.95,
+    "reference_url": "https://orderthanhvi.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2351695518": {
+    "expected_name": "four diamonds vietnamese cuisine",
+    "expected_address": "164 south washington street",
+    "item": "Shrimp & Pork Egg Rolls",
+    "price_usd": 10.99,
+    "reference_url": "https://seattle4diamonds.com/food-menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2817406817": {
+    "expected_name": "chuminh tofu & vegan deli",
+    "expected_address": "1043 south jackson street",
+    "item": "Eggrolls (4 Pieces)",
+    "price_usd": 7.95,
+    "reference_url": "https://chuminhtofu.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2434527320": {
+    "expected_name": "king noodle",
+    "expected_address": "615 south king street",
+    "item": "Braised Beef Stew",
+    "price_usd": 14.49,
+    "reference_url": "https://king-noodle-seattle-379913.hostingersite.com/#home",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_857419297": {
+    "expected_name": "nori presto",
+    "expected_address": "12354 15th avenue northeast unit b",
+    "item": "Chicken Teriyaki",
+    "price_usd": 14.99,
+    "reference_url": "https://noripresto.com/menu/76219364",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_457773043": {
+    "expected_name": "gim wah",
+    "expected_address": "3418 west mcgraw street",
+    "item": "Gim Wah Fried Rice",
+    "price_usd": 8.0,
+    "reference_url": "https://gimwahrestaurant.gotoeat.net/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_way_1219903677": {
+    "expected_name": "eat & go thai street food",
+    "expected_address": "12534 aurora avenue north",
+    "item": "Tom Yum Soup",
+    "price_usd": 11.2,
+    "reference_url": "https://eatandgothai.com/seattle-bitter-lake-eat-and-go-thai-street-food-food-menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2373664101": {
+    "expected_name": "buddha bruddah",
+    "expected_address": "2201 rainier avenue south",
+    "item": "Combo Huli & Katsu",
+    "price_usd": 21.0,
+    "reference_url": "https://www.buddhabruddah.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2397396617": {
+    "expected_name": "bang bar",
+    "expected_address": "4750 california avenue southwest",
+    "item": "Crispy Duck Noodle",
+    "price_usd": 22.95,
+    "reference_url": "https://bangbarthai.com/seattle-bang-bar-thai-restaurant-and-lounge-food-menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_11829469808": {
+    "expected_name": "midnite ramen",
+    "expected_address": "3513 stone way north",
+    "item": "50's Classic Shoyu Ramen",
+    "price_usd": 16.0,
+    "reference_url": "https://www.ramenseattle.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2995134990": {
+    "expected_name": "toast mi",
+    "expected_address": "7130 woodlawn avenue northeast",
+    "item": "The Mekong (Grilled Pork Banh Mi)",
+    "price_usd": 7.75,
+    "reference_url": "https://www.toastmi.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_5313211309": {
+    "expected_name": "jae's asian bistro and sushi",
+    "expected_address": "2801 east madison street",
+    "item": "Seattle Roll",
+    "price_usd": 17.95,
+    "reference_url": "https://www.chownow.com/order/41784/locations/63241",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2374409933": {
+    "expected_name": "azuki",
+    "expected_address": "2711 east madison street",
+    "item": "Garlic Pork Udon",
+    "price_usd": 22.0,
+    "reference_url": "https://www.azukimadison.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2574587278": {
+    "expected_name": "taste & tell lounge",
+    "expected_address": "6013 phinney avenue north",
+    "item": "Grilled Pork Patti Banh Mi",
+    "price_usd": 15.95,
+    "reference_url": "https://www.tasteandtelllounge.com/menus",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_14080874101": {
+    "expected_name": "saigon ơi! - viet kitchen & bar",
+    "expected_address": "2106 east madison street",
+    "item": "Cà Phê Sữa Đá",
+    "price_usd": 6.0,
+    "reference_url": "https://www.saigonoi-seattle.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_14235589842": {
+    "expected_name": "sodam chicken",
+    "expected_address": "1818 east madison street",
+    "item": "Eggroll (5 pcs)",
+    "price_usd": 7.99,
+    "reference_url": "https://direct.chownow.com/order/39687/locations/60322?add_cn_ordering_class=true",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2159323043": {
+    "expected_name": "biang biang noodles",
+    "expected_address": "601 east pike street unit 100",
+    "item": "Mala Spicy Beef Dry Mix",
+    "price_usd": 18.99,
+    "reference_url": "https://www.biangbiangnoodles.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2320223442": {
+    "expected_name": "ohana belltown",
+    "expected_address": "2207 1st avenue",
+    "item": "Kilauea Roll",
+    "price_usd": 19.5,
+    "reference_url": "https://order.chownow.com/order/24080/locations/35371?add_cn_ordering_class=true",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2138396838": {
+    "expected_name": "aa sushi",
+    "expected_address": "5463 leary avenue northwest",
+    "item": "Spicy Tuna Roll",
+    "price_usd": 5.75,
+    "reference_url": "https://order.chownow.com/order/21558/locations/62425?add_cn_ordering_class=true",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_1216903483": {
+    "expected_name": "fusion bistro",
+    "expected_address": "601 2nd avenue",
+    "item": "Aloo Tikki Chaat",
+    "price_usd": 11.99,
+    "reference_url": "https://fusionbistroindiancuisine.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2374041630": {
+    "expected_name": "bò né house & more",
+    "expected_address": "1228 south jackson street",
+    "item": "Summer rolls - Bì cuốn",
+    "price_usd": 8.0,
+    "reference_url": "https://www.bonehouseandmore.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2375463071": {
+    "expected_name": "sichuanese cuisine",
+    "expected_address": "1048 south jackson street",
+    "item": "Twice Cooked Pork",
+    "price_usd": 16.95,
+    "reference_url": "https://order.chownow.com/order/18907/locations/27114?add_cn_ordering_class=true",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2374087308": {
+    "expected_name": "reckless noodle house",
+    "expected_address": "2519 south jackson street",
+    "item": "Bò lá lốt - Grilled Beef in Betel Leaves",
+    "price_usd": 15.0,
+    "reference_url": "https://www.recklessnoodles.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2434527369": {
+    "expected_name": "a+ hong kong kitchen",
+    "expected_address": "419 6th avenue south",
+    "item": "Braised Beef Brisket with Vegetable",
+    "price_usd": 25.95,
+    "reference_url": "https://www.aplushongkongkitchen.com/menus",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_5099618022": {
+    "expected_name": "e-jae pak mor",
+    "expected_address": "504 5th avenue south unit 118",
+    "item": "Pad Thai",
+    "price_usd": 17.95,
+    "reference_url": "https://www.ejaefoods.com/menu",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_3831523658": {
+    "expected_name": "tanoor",
+    "expected_address": "803 dexter avenue north",
+    "item": "Arambeet Plate",
+    "price_usd": 26.75,
+    "reference_url": "https://web.tanoor.com/Menu.pdf",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2169931806": {
+    "expected_name": "qiao lin hotpot",
+    "expected_address": "1510 7th avenue",
+    "item": "Spicy Marinated Beef",
+    "price_usd": 10.95,
+    "reference_url": "https://www.qiaolinhotpot.com/_files/ugd/13edda_28e06fa7e1054d0f87f5170fb4d79d06.pdf",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2327652038": {
+    "expected_name": "karaage setsuna",
+    "expected_address": "2429 2nd avenue unit d",
+    "item": "After Work Set",
+    "price_usd": 15.95,
+    "reference_url": "https://karaagesetsuna.com/menu/food.pdf",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_4797835837": {
+    "expected_name": "hiroshi's poke",
+    "expected_address": "4712 11th avenue northeast",
+    "item": "Tori Ten (10 pcs Japanese fried chicken)",
+    "price_usd": 12,
+    "reference_url": "https://cdn.prod.website-files.com/669b127b0c2d35cc31b8a17c/68dc352e0964b71212138a0b_HIROSHI%27s%20pamphlet%20menu%202025.pdf",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_5824799759": {
+    "expected_name": "ramie",
+    "expected_address": "1529 14th avenue",
+    "item": "Gỏi Cá (Hamachi Crudo)",
+    "price_usd": 27,
+    "reference_url": "https://www.ramieseattle.com/_files/ugd/e48fb4_b49644d1ec0a4f04b667a41f987a86fd.pdf",
+    "verified_at": "2026-12-14"
+  },
+  "sal_osm_node_2138399519": {
+    "expected_name": "sushi-licious",
+    "expected_address": "2034 northwest 56th street",
+    "item": "California Roll (6-8 pieces)",
+    "price_usd": 9,
+    "reference_url": "https://sushilicious.net/wp-content/uploads/2026/01/Sushilicious_Menu.pdf",
+    "verified_at": "2026-12-14"
+  }
+}

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import re
 import unicodedata
+from datetime import datetime
 from typing import cast
 
 import pandas as pd
@@ -19,6 +21,7 @@ from .models import (
     SearchResult,
     validate_required_columns,
 )
+from .opening_hours import evaluate_opening_hours
 
 
 def search_places(
@@ -29,6 +32,8 @@ def search_places(
     max_price: float | None = None,
     origin: tuple[float, float] | None = None,
     max_distance_m: float | None = None,
+    open_now: bool = False,
+    now: datetime | None = None,
 ) -> SearchResult:
     """Combine literal keyword, exact category/token cuisine, budget and proximity filters.
 
@@ -36,7 +41,19 @@ def search_places(
     token equals the single normalized ``cuisine`` query token. A radius requires an
     origin. With an origin alone, unlocated places sort last. Unknown prices are kept
     as None and excluded when max_price is supplied. Without an origin, input order is
-    preserved.
+    preserved. This function reads the frame without modifying it or performing I/O.
+
+    Args:
+        places (pd.DataFrame): Rows with the canonical place columns.
+        keyword (str | None): Literal text in a searchable place field.
+        category (PlaceCategory | None): One normalized category.
+        cuisine (str | None): One complete cuisine token.
+        max_price (float | None): Inclusive upper bound on listed prices.
+        origin (tuple[float, float] | None): Latitude and longitude in degrees.
+        max_distance_m (float | None): Inclusive straight-line radius in meters.
+
+    Returns:
+        SearchResult: Status, count, matching records and optional distance metadata.
     """
     result: SearchResult = {
         "status": "empty", "total_count": 0, "places": [], "distance_unit": DISTANCE_UNIT,
@@ -54,8 +71,13 @@ def search_places(
     if category_key is not None and category_key not in PLACE_CATEGORIES:
         result.update(status="error", message="Unknown place category.")
         return result
-    if (max_price is not None and not _nonnegative_number(max_price)) or (
-        max_distance_m is not None and (center is None or not _nonnegative_number(max_distance_m))
+    if (
+        not isinstance(open_now, bool)
+        or (max_price is not None and not _nonnegative_number(max_price))
+        or (
+            max_distance_m is not None
+            and (center is None or not _nonnegative_number(max_distance_m))
+        )
     ):
         result.update(
             status="error",
@@ -75,6 +97,11 @@ def search_places(
             match |= places[field].astype("string").str.casefold().str.contains(
                 query, regex=False, na=False,
             )
+        compact_query = _compact_name_for_search(query)
+        if len(compact_query) >= 2:
+            match |= places["name"].map(_compact_name_for_search).str.contains(
+                compact_query, regex=False, na=False,
+            )
         selected = selected[match]
     if category_key is not None:
         actual = selected["category"].astype("string").str.strip().str.casefold()
@@ -89,11 +116,19 @@ def search_places(
     if max_price is not None:
         prices = pd.to_numeric(selected["price"], errors="coerce")
         selected = selected[prices.notna() & (prices >= 0) & (prices <= max_price)]
+    if open_now:
+        is_open = selected["opening_hours"].map(
+            lambda value: evaluate_opening_hours(value, now=now).status == "open"
+        )
+        selected = selected[is_open.to_numpy(dtype=bool, na_value=False)]
 
     records = result["places"]
     if center is not None:
         result.update(origin=center, distance_caveat=DISTANCE_CAVEAT)
-    for row in selected.loc[:, list(PLACES_COLUMNS)].to_dict("records"):
+    columns = list(PLACES_COLUMNS)
+    if "menu_sample" in selected:
+        columns.append("menu_sample")
+    for row in selected.loc[:, columns].to_dict("records"):
         if any(pd.isna(row[key]) or not str(row[key]).strip() for key in (
             "place_id", "name", "category", "source", "source_id",
         )):
@@ -119,6 +154,18 @@ def search_places(
 def _normalize_cuisine_token(value: str) -> str:
     """Normalize a cuisine token with NFKC, casefolding, and collapsed whitespace."""
     return " ".join(unicodedata.normalize("NFKC", value).casefold().split())
+
+
+_SEARCH_COLLAPSE_RE = re.compile(r"[\s'’`\-&]+")
+
+
+def _compact_name_for_search(value: object) -> str:
+    """Fold accents and remove spaces/apostrophes so `lams` or `hauhau` match names."""
+    if value is None or (pd.api.types.is_scalar(value) and pd.isna(value)):
+        return ""
+    folded = unicodedata.normalize("NFKD", str(value)).replace("đ", "d").replace("Đ", "D")
+    stripped = "".join(ch for ch in folded if unicodedata.category(ch) != "Mn").casefold()
+    return _SEARCH_COLLAPSE_RE.sub("", stripped)
 
 
 def _cuisine_tokens(value: object) -> frozenset[str]:

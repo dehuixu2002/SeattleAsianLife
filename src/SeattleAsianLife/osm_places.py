@@ -1,6 +1,7 @@
 """Optional offline OSM extraction using the shared BBBike Seattle source."""
 
 import json
+import re
 import tempfile
 from datetime import datetime, timezone
 from http.client import HTTPException
@@ -139,6 +140,8 @@ def category_from_tags(tags: dict) -> str | None:
         "deli",
     }:
         return tags["shop"]
+    if tags.get("shop") in {"variety_store", "stationery", "houseware", "gift"}:
+        return "other"
     if (
         tags.get("tourism") in {"museum", "gallery", "attraction"}
         or tags.get("amenity") in {"arts_centre", "community_centre", "place_of_worship"}
@@ -165,7 +168,10 @@ def extract_places(path: str | Path) -> tuple[list[dict], dict, dict]:
     records, boundaries = {}, []
 
     class Collector(osmium.SimpleHandler):
+        """Osmium stream handler collecting Seattle Asian place nodes, ways, and areas."""
+
         def save(self, obj, kind, identifier, geometry=None, method="unavailable"):
+            """Normalize and record one candidate OSM place element."""
             tags = dict(obj.tags)
             category = category_from_tags(tags)
             if category is None:
@@ -174,9 +180,12 @@ def extract_places(path: str | Path) -> tuple[list[dict], dict, dict]:
             street = " ".join(
                 tags[key] for key in ("addr:housenumber", "addr:street") if tags.get(key)
             )
-            address = tags.get("addr:full") or street
-            if tags.get("addr:unit"):
-                address = (address + " unit " + tags["addr:unit"]).strip()
+            address = (tags.get("addr:full") or street).strip()
+            unit = (tags.get("addr:unit") or "").strip()
+            if address and unit:
+                unit_pattern = rf"(?:\b(?:unit|apt|suite|ste)\b|#)\s*{re.escape(unit)}\b"
+                if not re.search(unit_pattern, address, re.IGNORECASE):
+                    address = f"{address} unit {unit}"
             row = {
                 "name": tags.get("name"),
                 "category": category,
@@ -200,6 +209,7 @@ def extract_places(path: str | Path) -> tuple[list[dict], dict, dict]:
                 records[key] = row
 
         def node(self, node):
+            """Extract point geometry and metadata for an OSM node candidate."""
             if category_from_tags(dict(node.tags)) is not None:
                 point = (
                     Point(node.location.lon, node.location.lat) if node.location.valid() else None
@@ -209,6 +219,7 @@ def extract_places(path: str | Path) -> tuple[list[dict], dict, dict]:
                 )
 
         def way(self, way):
+            """Extract representative polygon/line geometry for an OSM way candidate."""
             if category_from_tags(dict(way.tags)) is None:
                 return
             point, method = None, "unavailable"
@@ -227,9 +238,11 @@ def extract_places(path: str | Path) -> tuple[list[dict], dict, dict]:
             self.save(way, "way", way.id, point, method if point is not None else "unavailable")
 
         def relation(self, relation):
+            """Record a relation candidate pending area resolution."""
             self.save(relation, "relation", relation.id)
 
         def area(self, area):
+            """Capture Seattle municipal boundary or multipolygon place geometries."""
             tags = dict(area.tags)
             is_city = (
                 tags.get("boundary") == "administrative"

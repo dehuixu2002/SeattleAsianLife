@@ -35,11 +35,20 @@ const array = (check: Check): Check => (value) => Array.isArray(value) && value.
 const coordinates: Check = (value) =>
   Array.isArray(value) && value.length === 2 && value.every(number);
 
-const place: Check = (value) => fields(value, {
+const menuSample: Check = (value) => fields(value, {
+  item: (v) => typeof v === "string" && v.trim().length > 0,
+  reference_url: (v) => typeof v === "string" && /^https:\/\/[^/\s]+/i.test(v),
+  verified_at: (v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v),
+});
+
+const place: Check = (value) => isObject(value) &&
+  (value.menu_sample == null || (typeof value.price === "number" && value.price > 0)) &&
+  fields(value, {
   place_id: string, name: string, category: string, source: string, source_id: string,
 }, {
-  cuisine: nullable(string), address: nullable(string), city: nullable(string),
+  collection: nullable(string), cuisine: nullable(string), address: nullable(string), city: nullable(string),
   zip_code: nullable(string), latitude: nullable(number), longitude: nullable(number),
+  menu_sample: nullable(menuSample),
   price: nullable(number), website: nullable(string), opening_hours: nullable(string),
   updated_at: nullable(string), distance_m: nullable(number),
 });
@@ -75,6 +84,8 @@ const inspectionSummary: Check = (value) => fields(value, {
 const parkingProvenance: Check = (value) => fields(value, {}, {
   sdot_object_id: nullable(string), sdot_buslic_id: nullable(string), osm_id: nullable(string),
   sdot_updated_at: nullable(string), osm_updated_at: nullable(string),
+  access_conditions: nullable(string), price_conditions: nullable(string),
+  verification_url: nullable(string), verified_at: nullable(string),
   notes: nullable(string),
 });
 const nearbyFacility: Check = (value) => fields(value, {
@@ -121,7 +132,7 @@ export function isAccessibilitySummary(value: unknown): value is AccessibilitySu
     transit_stops: array(nearbyFacility), bicycle_parking: array(nearbyFacility),
     car_parking: array(nearbyFacility),
   }, {
-    destination: nullable(coordinates), mode: nullable(oneOf(...TRANSPORTATION_MODES)),
+    street_total: nonnegativeInteger, destination: nullable(coordinates), mode: nullable(oneOf(...TRANSPORTATION_MODES)),
     message: nullable(string),
     source_availability: nullable((val) => isObject(val) &&
       Object.entries(val).every(([key, item]) =>

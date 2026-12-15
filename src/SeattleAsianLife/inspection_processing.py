@@ -152,14 +152,16 @@ def clean_inspections(raw_inspections: pd.DataFrame) -> tuple[pd.DataFrame, pd.D
     frame = raw_inspections.copy(deep=True)
     for column, dtype in KING_COUNTY_RAW_DTYPES.items():
         if column in frame.columns and dtype == "string":
-            frame[column] = frame[column].astype("string")
+            frame[column] = frame[column].map(_text).astype("string")
     clean_rows: list[dict[str, Any]] = []
     review_rows: list[dict[str, Any]] = []
     seen_rows: set[tuple[str | None, ...]] = set()
     id_counts: dict[str, int] = {}
     for source_row in frame.to_dict(orient="records"):
         row = {column: _text(source_row.get(column)) for column in KING_COUNTY_RAW_COLUMNS}
-        date = pd.to_datetime(row["inspection_date"], errors="coerce", utc=True)
+        date = pd.to_datetime(row["inspection_date"], errors="coerce")
+        if not pd.isna(date) and getattr(date, "tzinfo", None) is not None:
+            date = date.tz_localize(None)
         reason = None
         if any(
             not row[key] for key in INSPECTIONS_REQUIRED_RAW_COLUMNS if key != "inspection_date"
@@ -197,7 +199,7 @@ def clean_inspections(raw_inspections: pd.DataFrame) -> tuple[pd.DataFrame, pd.D
                 "address": row["address"],
                 "city": row["city"],
                 "zip_code": row["zip_code"],
-                "inspection_date": date.tz_convert(None).normalize(),
+                "inspection_date": date.normalize(),
                 "inspection_type": row["inspection_type"],
                 "inspection_result": row["inspection_result"],
                 "inspection_score": score,

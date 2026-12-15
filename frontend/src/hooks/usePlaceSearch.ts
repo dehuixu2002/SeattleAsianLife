@@ -1,3 +1,4 @@
+import { searchMeetingPlaces } from "../api/meeting";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isAbortError, normalizeApiError, type PlacesApiClient } from "../api";
 import type { AsyncState, SearchPlacesParams, SearchResult } from "../types";
@@ -10,6 +11,9 @@ export const DEFAULT_SEARCH_PARAMS: SearchPlacesParams = {
   origin_lat: null,
   origin_lon: null,
   max_distance_m: null,
+  required_facility: null,
+  facility_radius_m: null,
+  include_restricted_parking: true,
   limit: 50,
   offset: 0,
 };
@@ -58,12 +62,13 @@ export function usePlaceSearch(
 
       try {
         const cuisine = targetParams.cuisine?.normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
-        const requestParams = cuisine === "dim sum" || cuisine === "dim_sum"
-          ? { ...targetParams, cuisine: "dim_sum" }
+        const alias = cuisine?.replace(/ /g, "_");
+        const requestParams = alias && ["dim_sum", "bubble_tea", "ice_cream"].includes(alias)
+          ? { ...targetParams, cuisine: alias }
           : targetParams;
-        const result = await client.searchPlaces(requestParams, {
-          signal: controller.signal,
-        });
+        const result = requestParams.starts?.length
+          ? await searchMeetingPlaces(client, requestParams, controller.signal)
+          : await client.searchPlaces(requestParams, { signal: controller.signal });
         if (controller.signal.aborted) {
           return;
         }
@@ -110,6 +115,7 @@ export function usePlaceSearch(
     setParams,
     searchState,
     runSearch,
+    retrySearch: () => void runSearch(submittedParams.current),
     goToPage: (offset: number) => void runSearch({ ...submittedParams.current, offset }),
     resetSearch,
   };

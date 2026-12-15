@@ -2,10 +2,13 @@
 
 import json
 from pathlib import Path
+from shutil import copyfile
 
+import pandas as pd
 import pytest
 
-from SeattleAsianLife.models import INSPECTION_DISCLAIMER
+from SeattleAsianLife.models import INSPECTION_DISCLAIMER, DataLoadError
+from SeattleAsianLife.place_snapshots import publish_places, sha256_file
 
 pytest.importorskip("httpx", reason="install .[api,dev] for HTTP contract tests")
 pytest.importorskip("fastapi", reason="install .[api,dev] for HTTP contract tests")
@@ -86,7 +89,7 @@ def test_search_detail_inspections_and_accessibility_contract(client):
     assert history.json()["inspections"] == [latest]
     assert history.json()["match_status"] == "confirmed"
     assert history.json()["disclaimer"] == INSPECTION_DISCLAIMER
-    assert history.json()["latest_inspection"] is None
+    assert history.json()["latest_inspection"] == latest
     assert latest["inspection_score"] is None
 
     access = client.get(f"{path}/accessibility")
@@ -201,6 +204,7 @@ def test_facility_snapshot_reports_dataset_status(monkeypatch, tmp_path, missing
         sources = {source["source_key"]: source for source in data["sources"]}
         access = http.get(f"{API}/places/{PLACE_ID}/accessibility").json()
         if missing_csv:
+            assert http.get(f"{API}/health").json()["status"] == "degraded"
             for key in (*counts, "seattle_bike", "osm_parking"):
                 assert sources[key]["status"] == "error"
                 assert sources[key]["record_count"] is None
@@ -271,6 +275,77 @@ def test_osm_bike_racks_do_not_mark_seattle_bike_loaded(monkeypatch, tmp_path, i
         assert "OpenStreetMap" in (bike_status["note"] or "")
         access = http.get(f"{API}/places/{PLACE_ID}/accessibility").json()
         assert len(access["bicycle_parking"]) == (2 if include_sdot_bike else 1)
+
+
+def test_bundle_metadata_requires_matching_artifacts(monkeypatch, tmp_path):
+    files = {
+        "facilities.csv": ("FACILITIES", "sample_facilities.csv"),
+        "inspections.csv": ("INSPECTIONS", "sample_inspections_clean.csv"),
+        "matches.csv": ("MATCHES", "sample_matches.csv"),
+    }
+    hashes = {}
+    for key, (variable, filename) in files.items():
+        path = FIXTURES / filename
+        monkeypatch.setenv(f"SEATTLEASIANLIFE_{variable}_CSV", str(path))
+        hashes[key] = sha256_file(path)
+    report = tmp_path / "report.json"
+    monkeypatch.setenv("SEATTLEASIANLIFE_DATA_REPORT", str(report))
+    metadata = {
+        "sha256": hashes,
+        "transportation": {"metro_gtfs": {"retrieved_at": "2026-12-01T23:03:56Z"}},
+        "inspections": {"latest_event_date": "2026-08-14"},
+    }
+    report.write_text(json.dumps(metadata))
+    assert load_snapshots().datasets["metro_gtfs"].retrieved_at == "2026-12-01T23:03:56Z"
+    hashes["facilities.csv"] = "mismatched"
+    report.write_text(json.dumps(metadata))
+    dataset = load_snapshots().datasets["metro_gtfs"]
+    assert dataset.status == "loaded" and dataset.retrieved_at is None
+
+
+def test_live_bundle_pins_runtime_artifacts(monkeypatch, tmp_path):
+    places = pd.read_csv(FIXTURES / "sample_places_clean.csv")
+    publish_places(tmp_path / "places", places, pd.DataFrame(), {"license": "ODbL-1.0"})
+    files = {
+        "facilities.csv": "sample_facilities.csv",
+        "inspections.csv": "sample_inspections_clean.csv",
+        "matches.csv": "sample_matches.csv",
+    }
+    for name, fixture in files.items():
+        copyfile(FIXTURES / fixture, tmp_path / name)
+    report = {
+        "sha256": {
+            name: sha256_file(tmp_path / name)
+            for name in (*files, "places/places.manifest.json")
+        },
+        "transportation": {"metro_gtfs": {"attribution": "Metro fixture attribution"}},
+        "inspections": {
+            "license": "Public Domain", "attribution": "Inspection fixture attribution",
+        },
+    }
+    (tmp_path / "report.json").write_text(json.dumps(report))
+    monkeypatch.setenv("SEATTLEASIANLIFE_LIVE_BUNDLE", str(tmp_path))
+    monkeypatch.setenv("SEATTLEASIANLIFE_FACILITIES_CSV", str(tmp_path / "nonexistent.csv"))
+
+    with TestClient(create_app()) as client:
+        sources = {
+            source["source_key"]: source
+            for source in client.get(f"{API}/data-status").json()["sources"]
+        }
+        assert sources["places"]["record_count"] == len(places)
+        assert sources["metro_gtfs"]["attribution"] == "Metro fixture attribution"
+        assert sources["inspections"]["license"] == "Public Domain"
+
+    original = (tmp_path / "matches.csv").read_bytes()
+    (tmp_path / "matches.csv").write_bytes(original + b"\n")
+    with pytest.raises(DataLoadError, match="checksum"):
+        load_snapshots()
+
+    (tmp_path / "matches.csv").write_bytes(original)
+    manifest = tmp_path / "places/places.manifest.json"
+    manifest.write_bytes(manifest.read_bytes() + b"\n")
+    with pytest.raises(DataLoadError, match="checksum"):
+        load_snapshots()
 
 
 def test_api_exposes_response_schemas(client):
@@ -401,3 +476,188 @@ def test_real_inspections_csv_integration_with_api(monkeypatch):
         assert uncertain.status_code == 200
         assert uncertain.json()["status"] == "uncertain"
         assert uncertain.json()["match_status"] == "uncertain"
+
+@pytest.mark.parametrize("demo,mode", [(False, "snapshot"), (True, "demo")])
+def test_frontend_and_api_share_an_origin(tmp_path, demo, mode):
+    index = tmp_path / "index.html"
+    index.write_text('<div id="root"></div>', encoding="utf-8")
+    assets = tmp_path / "assets"
+    assets.mkdir()
+    (assets / "guide.js").write_text("export {};", encoding="utf-8")
+
+    with TestClient(create_app(SnapshotStore, frontend_dir=tmp_path, demo=demo)) as http:
+        assert f'data-sal-mode="{mode}"' in http.get("/").text
+        assert http.get("/assets/guide.js").text == "export {};"
+        assert http.get(f"{API}/health").json()["status"] == "degraded"
+
+
+def test_street_rules_are_independent_from_unverified_lots(client):
+    frame = client.app.state.snapshots.facilities
+    mask = frame["facility_type"] == "car_parking_lot"
+    frame.loc[mask, "facility_type"] = "street_parking"
+    frame.loc[mask, "restrictions"] = "Time Limited Parking | RPZ 30"
+    path = f"{API}/places/{PLACE_ID}/accessibility"
+
+    def parking(**flags):
+        return client.get(path, params=flags).json()["car_parking"]
+
+    assert not parking()
+    assert not parking(include_street_parking=False, include_unverified_parking=True)
+    curb, = parking(include_street_parking=True)
+    assert curb["restrictions"] == "Time Limited Parking | RPZ 30"
+    assert parking(include_unverified_parking=True) == [curb]
+
+
+def test_openrouter_only_sends_question_and_constrains_output(client, monkeypatch):
+    import httpx
+
+    from SeattleAsianLife.api import ai_search
+
+    def fake_post(self, url, *, headers, json):
+        assert url == "https://openrouter.ai/api/v1/chat/completions"
+        assert headers["Authorization"] == "Bearer fixture"
+        assert json["model"] == ai_search.DEFAULT_MODEL
+        assert json["provider"]["data_collection"] == "deny"
+        assert json["messages"][1] == {"role": "user", "content": "UW附近想吃越南菜"}
+        return httpx.Response(200, request=httpx.Request("POST", url), json={
+            "choices": [{"message": {"content": '{"intent":"vietnamese"}'}}],
+        })
+
+    monkeypatch.setattr(httpx.Client, "post", fake_post)
+    monkeypatch.setenv("OPENROUTER_API_KEY", "fixture")
+    monkeypatch.delenv("SAL_OPENROUTER_MODEL", raising=False)
+    query = ai_search.Question(question="UW附近想吃越南菜")
+    assert ai_search.suggest(query).model_dump() == {
+        "intent": "vietnamese", "field": "cuisine", "near_uw": True,
+    }
+    monkeypatch.setenv("SAL_OPENROUTER_MODEL", "paid/model")
+    with pytest.raises(ai_search.HTTPException) as err:
+        ai_search.suggest(query)
+    assert err.value.status_code == 503
+
+
+def test_suggestion_requires_configuration_and_rejects_extra_data(client, monkeypatch):
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    url = f"{API}/search-suggestion"
+    assert client.post(url, json={"question": "sushi"}).status_code == 503
+    assert client.post(url, json={"question": "sushi", "lat": 47.6}).status_code == 422
+
+
+def test_street_pages_do_not_displace_offstreet_records(client):
+    store = client.app.state.snapshots
+    lots = store.facilities.loc[store.facilities.facility_type == "car_parking_lot"]
+    segments = [
+        lots.assign(facility_id=f"street-{n}", facility_type="street_parking",
+                    latitude=47.6578 + n / 10000, longitude=-122.3131)
+        for n in range(3)
+    ]
+    store.facilities = pd.concat([store.facilities, *segments], ignore_index=True)
+    path = f"{API}/places/{PLACE_ID}/accessibility"
+    for offset, expected in ((0, ["street-0", "street-1"]), (2, ["street-2"]), (3, [])):
+        data = client.get(path, params={
+            "include_street_parking": True, "include_unverified_parking": True,
+            "street_limit": 2, "street_offset": offset,
+        }).json()
+        assert data["street_total"] == 3
+        ids = [f["facility_id"] for f in data["car_parking"]]
+        assert [i for i in ids if i.startswith("street-")] == expected
+        assert lots.iloc[0].facility_id in ids
+    for invalid in ({"street_limit": 201}, {"street_limit": 0}, {"street_offset": -1}):
+        assert client.get(path, params=invalid).status_code == 422
+
+
+def test_required_facility_filters_verified_parking_and_reports_unavailable_sources(client):
+    store = client.app.state.snapshots
+    lots = store.facilities.loc[store.facilities.facility_type == "car_parking_lot"]
+    verified_lot = lots.iloc[[0]].assign(
+        facility_id="verified-public-lot",
+        latitude=47.6578,
+        longitude=-122.3131,
+        access_status="public",
+        verification_status="source_verified",
+    )
+    unverified_lot = lots.iloc[[0]].assign(
+        facility_id="unverified-dimsum-lot",
+        latitude=47.5975,
+        longitude=-122.3258,
+        access_status="unknown",
+        verification_status="unverified",
+    )
+    store.facilities = pd.concat(
+        [store.facilities, verified_lot, unverified_lot],
+        ignore_index=True,
+    )
+
+    all_places = client.get(f"{API}/places").json()
+    assert all_places["total_count"] > 1
+
+    parked = client.post(
+        f"{API}/places/search",
+        json={"required_facility": "verified_parking", "facility_radius_m": 50},
+    )
+    assert parked.status_code == 200
+    body = parked.json()
+    assert body["status"] == "results"
+    assert [place["place_id"] for place in body["places"]] == [PLACE_ID]
+
+    bike_missing = client.get(f"{API}/places", params={"required_facility": "bicycle_parking"})
+    assert bike_missing.status_code == 200
+    bike_body = bike_missing.json()
+    assert bike_body["status"] == "empty"
+    assert "unavailable" in (bike_body.get("message") or "").lower()
+
+
+def test_required_facility_batch_filtering_handles_large_snapshot_quickly(client):
+    import time
+
+    store = client.app.state.snapshots
+    base_place = store.places.iloc[[0]].copy()
+    store.places = pd.concat(
+        [
+            base_place.assign(
+                place_id=f"bench_place_{i}",
+                source_id=f"osm:node/{910000 + i}",
+                latitude=47.60 + (i % 50) * 0.002,
+                longitude=-122.34 + (i // 50) * 0.002,
+            )
+            for i in range(750)
+        ],
+        ignore_index=True,
+    )
+    lots = store.facilities.loc[store.facilities.facility_type == "car_parking_lot"]
+    base_lot = lots.iloc[[0]].copy()
+    verified_rows = pd.concat(
+        [
+            base_lot.assign(
+                facility_id=f"v_lot_{i}",
+                source_id=f"lot_{i}",
+                latitude=47.60 + (i % 50) * 0.002,
+                longitude=-122.34 + (i // 50) * 0.002,
+                access_status="public",
+                verification_status="source_verified",
+            )
+            for i in range(50)
+        ],
+        ignore_index=True,
+    )
+    street_rows = pd.concat(
+        [
+            base_lot.assign(
+                facility_id=f"street_noise_{i}",
+                facility_type="street_parking",
+                source_id=f"st_{i}",
+                latitude=47.55 + (i % 100) * 0.001,
+                longitude=-122.35 + (i // 100) * 0.001,
+            )
+            for i in range(8000)
+        ],
+        ignore_index=True,
+    )
+    store.facilities = pd.concat([verified_rows, street_rows], ignore_index=True)
+
+    started = time.perf_counter()
+    resp = client.get(f"{API}/places", params={"required_facility": "verified_parking"})
+    elapsed_ms = (time.perf_counter() - started) * 1000.0
+    assert resp.status_code == 200
+    assert resp.json()["total_count"] > 0
+    assert elapsed_ms < 500.0

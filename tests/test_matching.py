@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -316,3 +317,102 @@ def test_composed_and_decomposed_japanese_names_match():
 
     assert result.match_status == "confirmed"
     assert result.establishment_id == "e-ganko"
+
+
+@pytest.mark.parametrize("change", [
+    "none", "unit", "new_operator", "move", "shared", "zip", "renamed", "second_place",
+])
+def test_reviewed_alias_requires_both_stable_unique_identities(change):
+    from SeattleAsianLife.matching import apply_reviewed_aliases
+
+    place = {
+        "place_id": "a", "name": "Fixture Cafe", "city": "Seattle",
+        "address": "101 Pine Street Unit 7", "zip_code": "98101",
+    }
+    record = {
+        "establishment_id": "county-1", "business_name": "Fixture Cafe LLC",
+        "address": "101 Pine St #7", "city": "Seattle", "zip_code": "98101",
+    }
+    rules = {"a": {
+        **record, "name": place["name"], "verified_at": "2026-12-12",
+        "reference_url": "https://example.org/branch",
+    }}
+    places = [place]
+    records = [record.copy()]
+    if change == "unit":
+        place["address"] = "101 Pine St #8"
+    if change == "new_operator":
+        records[0]["establishment_id"] = "county-2"
+    if change == "move":
+        records.append({**record, "address": "102 Pine St"})
+    if change == "shared":
+        records.append({**record, "establishment_id": "county-2"})
+    if change == "zip":
+        place["zip_code"] = "98105"
+    if change == "renamed":
+        records[0]["business_name"] = "Another Cafe"
+    if change == "second_place":
+        places.append({**place, "place_id": "b"})
+
+    frame, history = pd.DataFrame(places), pd.DataFrame(records)
+    original = match_inspections(frame, history)
+    reviewed, skipped = apply_reviewed_aliases(frame, history, original, rules)
+    assert original.establishment_id.isna().all()
+    if change == "none":
+        assert reviewed.loc[0, "establishment_id"] == "county-1"
+        assert reviewed.loc[0, "match_method"] == "reviewed_branch_alias"
+        assert reviewed.loc[0, "match_status"] == "confirmed"
+        assert not skipped
+    else:
+        assert "a" in skipped
+        pd.testing.assert_frame_equal(original, reviewed)
+
+
+def test_brand_suggestions_are_review_only_and_require_unique_locations():
+    from SeattleAsianLife.matching import suggest_branch_aliases
+
+    address = {"address": "12 Pike St", "city": "Seattle", "zip_code": "98101"}
+    places = pd.DataFrame([{**address, "place_id": "a", "name": "Phở West"}])
+    county = pd.DataFrame([{
+        **address, "establishment_id": "b", "business_name": "Example LLC DBA Pho West Cafe",
+    }])
+    matches = pd.DataFrame([{
+        "place_id": "a", "establishment_id": None, "match_status": "uncertain",
+    }])
+    assert suggest_branch_aliases(places, county, matches)[0]["establishment_id"] == "b"
+    assert matches.loc[0, "match_status"] == "uncertain"
+    shared = pd.concat([county, county.assign(establishment_id="c")])
+    assert suggest_branch_aliases(places, shared, matches) == []
+
+
+def test_zip_plus_four_matches_five_digit_county_zip():
+    places = pd.DataFrame([{
+        "place_id": "p-zip4", "name": "Yoka Tea",
+        "address": "1101 34th Avenue", "city": "Seattle", "zip_code": "98122-5138",
+    }])
+    inspections = pd.DataFrame([{
+        "establishment_id": "e-yoka", "business_name": "YOKA TEA",
+        "address": "1101 34TH AVE", "city": "SEATTLE", "zip_code": "98122",
+    }])
+    result = match_inspections(places, inspections).iloc[0]
+    assert result.match_status == "confirmed"
+    assert result.establishment_id == "e-yoka"
+
+
+def test_inspection_curation_excludes_unverified_and_conflicting_links():
+    curation_path = (
+        Path(__file__).resolve().parents[1] / "examples" / "curation" / "seattle_inspections.json"
+    )
+    entries = json.loads(curation_path.read_text(encoding="utf-8"))
+    for rejected in (
+        "sal_osm_node_1158402196",
+        "sal_osm_node_11932313745",
+        "sal_osm_node_2328579708",
+        "sal_osm_node_2374421533",
+        "sal_osm_way_222417743",
+    ):
+        assert rejected not in entries
+    for place_id, record in entries.items():
+        assert record["establishment_id"], f"{place_id} missing establishment_id"
+        assert record["reference_url"], f"{place_id} missing reference_url"
+        assert record["verified_at"], f"{place_id} missing verified_at"

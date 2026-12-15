@@ -247,3 +247,16 @@ def test_cuisine_list_is_still_an_invalid_query(cuisine_places):
 def test_dim_sum_spellings_are_distinct_tokens_in_python(cuisine_places, query, place_id):
     result = search_places(cuisine_places, cuisine=query)
     assert [place["place_id"] for place in result["places"]] == [place_id]
+
+
+def test_keyword_search_matches_folded_apostrophes_spaces_and_vietnamese_accents(places):
+    template = places.iloc[0].to_dict()
+    frame = pd.DataFrame([
+        {**template, "place_id": "p_lam", "name": "lam's seafood market"},
+        {**template, "place_id": "p_hau", "name": "hau hau market"},
+        {**template, "place_id": "p_pho", "name": "phở bắc"},
+    ]).astype(PLACES_DTYPES)
+    assert [p["place_id"] for p in search_places(frame, keyword="lams")["places"]] == ["p_lam"]
+    assert [p["place_id"] for p in search_places(frame, keyword="hauhau")["places"]] == ["p_hau"]
+    assert [p["place_id"] for p in search_places(frame, keyword="pho")["places"]] == ["p_pho"]
+    assert search_places(frame, keyword=".*")["status"] == "empty"
