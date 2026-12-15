@@ -48,6 +48,10 @@ def test_cli_validate_and_coverage_commands(tmp_path: Path, capsys, monkeypatch)
     )
     assert settings["SEATTLEASIANLIFE_PLACES_MANIFEST"] == str(manifest)
 
+    assert run_cli(["--places-manifest", str(manifest), "validate", "--require-ready"]) == 1
+    partial = json.loads(capsys.readouterr().out)
+    assert not partial["ready"]
+    assert "inspections" in partial["missing"]
     code_val = run_cli(
         [
             "--places-manifest",

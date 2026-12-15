@@ -97,3 +97,31 @@ def test_load_snapshots_live_bundle_rejects_corrupted_artifact(tmp_path: Path) -
     bundle = _build_bundle(tmp_path, tamper_checksum=True)
     with pytest.raises(DataLoadError, match="checksum"):
         load_snapshots({"SEATTLEASIANLIFE_LIVE_BUNDLE": str(bundle)})
+
+
+def test_runtime_export_omits_private_files_and_verifies_clean_data(tmp_path):
+    from examples.export_deployment import stage_runtime
+    from SeattleAsianLife.place_snapshots import load_place_snapshot
+
+    source = _build_bundle(tmp_path)
+    manifest = source / "places/places.manifest.json"
+    data = json.loads(manifest.read_text())
+    data["source_snapshot"] = {"file": "/Users/example/private.pbf", "sha256": "abc"}
+    manifest.write_text(json.dumps(data))
+    report_file = source / "report.json"
+    report = json.loads(report_file.read_text())
+    report["sha256"]["places/places.manifest.json"] = sha256_file(manifest)
+    report_file.write_text(json.dumps(report))
+    target = tmp_path / "runtime"
+    stage_runtime(source, target)
+    assert {p.name for p in (target / "places").iterdir()} == {"places.csv", manifest.name}
+    exported = target / "places" / manifest.name
+    assert "/Users/" not in exported.read_text()
+    assert json.loads(exported.read_text())["source_snapshot"] == {"sha256": "abc"}
+    settings = {"SEATTLEASIANLIFE_LIVE_BUNDLE": str(target)}
+    assert load_snapshots(settings).places is not None
+    with pytest.raises(DataLoadError, match="complete"):
+        load_place_snapshot(exported)
+    (target / "places/places.csv").write_text("changed")
+    with pytest.raises(DataLoadError, match="checksum|Checksum"):
+        load_snapshots(settings)
