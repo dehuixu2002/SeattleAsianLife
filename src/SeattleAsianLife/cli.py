@@ -61,6 +61,19 @@ def build_snapshot_settings(
     return settings
 
 
+def _maybe_load_openrouter_env(env_path: Path = Path(".env")) -> bool:
+    """Load `OPENROUTER_API_KEY` from an encrypted `.env` file when unset."""
+    if os.environ.get("OPENROUTER_API_KEY", "").strip() or not env_path.is_file():
+        return False
+    try:
+        from .credentials import load_key
+
+        os.environ["OPENROUTER_API_KEY"] = load_key(env_path)
+    except (ImportError, OSError, RuntimeError, ValueError):
+        return False
+    return True
+
+
 def summarize_store_coverage(store: SnapshotStore) -> dict[str, Any]:
     """Compute structured dataset readiness and field completeness metrics for a `SnapshotStore`.
 
@@ -210,6 +223,7 @@ def run_cli(argv: list[str] | None = None) -> int:
 
         from .api.app import create_app
 
+        _maybe_load_openrouter_env()
         uvicorn.run(create_app(lambda: store), host=args.host, port=args.port, access_log=False)
         return 0
 

@@ -119,3 +119,17 @@ def test_default_cli_uses_live_report_and_explicit_paths_override(tmp_path, monk
     monkeypatch.setenv(key, "other")
     assert build_snapshot_settings()[key] == "other"
     assert key not in build_snapshot_settings(places_manifest="explicit.json")
+
+
+def test_maybe_load_openrouter_env_reads_encrypted_file_safely(tmp_path, monkeypatch):
+    from SeattleAsianLife import credentials
+    from SeattleAsianLife.cli import _maybe_load_openrouter_env
+
+    env_file = tmp_path / ".env"
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    assert not _maybe_load_openrouter_env(env_file)
+
+    env_file.write_text("SAL_OPENROUTER_ENCRYPTED=dummy\n", encoding="utf-8")
+    monkeypatch.setattr(credentials, "load_key", lambda _path: "sk-or-v1-" + "a" * 32)
+    assert _maybe_load_openrouter_env(env_file)
+    assert "sk-or-v1-" in __import__("os").environ["OPENROUTER_API_KEY"]
