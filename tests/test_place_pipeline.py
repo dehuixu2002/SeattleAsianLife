@@ -300,3 +300,82 @@ def test_collection_requires_dated_evidence_at_the_same_branch(candidate, bounda
     for bad in ({"collection": []}, {"verified_at": "today"}, {"anchor": None}):
         with pytest.raises(DataLoadError):
             process_candidates([candidate], boundary, curated={key: {**rule[key], **bad}})
+
+
+def test_asian_language_tags_and_scripts_auto_approve_markets_but_block_landmarks(
+    candidate, boundary
+):
+    rows = [
+        {
+            **candidate,
+            "source_id": "osm:node/9901",
+            "name": "Hau Hau Market",
+            "category": "supermarket",
+            "cuisine": None,
+            "osm_tags": {"name:zh": "好好市場"},
+        },
+        {
+            **candidate,
+            "source_id": "osm:node/9902",
+            "name": "Ba Mien Seafood Market",
+            "category": "supermarket",
+            "cuisine": None,
+            "osm_tags": {"name:vi": "Ba Miền"},
+        },
+        {
+            **candidate,
+            "source_id": "osm:node/9903",
+            "name": "Thanh Sơn Tofu",
+            "category": "deli",
+            "cuisine": None,
+            "osm_tags": {},
+        },
+        {
+            **candidate,
+            "source_id": "osm:node/9904",
+            "name": "Space Needle",
+            "category": "cultural",
+            "cuisine": None,
+            "osm_tags": {
+                "tourism": "attraction",
+                "name:zh": "太空针塔",
+                "name:ko": "스페이스 니들",
+                "wikidata": "Q5317",
+            },
+        },
+        {
+            **candidate,
+            "source_id": "osm:node/9905",
+            "name": "Starbucks",
+            "category": "cafe",
+            "cuisine": None,
+            "osm_tags": {"brand": "Starbucks", "name:zh": "星巴克"},
+        },
+        {
+            **candidate,
+            "source_id": "osm:node/9906",
+            "name": "Crêpe de France",
+            "category": "cafe",
+            "cuisine": None,
+            "osm_tags": {},
+        },
+        {
+            **candidate,
+            "source_id": "osm:node/9907",
+            "name": "Fogo de Chão",
+            "category": "restaurant",
+            "cuisine": "brazilian;steak_house",
+            "osm_tags": {},
+        },
+    ]
+    clean, review, _, audit = process_candidates(rows, boundary)
+    assert set(clean["source_id"]) == {"osm:node/9901", "osm:node/9902", "osm:node/9903"}
+    assert set(clean["category"]) == {"grocery", "restaurant"}
+    rejected_or_uncertain = {r["source_id"]: r["review_reason"] for r in review.to_dict("records")}
+    assert "osm:node/9904" in rejected_or_uncertain
+    assert "osm:node/9905" in rejected_or_uncertain
+    assert "osm:node/9906" in rejected_or_uncertain
+    assert "osm:node/9907" in rejected_or_uncertain
+    reasons = {a["source_id"]: a["classification_reason"] for a in audit}
+    assert reasons["osm:node/9901"] == "asian_language_evidence"
+    assert reasons["osm:node/9903"] == "asian_language_evidence"

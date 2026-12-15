@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import unicodedata
 from datetime import datetime
 from typing import cast
@@ -96,6 +97,11 @@ def search_places(
             match |= places[field].astype("string").str.casefold().str.contains(
                 query, regex=False, na=False,
             )
+        compact_query = _compact_name_for_search(query)
+        if len(compact_query) >= 2:
+            match |= places["name"].map(_compact_name_for_search).str.contains(
+                compact_query, regex=False, na=False,
+            )
         selected = selected[match]
     if category_key is not None:
         actual = selected["category"].astype("string").str.strip().str.casefold()
@@ -148,6 +154,18 @@ def search_places(
 def _normalize_cuisine_token(value: str) -> str:
     """Normalize a cuisine token with NFKC, casefolding, and collapsed whitespace."""
     return " ".join(unicodedata.normalize("NFKC", value).casefold().split())
+
+
+_SEARCH_COLLAPSE_RE = re.compile(r"[\s'’`\-&]+")
+
+
+def _compact_name_for_search(value: object) -> str:
+    """Fold accents and remove spaces/apostrophes so `lams` or `hauhau` match names."""
+    if value is None or (pd.api.types.is_scalar(value) and pd.isna(value)):
+        return ""
+    folded = unicodedata.normalize("NFKD", str(value)).replace("đ", "d").replace("Đ", "D")
+    stripped = "".join(ch for ch in folded if unicodedata.category(ch) != "Mn").casefold()
+    return _SEARCH_COLLAPSE_RE.sub("", stripped)
 
 
 def _cuisine_tokens(value: object) -> frozenset[str]:

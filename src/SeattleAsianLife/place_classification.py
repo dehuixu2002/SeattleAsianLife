@@ -1,13 +1,14 @@
-"""Evidence-based triage for uncurated OSM candidates; no name-based ethnicity guesses."""
+"""Evidence-based triage for uncurated OSM candidates with multilingual script support."""
 
 import json
+import re
 from datetime import date
 
 from .data_processing import _ASIAN_CUISINES, classify_place, normalize_cuisine, normalize_text
 from .geospatial import calculate_distance
 from .models import DataLoadError, validate_coordinates
 
-RULES_VERSION = "asian-destinations-v3"
+RULES_VERSION = "asian-destinations-v4"
 # Generic dishes, drinks and venue types are not geographic evidence by themselves.
 _GENERIC = {"noodle", "noodles", "dumpling", "dessert", "tea", "bakery", "fusion", "poke"}
 _SPECIFIC = _ASIAN_CUISINES - _GENERIC
@@ -24,9 +25,76 @@ _UNRELATED = {
     "spanish",
     "mediterranean",
     "hawaiian",
+    "brazilian",
 }
 _UNRELATED_BRANDS = {"starbucks", "mcdonald's", "subway", "peet's coffee", "taco bell"}
 _RELIGIONS = {"buddhist", "hindu", "shinto", "taoist", "sikh", "jain"}
+_ASIAN_LANGUAGE_TAGS: tuple[str, ...] = (
+    "name:zh",
+    "name:zh-hans",
+    "name:zh-hant",
+    "name:yue",
+    "name:vi",
+    "name:ja",
+    "name:ko",
+    "name:th",
+    "name:hi",
+    "name:tl",
+    "name:km",
+    "name:lo",
+    "name:my",
+    "name:ne",
+    "name:bn",
+    "name:ta",
+    "name:pa",
+    "name:ur",
+    "name:kn",
+    "name:te",
+    "name:ml",
+)
+_ASIAN_SCRIPT_RE = re.compile(
+    r"[\u0900-\u097f\u0980-\u09ff\u0a00-\u0a7f\u0b80-\u0bff"
+    r"\u0c00-\u0c7f\u0c80-\u0cff\u0d00-\u0d7f\u0e00-\u0e7f"
+    r"\u0e80-\u0eff\u0f00-\u0fff\u1000-\u109f\u1780-\u17ff"
+    r"\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]"
+)
+_VIETNAMESE_SCRIPT_RE = re.compile(
+    r"[đĐưƯơƠ"
+    r"ằắẳẵặẰẮẲẴẶầấẩẫậẦẤẨẪẬềếểễệỀẾỂỄỆ"
+    r"ồốổỗộỒỐỔỖỘờớởỡợỜỚỞỠỢừứửữựỪỨỬỮỰ"
+    r"ảạẢẠẻẽẹẺẼẸỉĩịỈĨỊỏọỎỌủũụỦŨỤỷỹỵỶỸỴ]"
+)
+
+
+def _detect_asian_language_evidence(row: dict, tags: dict, category: str) -> list[str]:
+    """Identify auditable OSM Asian language tags or native scripts, excluding civic landmarks."""
+    lowered_tags = {str(key).casefold(): value for key, value in tags.items()}
+    if category == "cultural":
+        tourism = normalize_text(lowered_tags.get("tourism"))
+        amenity = normalize_text(lowered_tags.get("amenity"))
+        leisure = normalize_text(lowered_tags.get("leisure"))
+        has_wiki = bool(lowered_tags.get("wikidata") or lowered_tags.get("wikipedia"))
+        if (
+            tourism == "attraction"
+            or amenity == "library"
+            or leisure == "park"
+            or (has_wiki and amenity != "place_of_worship")
+        ):
+            return []
+
+    evidence: list[str] = []
+    for key in _ASIAN_LANGUAGE_TAGS:
+        val = lowered_tags.get(key)
+        if isinstance(val, str) and val.strip():
+            evidence.append(f"{key}={val.strip()}")
+    if evidence:
+        return evidence
+
+    for field, value in (("name", row.get("name")), ("alt_name", lowered_tags.get("alt_name"))):
+        if isinstance(value, str) and value.strip():
+            if _ASIAN_SCRIPT_RE.search(value) or _VIETNAMESE_SCRIPT_RE.search(value):
+                evidence.append(f"script:{field}={value.strip()}")
+    return evidence
 
 
 def validate_curation_entry(source_id: str, entry: dict) -> None:
@@ -155,6 +223,8 @@ def classify_destination(row: dict, curated: dict | None = None) -> dict:
             "explicit_unrelated_cuisine",
             ["cuisine=" + value for value in sorted(tokens)],
         )
+    if lang_evidence := _detect_asian_language_evidence(row, tags, category):
+        return result("confirmed", "asian_language_evidence", lang_evidence)
     return result(
         "uncertain",
         "missing_asian_evidence" if not tokens else "ambiguous_cuisine",

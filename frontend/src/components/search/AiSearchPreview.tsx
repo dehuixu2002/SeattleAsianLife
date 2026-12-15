@@ -175,7 +175,7 @@ export function AiSearchPreview({ onApply, connected = false }: { connected?: bo
     const matches = food.filter(([, pattern]) => pattern.test(question));
     const token = matches.length === 1 ? matches[0]?.[0] : undefined;
     const inferredCategory: PlaceCategory | undefined =
-      /\bgrocery\b|\bsupermarket\b|\basian market\b|超市|杂货店/i.test(question) ? "grocery"
+      /\bgrocer(?:y|ies)\b|\bsupermarket\b|\basian\s+market\b|中超|亚洲超市|亚超|超市|杂货店/i.test(question) ? "grocery"
       : /\bcaf[eé]\b|\bcoffee\b|咖啡[店馆]/i.test(question) ? "cafe"
       : undefined;
     const constraints = extractPromptConstraints(question);

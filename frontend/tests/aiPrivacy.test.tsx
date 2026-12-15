@@ -200,5 +200,15 @@ it("prefers bicycle_parking for 'bike parking' and respects facility negation", 
   });
   await user.click(screen.getByRole("button", { name: "Ask" }));
   expect(apply.mock.calls.at(-1)?.[0]?.required_facility).toBe("bicycle_parking");
+
+  await user.click(screen.getByRole("button", { name: /AI search/ }));
+  fireEvent.change(screen.getByLabelText("Ask about Seattle"), {
+    target: { value: "Chinatown 附近有什么中超" },
+  });
+  await user.click(screen.getByRole("button", { name: "Ask" }));
+  expect(apply).toHaveBeenLastCalledWith(expect.objectContaining({
+    category: "grocery",
+    origin_lat: 47.5984,
+  }));
   expect(fetch).not.toHaveBeenCalled();
 });

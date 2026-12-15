@@ -69,10 +69,24 @@ function invalidQuery(field: string, reason: string, message: string): ApiClient
   });
 }
 
+function compactSearchName(value: string): string {
+  return value
+    .normalize("NFKD")
+    .replace(/[đĐ]/gu, "d")
+    .replace(/\p{M}+/gu, "")
+    .toLowerCase()
+    .replace(/[\s'’`\-&]+/gu, "");
+}
+
 function matchesPlace(place: PlaceRecord, params: SearchPlacesParams): boolean {
   const keyword = normalizeText(params.keyword ?? "");
-  if (keyword && ![place.name, place.cuisine, place.address, place.category]
-    .some((field) => field && normalizeText(field).includes(keyword))) {
+  const compactKeyword = compactSearchName(params.keyword ?? "");
+  if (
+    keyword &&
+    ![place.name, place.cuisine, place.address, place.category]
+      .some((field) => field && normalizeText(field).includes(keyword)) &&
+    !(compactKeyword.length >= 2 && compactSearchName(place.name).includes(compactKeyword))
+  ) {
     return false;
   }
 
