@@ -1,0 +1,75 @@
+{
+  "release_date": "2026-12-15",
+  "export_code_revision": "b53c4fcd418d2c4a161f66ccd3fcbdae4f75ecb5",
+  "files": [
+    {
+      "file": "osm-seattle-asian-places.csv.gz",
+      "rows": 754,
+      "sha256": "db302e3d4a7965e894d522a653e95b00184d37f7ecc8474842330373cd6c67dc",
+      "bytes": 38118,
+      "csv_formula_escaped_cells": {},
+      "source_url": "https://download.bbbike.org/osm/bbbike/Seattle/Seattle.osm.pbf",
+      "source_sha256": "c465b5537e41a59fd72a965de5f9fce9350798953bee533c983eedae489005f7",
+      "source_snapshot_utc": "2026-11-28T00:00:00Z",
+      "source_retrieved_at_utc": null,
+      "snapshot_version": "20261215T005516640335Z-fb39a8e87dba",
+      "license": "ODbL-1.0",
+      "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "attribution": "© OpenStreetMap contributors"
+    },
+    {
+      "file": "king-county-seattle-inspections.csv.gz",
+      "rows": 53217,
+      "sha256": "9edb1cf76752f4d1fed13be9d621867dcf0d175c535ce50996539fc6adfef6d7",
+      "bytes": 928685,
+      "csv_formula_escaped_cells": {
+        "business_name": 16
+      },
+      "source_url": "https://data.kingcounty.gov/Health-Wellness/Food-Establishment-Inspection-Data/r878-4sxa",
+      "source_sha256": "98024889b8ac6399a345caf7d23f21a39aa00d143b190db862ab164f18b12c98",
+      "source_retrieved_at_utc": null,
+      "first_event_date": "2021-01-04",
+      "latest_event_date": "2026-12-11",
+      "events": 35090,
+      "license": "Public Domain",
+      "terms_url": "https://data.kingcounty.gov/terms",
+      "attribution": "Public Health - Seattle & King County"
+    },
+    {
+      "file": "king-county-metro-bus-stops.csv.gz",
+      "rows": 6244,
+      "sha256": "024acadc08dbca9b120985229c7aed9a16d97d1eeebd184c61dc1cc0fc1dceb0",
+      "bytes": 127647,
+      "csv_formula_escaped_cells": {},
+      "source_url": "https://metro.kingcounty.gov/GTFS/google_transit.zip",
+      "source_sha256": "dbcea36bdf4dca4f22f6e5d55255a8e2a6ed95f296826871363d78b0e0500872",
+      "source_retrieved_at_utc": "2026-12-01T23:03:56.672552+00:00",
+      "terms_url": "https://kingcounty.gov/en/dept/metro/rider-tools/mobile-and-web-apps#toc-transit-data-terms-of-use",
+      "attribution": "King County Metro"
+    },
+    {
+      "file": "sdot-bicycle-racks.csv.gz",
+      "rows": 3824,
+      "sha256": "c15a96fd03af0dc730c79197c18f4d478fc306930e5f5070ae2454d0cc678787",
+      "bytes": 144829,
+      "csv_formula_escaped_cells": {},
+      "source_url": "https://services.arcgis.com/ZOyb2t4B0UYuYNYH/ArcGIS/rest/services/Bicycle_Racks_CDL/FeatureServer/0",
+      "source_sha256": "763a9a2c528a7b3da87e03aef8ce8596980d90933b2342adbd27d2e541d00658",
+      "source_retrieved_at_utc": "2026-12-14T16:41:28.251726+00:00",
+      "terms_url": "https://www.seattle.gov/documents/Departments/Tech/OpenData/COS_OpenDataPolicy.pdf",
+      "attribution": "City of Seattle / SDOT"
+    },
+    {
+      "file": "sdot-street-parking.csv.gz",
+      "rows": 36502,
+      "sha256": "237b9426ae278731fb41656d5dde281f436d8ced39cf6da1a833f78d83b12351",
+      "bytes": 1252116,
+      "csv_formula_escaped_cells": {},
+      "source_url": "https://services.arcgis.com/ZOyb2t4B0UYuYNYH/ArcGIS/rest/services/Parking_Features/FeatureServer/2",
+      "source_sha256": "c9aaf4feb01a5150977d4ad7c8b29809083a997b6551eb39eb9dfb13c5eb64f1",
+      "source_retrieved_at_utc": "2026-12-14T16:42:10.388969+00:00",
+      "terms_url": "https://www.seattle.gov/documents/Departments/Tech/OpenData/COS_OpenDataPolicy.pdf",
+      "attribution": "City of Seattle / SDOT"
+    }
+  ]
+}
