@@ -64,6 +64,62 @@ See the [field demo and limitations](design/demo.md), [data policy](DATA_SOURCES
 and [privacy controls](SECURITY.md). Optional online classification requires explicit
 confirmation for each question. The core library needs no model.
 
+## AI Search & Optional API Key Setup
+
+The guide includes a bilingual (English / Chinese) **`✦ AI search`** bar next to the search
+input. It works **out of the box without any API key** for structured local queries, and
+optionally supports your own LLM API key for free-form intent classification or backend
+agent calls.
+
+### 1. Built-in local AI Search (no API key required)
+
+Local parsing runs in the browser and converts constraints directly into verified backend
+filters:
+
+- **Cuisines, categories & Chinese aliases**: e.g. `sushi`, `korean`, `dim sum`, `中超` / `grocery`
+- **Radius, budget & hours**: e.g. `within 1 km`, `500米以内`, `under $20`, `open now` / `现在营业`
+- **Verified facilities & negation**: e.g. `with verified parking`, `public parking`,
+  `bike parking` / `bike racks`, `transit`, or `no parking needed` / `不需要停车场`
+- **Two-origin meeting points**: e.g. `Vietnamese food between U District and UW Red Square`
+
+### 2. Connect your own API key (optional)
+
+Never commit `.env` or any API key to Git (`.env` is gitignored).
+
+- **Option A — Environment variable for the UI `✦ AI search` OpenRouter fallback (`POST /api/v1/search-suggestion`)**:
+
+  ```sh
+  export OPENROUTER_API_KEY="<your-openrouter-key>"
+  # Optional model override (default: meta/muse-ember-1.1:free)
+  export SAL_OPENROUTER_MODEL="meta/muse-ember-1.1:free"
+  python -m SeattleAsianLife.cli serve
+  ```
+
+  On macOS, you can store the OpenRouter key encrypted with macOS Keychain instead of
+  keeping a plaintext shell export:
+
+  ```sh
+  python -m pip install -e '.[api,secure]'
+  python -m SeattleAsianLife.credentials
+  python -m SeattleAsianLife.cli serve
+  ```
+
+  When `OPENROUTER_API_KEY` is active, unrecognized queries still prompt for explicit
+  per-question confirmation (`Send to OpenRouter`) and reject addresses, phone numbers,
+  and coordinates before any external call.
+
+- **Option B — Backend AI Search agent endpoint (`POST /api/v1/ai-search`)**:
+
+  Set `SAL_AI_API_KEY` (or `OPENAI_API_KEY` / `GEMINI_API_KEY`) along with optional
+  `SAL_AI_BASE_URL` (OpenAI-compatible or OpenRouter URL) and `SAL_AI_MODEL`:
+
+  ```sh
+  export SAL_AI_API_KEY="<your-api-key>"
+  export SAL_AI_BASE_URL="https://openrouter.ai/api/v1"
+  export SAL_AI_MODEL="openai/gpt-4o-mini"
+  python -m SeattleAsianLife.cli serve
+  ```
+
 ## Development checks
 
 ```sh
