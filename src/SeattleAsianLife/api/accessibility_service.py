@@ -163,6 +163,13 @@ _REQUIRED_FACILITY_SPECS: dict[
 }
 
 
+def facility_source_marked_unavailable(store: SnapshotStore, kind: RequiredFacilityKind) -> bool:
+    """Check the category's declared status without scanning the shared snapshot."""
+    _, _, key = _REQUIRED_FACILITY_SPECS[kind]
+    status, _ = _parse_source_override(store.source_availability.get(key))
+    return status in ("not_loaded", "error")
+
+
 def _extract_eligible_facility_coords(
     store: SnapshotStore,
     required_facility: RequiredFacilityKind,
@@ -171,13 +178,10 @@ def _extract_eligible_facility_coords(
     free_parking: bool,
 ) -> tuple[np.ndarray, np.ndarray, bool]:
     """Return pre-filtered `(lats, lons, source_unavailable)` for fast radius queries."""
-    _, types, avail_key = _REQUIRED_FACILITY_SPECS[required_facility]
-    override_status, _ = _parse_source_override(store.source_availability.get(avail_key))
-    if override_status in ("not_loaded", "error"):
-        return np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64), True
     facilities = store.facilities
-    if facilities is None:
+    if facilities is None or facility_source_marked_unavailable(store, required_facility):
         return np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64), True
+    _, types, _ = _REQUIRED_FACILITY_SPECS[required_facility]
     try:
         validate_required_columns(facilities, FACILITIES_REQUIRED_COLUMNS, "transportation")
     except (DataLoadError, AttributeError):

@@ -79,9 +79,12 @@ function parseFacilityRequirement(input: string): SearchPlacesParams {
   const filters: SearchPlacesParams = { required_facility: kinds[0] };
   if (kinds.length > 1) filters.additional_facilities = kinds.slice(1);
   if (kinds[0] === "verified_parking") {
-    filters.include_restricted_parking =
-      /\b(?:include|including|allow)\s+(?:customer|permit|restricted)|包括顾客|允许受限/i.test(input)
-      && !/public\s+parking|公共停车/i.test(input);
+    const excludesRestricted =
+      /\b(?:not|never|don['’]?t|without|exclude|no)\s+(?:(?:include|including|allow)\s+)?(?:customers?|permits?|restricted)\b/i.test(input)
+      || /(?:不|不要|别|排除)\s*(?:包括|允许)?\s*(?:顾客|受限)/.test(input);
+    filters.include_restricted_parking = !excludesRestricted
+      && !/public\s+parking|公共停车/i.test(input)
+      && /\b(?:include|including|allow)\s+(?:customers?|permits?|restricted)\b|包括顾客|允许受限/i.test(input);
     filters.free_parking = /\bfree\s+(?:(?:public|car|verified)\s+)*parking\b|免费(?:公共)?停车/i.test(inputWithoutBike);
   }
   return filters;
@@ -102,33 +105,42 @@ function extractPromptConstraints(input: string) {
     /open\s*now|currently\s*open|open\s*right\s*now|现在营业|营业中|还开着|现在开门/i.test(input);
   const distance = parseDistanceMeters(input);
   const facility = parseFacilityRequirement(input);
-  const nearUw = /(?<![a-z])uw(?![a-z])|university of washington|华大|华盛顿大学|campus/i.test(input);
   const unverifiable = /walk(?:ing)?\s*\d+\s*min|步行\s*\d+\s*分钟|空车位|guaranteed.*parking/i.test(input);
   return {
     maxPrice: maxPrice !== undefined && Number.isFinite(maxPrice) ? maxPrice : undefined,
     openNow,
     maxDistanceM: distance.meters,
     distanceClamped: Boolean(distance.clamped),
-    nearUw,
     unverifiable,
     facility,
   };
 }
 
-function landmarks(input: string, nearUW: boolean) {
+function landmarks(input: string) {
+  const campusLocations = [
+    [redSquare, /red\s*square|红场|红广场/i],
+    [allen, /(?:paul g\.? )?allen cent(?:er|re)/i],
+    [odegaard, /odegaard/i],
+    [hub, /(?<![a-z])hub(?![a-z])/i],
+  ] as const;
   const locations = [
     [district, /(?<![a-z])(?:ud|u[ -]?district|university district)(?![a-z])|大学区/i],
     [capitol, /cap(?:itol)? hill|国会山/i],
     [chinatown, /chinatown|international district|中国城|唐人街/i],
-    [redSquare, /red\s*square|红场|红广场/i],
-    [allen, /allen center|allen centre/i],
-    [odegaard, /odegaard/i],
-    [hub, /(?<![a-z])hub(?![a-z])/i],
+    ...campusLocations,
   ] as const;
   const found = locations.map(([place, pattern]) => ({ place, index: input.search(pattern) }))
-    .filter(item => item.index >= 0).sort((a, b) => a.index - b.index).map(item => item.place);
-  if (nearUW && found.every(place => place === district)) found.push(redSquare);
-  return found;
+    .filter(item => item.index >= 0);
+  // Standalone UW means Red Square. A qualified name like UW HUB is one location.
+  const uwAlias = /(?<![a-z])uw(?![a-z])|university of washington|华大|华盛顿大学|\bcampus\b/gi;
+  for (const uw of input.matchAll(uwAlias)) {
+    if (/^campus$/i.test(uw[0]) && found.some(item => item.place.id.startsWith("uw-"))) continue;
+    const following = input.slice(uw.index + uw[0].length).replace(/^(?:['’]s)?\s*/i, "");
+    if (campusLocations.some(([, pattern]) => following.search(pattern) === 0)) continue;
+    found.push({ place: redSquare, index: uw.index });
+    break;
+  }
+  return [...new Set(found.sort((a, b) => a.index - b.index).map(item => item.place))];
 }
 
 // The sample questions always work offline.
@@ -186,8 +198,9 @@ export function AiSearchPreview({ onApply, connected = false, origin }: AiSearch
       : /\bcaf[eé]\b|\bcoffee\b|咖啡[店馆]/i.test(question) ? "cafe"
       : undefined;
     const constraints = extractPromptConstraints(question);
-    const points = landmarks(question, constraints.nearUw);
-    const meeting = /朋友|我们俩|两人|friend|meet halfway|both of us|between/i.test(question);
+    const points = landmarks(question);
+    const meeting = /朋友|我们俩|两人|\b(?:friend|meet halfway|both of us)\b/i.test(question)
+      || /\bbetween\b(?!\s*[$\d]).*\band\b/i.test(question);
     const nearMe = /\bnear me\b|\bof me\b|\bmy location\b|我附近|我周围|离我/i.test(question);
     if (points.length > 2 || (points.length < 2 && meeting)) {
       setError("For two people, name two starting points, such as U District and UW Red Square.");

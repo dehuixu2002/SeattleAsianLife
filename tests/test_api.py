@@ -611,6 +611,39 @@ def test_required_facility_filters_verified_parking_and_reports_unavailable_sour
     assert "unavailable" in (bike_body.get("message") or "").lower()
 
 
+@pytest.mark.parametrize("status", ["not_loaded", {"status": "error"}])
+def test_combined_facilities_report_missing_sources_in_either_order(client, status):
+    store = client.app.state.snapshots
+    store.source_availability["bicycle_parking"] = status
+
+    def search(primary, secondary, **extra):
+        response = client.post(f"{API}/places/search", json={
+            "required_facility": primary, "additional_facilities": [secondary],
+            "facility_radius_m": 1, **extra,
+        })
+        assert response.status_code == 200
+        body = response.json()
+        assert body["status"] == "empty" and body["total_count"] == 0
+        return body["message"]
+
+    # No stop is within 1 m, but the bike source is unavailable in either order.
+    warning = search("transit", "bicycle_parking")
+    assert warning and "unavailable" in warning
+    assert search("bicycle_parking", "transit") == warning
+    assert search("transit", "bicycle_parking", keyword="no-such-place") is None
+    store.source_availability["bicycle_parking"] = "loaded"
+    assert search("transit", "bicycle_parking") is None
+
+
+def test_free_parking_reports_missing_source_even_when_no_transit_matches(client):
+    client.app.state.snapshots.source_availability["car_parking"] = "error"
+    response = client.get(f"{API}/places", params={
+        "required_facility": "transit", "free_parking": "true", "facility_radius_m": 1,
+    })
+    assert response.status_code == 200
+    assert "unavailable" in (response.json()["message"] or "")
+
+
 def test_required_facility_batch_filtering_handles_large_snapshot_quickly(client):
     import time
 

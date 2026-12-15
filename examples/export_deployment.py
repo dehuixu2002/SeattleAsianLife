@@ -8,13 +8,51 @@ from shutil import copyfile
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from SeattleAsianLife.api.dependencies import load_snapshots, missing_datasets
-from SeattleAsianLife.models import DataLoadError
+from SeattleAsianLife.api.dependencies import (
+    FACILITY_DATASET_KEYS,
+    load_snapshots,
+    missing_datasets,
+)
+from SeattleAsianLife.models import MATCH_STATUSES, DataLoadError
 from SeattleAsianLife.place_snapshots import read_manifest, sha256_file
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = "places/places.manifest.json"
 TABLES = ("inspections.csv", "matches.csv", "facilities.csv")
+
+
+def _runtime_report(report: dict, manifest_hash: str) -> dict:
+    """Export aggregate counts and source metadata without maintainer review records."""
+
+    def fields(section: dict, *keys: str) -> dict:
+        return {key: section[key] for key in keys if type(section.get(key)) in (int, str)}
+
+    places = report.get("places", {})
+    inspections = report.get("inspections", {})
+    transport = report.get("transportation", {})
+    return {
+        "places": {
+            **fields(places, "accepted", "menu_samples", "sha256"),
+            "manifest": MANIFEST,
+            "missing": fields(places.get("missing", {}), "price", "address", "city", "cuisine"),
+        },
+        "inspections": {
+            **fields(
+                inspections, "accepted", "events", "latest_event_date",
+                "url", "license", "attribution",
+            ),
+            "match_counts": fields(inspections.get("match_counts", {}), *MATCH_STATUSES),
+        },
+        "facilities": fields(report.get("facilities", {}), "accepted"),
+        "transportation": {
+            key: fields(
+                transport[key], "accepted", "sha256", "retrieved_at", "snapshot_timestamp",
+                "version", "url", "license", "attribution",
+            )
+            for key in FACILITY_DATASET_KEYS if key in transport
+        },
+        "sha256": {**{name: report["sha256"][name] for name in TABLES}, MANIFEST: manifest_hash},
+    }
 
 
 def stage_runtime(source: Path, target: Path) -> None:
@@ -42,11 +80,8 @@ def stage_runtime(source: Path, target: Path) -> None:
     for name in TABLES:
         copyfile(source / name, target / name)
     (target / MANIFEST).write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-    report["sha256"] = {
-        **{name: report["sha256"][name] for name in TABLES},
-        MANIFEST: sha256_file(target / MANIFEST),
-    }
-    (target / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    runtime_report = _runtime_report(report, sha256_file(target / MANIFEST))
+    (target / "report.json").write_text(json.dumps(runtime_report, indent=2), encoding="utf-8")
 
 
 def main() -> None:

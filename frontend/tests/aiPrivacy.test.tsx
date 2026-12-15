@@ -27,6 +27,26 @@ it("resolves two landmarks locally, including English UD and Chinese aliases", a
   expect(fetch).not.toHaveBeenCalled();
 });
 
+it.each([
+  ["Sushi between Capitol Hill and UW", ["capitol-hill", "uw-red-square"]],
+  ["Sushi between UW and Chinatown", ["uw-red-square", "chinatown-id"]],
+  ["Sushi between UW HUB and U District", ["uw-hub", "u-district"]],
+  ["Sushi near UW's HUB", ["uw-hub"]],
+  ["Sushi near Odegaard on campus", ["uw-odegaard"]],
+  ["Sushi near UW Paul G. Allen Center", ["uw-allen"]],
+  ["Kid-friendly sushi near UW", ["uw-red-square"]],
+  ["Sushi near UW between $10 and $20", ["uw-red-square"]],
+] as const)("resolves the correct starting points for %s", (question, ids) => {
+  const apply = vi.fn();
+  render(<AiSearchPreview onApply={apply} />);
+  fireEvent.click(screen.getByRole("button", { name: /AI search/ }));
+  fireEvent.change(screen.getByLabelText("Ask about Seattle"), { target: { value: question } });
+  fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+  expect(apply).toHaveBeenCalledWith(expect.objectContaining({
+    starts: ids.map(id => expect.objectContaining({ id })),
+  }));
+});
+
 it("requires confirmation per question and aborts the request on reset", async () => {
   const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(() => new Promise(() => {}));
   vi.stubGlobal("fetch", fetch);
@@ -259,9 +279,24 @@ it("intersects facilities and distinguishes free, public, and explicitly restric
       required_facility: "verified_parking", include_restricted_parking: false, free_parking: true,
     });
   }
-  expect(await ask("Sushi near UW including customer parking")).toMatchObject({
-    required_facility: "verified_parking", include_restricted_parking: true,
-  });
+  for (const q of [
+    "Sushi near UW including customer parking",
+    "华大附近有停车场的寿司，包括顾客专用停车场",
+  ]) {
+    expect(await ask(q)).toMatchObject({
+      required_facility: "verified_parking", include_restricted_parking: true,
+    });
+  }
+  for (const q of [
+    "Sushi near UW with parking, do not include customer parking",
+    "Sushi near UW with parking but don't allow permit parking",
+    "华大附近有停车场的寿司，不包括顾客专用停车场",
+    "华大附近有停车场的寿司，不允许受限停车",
+  ]) {
+    expect(await ask(q)).toMatchObject({
+      required_facility: "verified_parking", include_restricted_parking: false,
+    });
+  }
   await ask("Sushi near UW with guaranteed parking");
   expect(screen.getByText(/available parking spaces cannot be confirmed/)).toBeVisible();
 });

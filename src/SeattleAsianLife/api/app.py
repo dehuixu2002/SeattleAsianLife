@@ -22,6 +22,7 @@ from SeattleAsianLife.search import search_places
 from . import ai_search
 from .accessibility_service import (
     compute_place_accessibility,
+    facility_source_marked_unavailable,
     filter_places_by_required_facility,
 )
 from .dependencies import DATASET_LABELS, SnapshotStore, load_snapshots, missing_datasets
@@ -227,21 +228,27 @@ def create_app(
             required.insert(0, query.required_facility)
         if query.free_parking:
             required.append("verified_parking")
-        for kind in dict.fromkeys(required):
-            if not result["places"]:
-                break
-            filtered_places, source_unavailable = filter_places_by_required_facility(
-                store,
-                result["places"],
-                kind,
-                radius_m=query.facility_radius_m,
-                include_restricted_parking=query.include_restricted_parking,
-                free_parking=query.free_parking and kind == "verified_parking",
+        if required and result["places"]:
+            kinds = dict.fromkeys(required)
+            # A zero-match radius check must not mask a later source failure.
+            source_unavailable = any(
+                facility_source_marked_unavailable(store, kind) for kind in kinds
             )
+            filtered_places = [] if source_unavailable else result["places"]
+            for kind in kinds:
+                if not filtered_places:
+                    break
+                filtered_places, source_unavailable = filter_places_by_required_facility(
+                    store,
+                    filtered_places,
+                    kind,
+                    radius_m=query.facility_radius_m,
+                    include_restricted_parking=query.include_restricted_parking,
+                    free_parking=query.free_parking and kind == "verified_parking",
+                )
             result["places"] = filtered_places
             result["total_count"] = len(filtered_places)
-            result["status"] = "results" if filtered_places else "empty"
-            if not filtered_places and source_unavailable:
+            if source_unavailable:
                 result["message"] = (
                     "Nearby facility data is unavailable or failed validation; "
                     "cannot confirm matching facilities."

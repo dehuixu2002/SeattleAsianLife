@@ -125,3 +125,42 @@ def test_runtime_export_omits_private_files_and_verifies_clean_data(tmp_path):
     (target / "places/places.csv").write_text("changed")
     with pytest.raises(DataLoadError, match="checksum|Checksum"):
         load_snapshots(settings)
+
+
+def test_runtime_report_keeps_counts_and_sources_without_review_records(tmp_path):
+    from examples.export_deployment import stage_runtime
+
+    source = _build_bundle(tmp_path)
+    original = source / "report.json"
+    report = json.loads(original.read_text())
+    report["maintainer_notes"] = "private"
+    report["places"] = {
+        "accepted": 7, "menu_samples": 1, "missing": {"price": 3, "private": 1},
+        "candidates": ["private"],
+    }
+    report["facilities"] = {"accepted": 6, "review_file": "private"}
+    report["inspections"].update(
+        skipped_aliases={"private-place-id": "county_identity_changed_or_shared"},
+        match_counts={"confirmed": 2, "private": 1},
+        reviewer="private",
+    )
+    report["transportation"]["metro_gtfs"]["local_path"] = "private"
+    report["transportation"]["private"] = {"license": "private"}
+    report["sha256"]["private.csv"] = "private"
+    original.write_text(json.dumps(report))
+
+    target = tmp_path / "runtime"
+    stage_runtime(source, target)
+    exported = json.loads((target / "report.json").read_text())
+    assert "private" not in json.dumps(exported)
+    assert "skipped_aliases" not in exported["inspections"]
+    assert exported["places"]["accepted"] == 7
+    assert exported["places"]["menu_samples"] == 1
+    assert exported["places"]["missing"] == {"price": 3}
+    assert exported["facilities"]["accepted"] == 6
+    assert exported["inspections"]["match_counts"] == {"confirmed": 2}
+    assert json.loads(original.read_text()) == report
+    store = load_snapshots({"SEATTLEASIANLIFE_LIVE_BUNDLE": str(target)})
+    assert store.datasets["metro_gtfs"].attribution == "King County Metro"
+    assert store.datasets["inspections"].license == "Public Domain"
+    assert "2026-08-14" in store.datasets["inspections"].note
