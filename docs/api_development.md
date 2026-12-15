@@ -133,3 +133,40 @@ The service uses this checkout's compiled assets.
   parses an existing local HTML file. JSON-LD items and numeric range estimates
   are proposals. Verify each branch, item, currency and date against the source
   before adding a dated menu example. Both review commands only print JSON.
+
+### Verify and export a local deployment
+
+Run in a clean checkout with the API dependencies installed and a complete bundle.
+Choose a new output filename outside the repository.
+
+```sh
+python -m SeattleAsianLife.cli validate --require-ready
+python -m SeattleAsianLife.cli coverage
+python examples/export_deployment.py ../SeattleAsianLife-runtime.zip
+```
+
+The strict check uses the same eight sources as /api/v1/ready. Plain validate
+also supports offline subsets and reports missing datasets. Check coverage for
+the next menu expiry and examples expiring in the next 14 days. Review menu
+evidence and refresh official feeds before rebuilding with prepare_live_data.py.
+
+The ZIP contains a checksummed runtime manifest, normalized tables, attribution,
+revision and deployment instructions. Keep the original review artifacts and
+raw inputs in the maintainer checkout. Use the ZIP only with a revision that
+supports sal-runtime-v1. Review DATA_SOURCES.md before granting access.
+
+### Facility search
+
+Use required_facility for the main filter and additional_facilities for up to
+two other requirements. All must match before pagination. For example, POST
+this body to /api/v1/places/search for verified free parking and transit.
+
+```json
+{"required_facility":"verified_parking","free_parking":true,"additional_facilities":["transit"],"facility_radius_m":500}
+```
+
+Search includes verified public and permissive off-street lots by default.
+Set include_restricted_parking to true to accept customer or permit lots.
+Free parking requires explicit free pricing without validation or conditional
+rates. Static records cannot establish current availability. POST requires
+typed JSON fields and rejects unknown search keys. GET accepts query strings.

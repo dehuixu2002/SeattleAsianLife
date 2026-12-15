@@ -348,6 +348,44 @@ describe("HTTP boundary regression contract", () => {
       expect.objectContaining({ signal }));
   });
 
+  it("sends the radius and restricted-lot opt-in when free parking is the only requirement", async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(await mock.searchPlaces()));
+    const client = new HttpPlacesApiClient("", fetchImpl);
+    await client.searchPlaces({ free_parking: true, facility_radius_m: 50, include_restricted_parking: true });
+    const [url, init] = fetchImpl.mock.calls[0]!;
+    expect(init?.method).toBe("GET");
+    expect(Object.fromEntries(new URL(String(url), "http://localhost").searchParams)).toEqual({
+      free_parking: "true", facility_radius_m: "50", include_restricted_parking: "true",
+    });
+  });
+
+  it("keeps facility options in JSON even when parking is an additional requirement", async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(await mock.searchPlaces()));
+    const client = new HttpPlacesApiClient("", fetchImpl);
+    await client.searchPlaces({
+      required_facility: "transit", additional_facilities: ["verified_parking"],
+      facility_radius_m: 50, include_restricted_parking: true,
+    });
+    const [url, init] = fetchImpl.mock.calls[0]!;
+    expect(url).toBe("/api/v1/places/search");
+    expect(init?.method).toBe("POST");
+    expect(JSON.parse(String(init?.body))).toEqual({
+      required_facility: "transit", additional_facilities: ["verified_parking"],
+      facility_radius_m: 50, include_restricted_parking: true,
+    });
+  });
+
+  it("keeps a zero radius for additional facilities alone and omits unrelated parking options", async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(await mock.searchPlaces()));
+    const client = new HttpPlacesApiClient("", fetchImpl);
+    await client.searchPlaces({
+      additional_facilities: ["bicycle_parking"], facility_radius_m: 0, include_restricted_parking: true,
+    });
+    expect(JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body))).toEqual({
+      additional_facilities: ["bicycle_parking"], facility_radius_m: 0,
+    });
+  });
+
   it("checks successful response structures at each endpoint through its client method", async () => {
     const placeId = "sal_osm_node_900001";
     const search = await mock.searchPlaces();

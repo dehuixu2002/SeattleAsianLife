@@ -8,7 +8,7 @@ import type {
   SearchPlacesParams,
   SearchResult,
 } from "../types";
-import type { ApiRequestOptions, PlacesApiClient } from "./client";
+import { getRequiredFacilities, type ApiRequestOptions, type PlacesApiClient } from "./client";
 import { normalizeApiBaseUrl } from "./config";
 import { ApiClientError, isAbortError, isApiErrorEnvelope } from "./errors";
 import {
@@ -113,6 +113,7 @@ export class HttpPlacesApiClient implements PlacesApiClient {
     params: SearchPlacesParams = {},
     options: ApiRequestOptions = {},
   ): Promise<SearchResult> {
+    const requirements = getRequiredFacilities(params);
     const fields = {
       collection: params.collection,
       keyword: params.keyword?.trim(),
@@ -124,17 +125,17 @@ export class HttpPlacesApiClient implements PlacesApiClient {
       max_distance_m: params.max_distance_m,
       open_now: params.open_now ? true : undefined,
       required_facility: params.required_facility || undefined,
-      facility_radius_m: params.required_facility ? params.facility_radius_m : undefined,
-      include_restricted_parking:
-        params.required_facility === "verified_parking" &&
-        params.include_restricted_parking === false
-          ? false
-          : undefined,
+      free_parking: params.free_parking || undefined,
+      facility_radius_m: requirements.length ? params.facility_radius_m : undefined,
+      include_restricted_parking: requirements.includes("verified_parking")
+        ? params.include_restricted_parking
+        : undefined,
       limit: params.limit,
       offset: params.offset,
     };
-    if (fields.keyword || fields.cuisine || fields.max_price != null || fields.origin_lat != null || fields.origin_lon != null) {
-      const body = Object.fromEntries(Object.entries(fields).filter(([, v]) => v != null && v !== ""));
+    if (params.additional_facilities?.length || fields.keyword || fields.cuisine || fields.max_price != null || fields.origin_lat != null || fields.origin_lon != null) {
+      const body: Record<string, unknown> = Object.fromEntries(Object.entries(fields).filter(([, v]) => v != null && v !== ""));
+      if (params.additional_facilities?.length) body.additional_facilities = params.additional_facilities;
       return this.requestJson("/api/v1/places/search", isSearchResult, options, body);
     }
     return this.requestJson(`/api/v1/places${buildQueryString(fields)}`, isSearchResult, options);

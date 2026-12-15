@@ -119,7 +119,7 @@ export function SearchResultsList({
       ) : null}
       {result.places.length === 0 ? (
         <p className="sal-muted">
-          No places found. Try another search or loosen your filters.
+          {result.message || "No places found. Try another search or loosen your filters."}
         </p>
       ) : (
         <ul className="sal-list sal-scroll-list sal-place-list">

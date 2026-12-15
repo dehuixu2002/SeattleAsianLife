@@ -30,6 +30,9 @@ class GuideHandler(SimpleHTTPRequestHandler):
         self.catalog = catalog
         super().__init__(*args, **kwargs)
 
+    def log_message(self, format, *args):
+        """Suppress the legacy handler's request lines, including search and location."""
+
     def do_GET(self):
         """Route `/api/search` queries to `search_places` and serve static assets."""
         request = urlsplit(self.path)

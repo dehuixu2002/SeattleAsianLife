@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from .api.dependencies import SnapshotStore, load_snapshots
+from .api.dependencies import SnapshotStore, load_snapshots, missing_datasets
 from .mcp_server import SeattleAsianLifeMcpServer
 from .models import DataLoadError
 
@@ -79,6 +79,20 @@ def summarize_store_coverage(store: SnapshotStore) -> dict[str, Any]:
         summary["categories"] = {
             str(k): int(v) for k, v in places["category"].value_counts(dropna=False).items()
         }
+        if "menu_sample" in places:
+            from datetime import date, timedelta
+
+            from .menu_prices import MAX_AGE_DAYS
+
+            expirations = [
+                date.fromisoformat(sample["verified_at"]) + timedelta(days=MAX_AGE_DAYS + 1)
+                for sample in places.menu_sample if isinstance(sample, dict)
+            ]
+            if expirations:
+                summary["first_menu_expiry"] = min(expirations).isoformat()
+                summary["menu_items_expiring_within_14_days"] = sum(
+                    expiry <= date.today() + timedelta(days=14) for expiry in expirations
+                )
     return summary
 
 
@@ -101,7 +115,8 @@ def run_cli(argv: list[str] | None = None) -> int:
     parser.add_argument("--matches-csv", default=None)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("coverage", help="Print dataset coverage and field completeness report.")
-    sub.add_parser("validate", help="Validate configured local snapshot checksums and schemas.")
+    validate = sub.add_parser("validate", help="Validate snapshot checksums and schemas.")
+    validate.add_argument("--require-ready", action="store_true", help="Require all eight sources.")
     serve_parser = sub.add_parser("serve", help="Start FastAPI + SPA server.")
     serve_parser.add_argument("--host", default="127.0.0.1")
     serve_parser.add_argument("--port", type=int, default=8000)
@@ -168,12 +183,15 @@ def run_cli(argv: list[str] | None = None) -> int:
         errors = [
             key for key, ds in store.datasets.items() if ds.status == "error"
         ]
-        ok = has_places and not errors
+        missing = missing_datasets(store)
+        ok = has_places and not errors and not (args.require_ready and missing)
         print(
             json.dumps(
                 {
                     "status": "valid" if ok else "invalid",
                     "places_loaded": len(store.places) if store.places is not None else 0,
+                    "ready": not missing,
+                    "missing": missing,
                     "datasets": dataset_states,
                     "errors": errors,
                 },

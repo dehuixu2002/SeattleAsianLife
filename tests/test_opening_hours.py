@@ -81,7 +81,7 @@ def test_dst_transitions_and_unknown_rules_stay_conservative():
             assert ev.status == "unknown"
 
 
-def test_search_places_and_api_filter_open_now_strictly():
+def test_search_places_and_api_filter_open_now_strictly(monkeypatch):
     places = pd.DataFrame([
         {
             "place_id": "p_open", "name": "Open Sushi", "category": "restaurant",
@@ -109,8 +109,19 @@ def test_search_places_and_api_filter_open_now_strictly():
     res = search_places(places, open_now=True, now=monday_noon)
     assert [p["place_id"] for p in res["places"]] == ["p_open"]
 
+    class SeattleClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return instant.astimezone(tz)
+
+    monkeypatch.setattr("SeattleAsianLife.opening_hours.datetime", SeattleClock)
     app = create_app(lambda: SnapshotStore(places=places))
     with TestClient(app) as client:
-        resp = client.get("/api/v1/places", params={"open_now": "true"})
-        assert resp.status_code == 200
-        assert [p["place_id"] for p in resp.json()["places"]] == ["p_open"]
+        for instant, expected in (
+            (monday_noon, ["p_open"]),
+            (datetime(2026, 12, 15, 11, tzinfo=LA), ["p_open", "p_closed"]),
+            (datetime(2026, 12, 15, 20, tzinfo=LA), ["p_open"]),
+        ):
+            resp = client.get("/api/v1/places", params={"open_now": "true"})
+            assert resp.status_code == 200
+            assert [p["place_id"] for p in resp.json()["places"]] == expected
