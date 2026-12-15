@@ -46,8 +46,13 @@ def provider() -> str:
 
 def check_text(text: str) -> None:
     """Reject likely personal details in a string with HTTP 422 before remote processing."""
-    if re.search(r"@|\d{4,}|[+-]?\d{1,3}\.\d{3,}|\b\d+\s+\w+\s+(st|street|ave|rd|way)\b"
-                 r"|\d{3}[-. ]\d{3}[-. ]\d{4}", text, re.I):
+    if re.search(
+        r"@|\d{4,}|[+-]?\d{1,3}\.\d{3,}|\d{3}[-. ]\d{3}[-. ]\d{4}"
+        r"|\b\d+[a-z]?(?:\s+[\w.'-]+){1,5}\s+"
+        r"(?:st|street|ave|avenue|rd|road|way|blvd|boulevard|dr|drive|ln|lane|pl|place|ct|court)\b"
+        r"|(?:路|街|道|巷|弄)\s*\d+\s*[号號]|[住址家]\S{0,16}\d+\s*[号號]",
+        text, re.I,
+    ):
         raise HTTPException(422, "Remove contact details, addresses and coordinates.")
 
 

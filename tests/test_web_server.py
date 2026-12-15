@@ -43,7 +43,7 @@ def _sample_catalog() -> pd.DataFrame:
     return pd.DataFrame(rows, columns=list(PLACES_COLUMNS))
 
 
-def test_guide_handler_routes_search_and_static_files(tmp_path: Path) -> None:
+def test_guide_handler_routes_search_and_static_files(tmp_path: Path, capsys) -> None:
     (tmp_path / "index.html").write_text("<h1>Guide</h1>", encoding="utf-8")
     handler = partial(GuideHandler, directory=str(tmp_path), catalog=_sample_catalog())
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
@@ -73,6 +73,7 @@ def test_guide_handler_routes_search_and_static_files(tmp_path: Path) -> None:
             assert bad_num.value.code == 400
         finally:
             server.shutdown()
+    assert "/api/search" not in capsys.readouterr().err
 
 
 def test_open_guide_and_main_demo_smoke(monkeypatch: pytest.MonkeyPatch) -> None:
