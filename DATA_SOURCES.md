@@ -20,9 +20,9 @@ The combined facility cache contains providers with different terms and is not a
 general-purpose data release.
 
 The [December 15, 2026 public snapshots](data/releases/2026-12-15/README.md)
-contain five compressed, source-specific extracts alongside their provenance
-and checksums. See the release notes for the fields and sources needed to
-rebuild a complete deployment bundle.
+contain nine compressed tables with provenance, checksums and a runnable
+join of Seattle places and county inspections. See the release notes for
+the sources needed to rebuild a complete deployment bundle.
 
 ### Operator checks and conflicting records
 

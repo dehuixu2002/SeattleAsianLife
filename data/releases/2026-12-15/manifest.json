@@ -5,8 +5,8 @@
     {
       "file": "osm-seattle-asian-places.csv.gz",
       "rows": 754,
-      "sha256": "db302e3d4a7965e894d522a653e95b00184d37f7ecc8474842330373cd6c67dc",
-      "bytes": 38118,
+      "sha256": "dd1793beb889f00abca8fa64dbc8db8a4ae89976fd3c119e237943115ff64aff",
+      "bytes": 43379,
       "csv_formula_escaped_cells": {},
       "source_url": "https://download.bbbike.org/osm/bbbike/Seattle/Seattle.osm.pbf",
       "source_sha256": "c465b5537e41a59fd72a965de5f9fce9350798953bee533c983eedae489005f7",
@@ -15,13 +15,14 @@
       "snapshot_version": "20261215T005516640335Z-fb39a8e87dba",
       "license": "ODbL-1.0",
       "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
-      "attribution": "© OpenStreetMap contributors"
+      "attribution": "© OpenStreetMap contributors",
+      "public_website_rows": 544
     },
     {
       "file": "king-county-seattle-inspections.csv.gz",
       "rows": 53217,
-      "sha256": "9edb1cf76752f4d1fed13be9d621867dcf0d175c535ce50996539fc6adfef6d7",
-      "bytes": 928685,
+      "sha256": "cff96e2eabb84344a2dc52ff846df70f7f5722f629e3fbb518d13ab3d1135119",
+      "bytes": 1209814,
       "csv_formula_escaped_cells": {
         "business_name": 16
       },
@@ -33,7 +34,8 @@
       "events": 35090,
       "license": "Public Domain",
       "terms_url": "https://data.kingcounty.gov/terms",
-      "attribution": "Public Health - Seattle & King County"
+      "attribution": "Public Health - Seattle & King County",
+      "standard_violation_descriptions": 53
     },
     {
       "file": "king-county-metro-bus-stops.csv.gz",
@@ -70,6 +72,88 @@
       "source_retrieved_at_utc": "2026-12-14T16:42:10.388969+00:00",
       "terms_url": "https://www.seattle.gov/documents/Departments/Tech/OpenData/COS_OpenDataPolicy.pdf",
       "attribution": "City of Seattle / SDOT"
+    },
+    {
+      "license": "ODbL-1.0",
+      "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "source_sha256": "dabdbe16352c2be9d04ff399a63f96f51ec3b67aec5840822d14f3db539e17e0",
+      "upstream_datasets": [
+        "osm-seattle-asian-places.csv.gz",
+        "king-county-seattle-inspections.csv.gz"
+      ],
+      "match_counts": {
+        "unmatched": 129,
+        "uncertain": 194,
+        "confirmed": 431
+      },
+      "attribution": "© OpenStreetMap contributors; Public Health - Seattle & King County",
+      "king_county_terms_url": "https://data.kingcounty.gov/terms",
+      "file": "place-inspection-matches.csv.gz",
+      "rows": 754,
+      "sha256": "2ab25c53f673532d2be72c8a21aa846e968983571cef93476b414294d0c16b03",
+      "bytes": 6677,
+      "csv_formula_escaped_cells": {}
+    },
+    {
+      "source_url": "https://download.bbbike.org/osm/bbbike/Seattle/Seattle.osm.pbf",
+      "source_sha256": "c465b5537e41a59fd72a965de5f9fce9350798953bee533c983eedae489005f7",
+      "source_snapshot_utc": "2026-11-28T00:00:00Z",
+      "source_retrieved_at_utc": null,
+      "intermediate_sha256": "441b75ec8be8cdd743ab7fe44159e0d3fab0c68e6770420f2ab6eb2380664876",
+      "license": "ODbL-1.0",
+      "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "attribution": "© OpenStreetMap contributors",
+      "file": "osm-offstreet-parking.csv.gz",
+      "rows": 3114,
+      "sha256": "8fbc654035a493c37f9a44f484e21c11fe1bdd9addb4889319b5262c625f3061",
+      "bytes": 97399,
+      "csv_formula_escaped_cells": {},
+      "access_counts": {
+        "unknown": 1904,
+        "customers": 761,
+        "public": 368,
+        "permissive": 62,
+        "permit": 19
+      }
+    },
+    {
+      "source_url": "https://services.arcgis.com/ZOyb2t4B0UYuYNYH/ArcGIS/rest/services/Public_Garages_and_Parking_Lots/FeatureServer/1",
+      "source_sha256": "989a6e08c3aef710457b87ac284af36b0947a7da57ca9528a34dc0a7fe7d771b",
+      "source_retrieved_at_utc": "2026-12-11T23:04:51.581868+00:00",
+      "terms_url": "https://seattle.gov/Documents/Departments/Tech/OpenData/COS_OpenDataPolicy.pdf",
+      "attribution": "City of Seattle / SDOT",
+      "file": "sdot-offstreet-parking.csv.gz",
+      "rows": 649,
+      "sha256": "127bf6a0a53f465dbd2027255a6f1aed69fa554767323e5d1ff2bd1f2ab645a9",
+      "bytes": 25799,
+      "csv_formula_escaped_cells": {},
+      "access_counts": {
+        "unknown": 649
+      }
+    },
+    {
+      "license": "ODbL-1.0",
+      "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "source_sha256": "ee0e255a41f0ee629d154bf22b14236e3d0b771ab3bd39673332e5b0eb3f8326",
+      "upstream_datasets": [
+        "osm-offstreet-parking.csv.gz",
+        "sdot-offstreet-parking.csv.gz"
+      ],
+      "curation_sha256": "ef0d74b8690747fa3fc8317b7ce7ae016fd7612be7885b834781f8b3e023f752",
+      "attribution": "© OpenStreetMap contributors; City of Seattle / SDOT",
+      "verification_counts": {
+        "cross_source_matched": 20,
+        "source_verified": 1187,
+        "unverified": 2495,
+        "manually_verified": 33,
+        "conflict_flagged": 4
+      },
+      "file": "seattle-offstreet-parking-v2.csv.gz",
+      "rows": 3739,
+      "sha256": "6b9448b667ab7a72d81b154ac3a8c6dbbcb8ab2dca2705aad8787a732c916c10",
+      "bytes": 154782,
+      "csv_formula_escaped_cells": {}
     }
-  ]
+  ],
+  "format_revision": 2
 }
