@@ -6,6 +6,16 @@ import { Circle, MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } 
 import { parkingGroup, parkingPrice, type MapViewProps, type NearbyFacilityRecord } from "../../types";
 import { TransitCredit } from "../common/DataSources";
 
+const TILE_PREFERENCE = "sal_map_tiles";
+
+function initialTiles() {
+  try {
+    return localStorage.getItem(TILE_PREFERENCE) !== "off";
+  } catch {
+    return false;
+  }
+}
+
 const SEATTLE_CENTER: LatLngTuple = [47.6559, -122.3095];
 const PIN_TYPES = {
   place: ["●", "Place"],
@@ -133,7 +143,18 @@ export function MapView({
 }: MapViewProps) {
   const map = useRef<Map | null>(null);
   const pickButton = useRef<HTMLButtonElement>(null);
-  const [tiles, setTiles] = useState(true);
+  const [tiles, setTiles] = useState(initialTiles);
+  const [temporaryPreference, setTemporaryPreference] = useState(false);
+  function changeTiles(enabled: boolean) {
+    setTiles(enabled);
+    try {
+      if (enabled) localStorage.removeItem(TILE_PREFERENCE);
+      else localStorage.setItem(TILE_PREFERENCE, "off");
+      setTemporaryPreference(false);
+    } catch {
+      setTemporaryPreference(true);
+    }
+  }
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState(false);
   const originHandler = useRef(onSelectOrigin);
@@ -312,9 +333,10 @@ export function MapView({
         <summary>Location &amp; map privacy</summary>
         <p>Use my location asks once per click. This site's server uses the point to calculate
           distances without saving it. Clear filters removes your point and question.
-          Directions open Google Maps only when you follow a link.</p>
-        <label><input type="checkbox" checked={tiles} onChange={e => setTiles(e.target.checked)} />
+          Directions open Google Maps or Apple Maps when you follow a link.</p>
+        <label><input type="checkbox" checked={tiles} onChange={e => changeTiles(e.target.checked)} />
           Load OpenStreetMap tiles. Requests reveal your IP and the area on screen.</label>
+        {temporaryPreference && <p role="status">This choice applies only to this page.</p>}
       </details>
       <div className={pickingOrigin ? "sal-map-frame sal-map-frame--picking" : "sal-map-frame"}>
         <MapContainer ref={map} center={SEATTLE_CENTER} zoom={12} className="sal-map-canvas">

@@ -279,3 +279,23 @@ it("clears AI-applied filters when the user submits a normal keyword search", as
   expect(screen.queryByText("Matched locally")).toBeNull();
   expect(screen.queryByText("U District Station + UW Red Square")).toBeNull();
 });
+
+it.each([true, false])("uses the current radius at submit, facility first = %s", async (facilityFirst) => {
+  const client = new MockPlacesApiClient();
+  const search = vi.spyOn(client, "searchPlaces");
+  render(<App apiClient={client} />);
+  await screen.findByText("Places (9)");
+  const select = () => fireEvent.change(screen.getByLabelText("Require nearby verified facility"), {
+    target: { value: "verified_parking" },
+  });
+  if (facilityFirst) select();
+  fireEvent.change(screen.getByLabelText("Look for stops and parking within (m)"), {
+    target: { value: "50" },
+  });
+  if (!facilityFirst) select();
+  else await act(async () => { await new Promise(resolve => setTimeout(resolve, 300)); });
+  fireEvent.submit(screen.getByRole("form", { name: "Place search filters" }));
+  await waitFor(() => expect(search.mock.calls.at(-1)?.[0]).toMatchObject({
+    required_facility: "verified_parking", facility_radius_m: 50, include_restricted_parking: false,
+  }));
+});

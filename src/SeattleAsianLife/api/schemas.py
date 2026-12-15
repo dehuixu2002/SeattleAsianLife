@@ -40,10 +40,18 @@ class PlaceQuery(BaseModel):
     max_distance_m: float | None = Field(default=None, ge=0, le=50_000)
     open_now: bool = False
     required_facility: RequiredFacility | None = None
+    additional_facilities: list[RequiredFacility] = Field(default_factory=list, max_length=2)
     facility_radius_m: float = Field(default=500.0, ge=0, le=5_000)
-    include_restricted_parking: bool = True
+    include_restricted_parking: bool = False
+    free_parking: bool = False
     limit: int = Field(default=50, ge=1, le=200)
     offset: NonNegativeInt = 0
+
+
+class PlaceSearchBody(PlaceQuery):
+    """Reject unknown filters and type coercion in JSON while supporting GET query strings."""
+
+    model_config = ConfigDict(strict=True, extra="forbid")
 
 
 class AccessibilityQuery(BaseModel):

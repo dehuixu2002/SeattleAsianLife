@@ -183,12 +183,29 @@ def publish_places(
         raise DataLoadError(f"Could not publish place dataset: {exc}") from exc
 
 
-def load_place_snapshot(manifest_path: str | Path) -> tuple[pd.DataFrame, dict]:
-    """Load a complete, checksum-verified canonical dataset without any network."""
+def load_place_snapshot(
+    manifest_path: str | Path, *, allow_runtime: bool = False,
+) -> tuple[pd.DataFrame, dict]:
+    """Read a local manifest and its verified place snapshot.
+
+    Args:
+        manifest_path (str | Path): Path to the published JSON manifest.
+        allow_runtime (bool): Also accept a sal-runtime-v1 manifest with only clean data.
+
+    Returns:
+        tuple[pd.DataFrame, dict]: Canonical rows and manifest metadata with UTC load time.
+
+    Raises:
+        DataLoadError: The manifest, artifact integrity or CSV schema is invalid.
+    """
     from .data_loader import read_csv_records
 
     path, manifest = resolve_place_source(Path(manifest_path))
-    if not {"clean", "review", "metadata"}.issubset(manifest.get("artifacts", {})):
+    artifacts = set(manifest.get("artifacts", {}))
+    if allow_runtime and manifest.get("format") == "sal-runtime-v1":
+        if artifacts != {"clean"}:
+            raise DataLoadError("Expected one clean runtime place artifact")
+    elif not {"clean", "review", "metadata"}.issubset(artifacts):
         raise DataLoadError("A complete place dataset manifest is required")
     try:
         frame = read_csv_records(path, PLACES_DTYPES)

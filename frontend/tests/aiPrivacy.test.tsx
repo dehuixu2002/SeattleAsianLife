@@ -27,6 +27,26 @@ it("resolves two landmarks locally, including English UD and Chinese aliases", a
   expect(fetch).not.toHaveBeenCalled();
 });
 
+it.each([
+  ["Sushi between Capitol Hill and UW", ["capitol-hill", "uw-red-square"]],
+  ["Sushi between UW and Chinatown", ["uw-red-square", "chinatown-id"]],
+  ["Sushi between UW HUB and U District", ["uw-hub", "u-district"]],
+  ["Sushi near UW's HUB", ["uw-hub"]],
+  ["Sushi near Odegaard on campus", ["uw-odegaard"]],
+  ["Sushi near UW Paul G. Allen Center", ["uw-allen"]],
+  ["Kid-friendly sushi near UW", ["uw-red-square"]],
+  ["Sushi near UW between $10 and $20", ["uw-red-square"]],
+] as const)("resolves the correct starting points for %s", (question, ids) => {
+  const apply = vi.fn();
+  render(<AiSearchPreview onApply={apply} />);
+  fireEvent.click(screen.getByRole("button", { name: /AI search/ }));
+  fireEvent.change(screen.getByLabelText("Ask about Seattle"), { target: { value: question } });
+  fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+  expect(apply).toHaveBeenCalledWith(expect.objectContaining({
+    starts: ids.map(id => expect.objectContaining({ id })),
+  }));
+});
+
 it("requires confirmation per question and aborts the request on reset", async () => {
   const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(() => new Promise(() => {}));
   vi.stubGlobal("fetch", fetch);
@@ -118,7 +138,7 @@ it("preserves distance, verified parking, and open_now locally and after OpenRou
     category: "restaurant",
     origin_lat: 47.6559,
     required_facility: "verified_parking",
-    include_restricted_parking: true,
+    include_restricted_parking: false,
   }));
   expect(fetch).not.toHaveBeenCalled();
 
@@ -211,4 +231,72 @@ it("prefers bicycle_parking for 'bike parking' and respects facility negation", 
     origin_lat: 47.5984,
   }));
   expect(fetch).not.toHaveBeenCalled();
+});
+
+it("keeps the selected point private, asks for missing origins and honors both meeting starts", async () => {
+  const user = userEvent.setup();
+  const apply = vi.fn();
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  const { rerender } = render(<AiSearchPreview connected onApply={apply} />);
+  const toggle = () => user.click(screen.getByRole("button", { name: /AI search/ }));
+  await toggle();
+  await user.type(screen.getByLabelText("Ask about Seattle"), "Sushi within 1 km of me{Enter}");
+  expect(screen.getByText(/Choose a starting point/)).toBeVisible();
+  expect(apply).not.toHaveBeenCalled();
+  rerender(<AiSearchPreview connected origin={[47.655123, -122.305123]} onApply={apply} />);
+  await user.click(screen.getByRole("button", { name: "Ask" }));
+  expect(apply.mock.calls.at(-1)?.[0]).toMatchObject({
+    origin_lat: 47.655123, origin_lon: -122.305123, max_distance_m: 1000,
+  });
+  await toggle();
+  fireEvent.change(screen.getByLabelText("Ask about Seattle"), {
+    target: { value: "Vietnamese food between U District and UW" },
+  });
+  await user.click(screen.getByRole("button", { name: "Ask" }));
+  expect(apply.mock.calls.at(-1)?.[0].starts).toHaveLength(2);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it("intersects facilities and distinguishes free, public, and explicitly restricted lots", async () => {
+  const user = userEvent.setup();
+  const apply = vi.fn();
+  render(<AiSearchPreview onApply={apply} />);
+  async function ask(value: string) {
+    await user.click(screen.getByRole("button", { name: /AI search/ }));
+    fireEvent.change(screen.getByLabelText("Ask about Seattle"), { target: { value } });
+    await user.click(screen.getByRole("button", { name: "Ask" }));
+    return apply.mock.calls.at(-1)?.[0];
+  }
+  expect(await ask("Sushi near UW with transit and bike racks")).toMatchObject({
+    required_facility: "bicycle_parking", additional_facilities: ["transit"],
+  });
+  expect(await ask("Sushi near UW with bike racks and transit")).toMatchObject({
+    required_facility: "bicycle_parking", additional_facilities: ["transit"],
+  });
+  for (const q of ["华大附近有免费停车场的韩餐", "Korean near UW with free public parking"]) {
+    expect(await ask(q)).toMatchObject({
+      required_facility: "verified_parking", include_restricted_parking: false, free_parking: true,
+    });
+  }
+  for (const q of [
+    "Sushi near UW including customer parking",
+    "华大附近有停车场的寿司，包括顾客专用停车场",
+  ]) {
+    expect(await ask(q)).toMatchObject({
+      required_facility: "verified_parking", include_restricted_parking: true,
+    });
+  }
+  for (const q of [
+    "Sushi near UW with parking, do not include customer parking",
+    "Sushi near UW with parking but don't allow permit parking",
+    "华大附近有停车场的寿司，不包括顾客专用停车场",
+    "华大附近有停车场的寿司，不允许受限停车",
+  ]) {
+    expect(await ask(q)).toMatchObject({
+      required_facility: "verified_parking", include_restricted_parking: false,
+    });
+  }
+  await ask("Sushi near UW with guaranteed parking");
+  expect(screen.getByText(/available parking spaces cannot be confirmed/)).toBeVisible();
 });

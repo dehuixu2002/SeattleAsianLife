@@ -19,6 +19,11 @@ license, attribution, cleaning code revision and SHA-256 of each released file.
 The combined facility cache contains providers with different terms and is not a
 general-purpose data release.
 
+The [December 15, 2026 public snapshots](data/releases/2026-12-15/README.md)
+contain nine compressed tables with provenance, checksums and a runnable
+join of Seattle places and county inspections. See the release notes for
+the sources needed to rebuild a complete deployment bundle.
+
 ### Operator checks and conflicting records
 
 The local build uses cited facts in [place decisions](examples/curation/seattle_places.json)

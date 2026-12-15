@@ -19,9 +19,11 @@ but cannot authenticate a compromised publisher.
   client work. It cannot recall data already received by another service.
 - Map tiles load from OpenStreetMap by default and reveal the viewed area and IP.
   Switch them off under **Location & map privacy** to stop future tile requests.
+  The browser remembers that preference on this origin when storage is available.
   Following directions opens Google Maps or Apple Maps with the destination.
 - Online question classification requires a separate confirmation. Keep personal
-  details out of questions. The app retains no account history. Ordinary request
+  details out of questions. Address detection is best effort. Review and edit
+  the exact text before confirming. The app retains no account history. Ordinary request
   processing is in memory. External providers have their own retention practices.
 
 ## Operator responsibilities

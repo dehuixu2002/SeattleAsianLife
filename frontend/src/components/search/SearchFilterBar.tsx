@@ -221,6 +221,9 @@ export function SearchFilterBar({
     }
     setRadiusError(null);
     const nextRadius = parsed.value === null ? undefined : parsed.value;
+    if (params.required_facility) {
+      onParamsChange({ ...params, facility_radius_m: nextRadius ?? 500, offset: 0 });
+    }
     radiusTimerRef.current = setTimeout(() => {
       radiusTimerRef.current = null;
       const current = latestAccessParamsRef.current;
@@ -486,10 +489,14 @@ export function SearchFilterBar({
             value={params.required_facility ?? ""}
             onChange={(event) => {
               const value = (event.target.value || null) as RequiredFacility | null;
+              const radius = parseFiniteNonNegative(radiusText, { max: 5000, errorMessage: "" });
               onParamsChange({
                 ...params,
                 required_facility: value,
-                facility_radius_m: value ? (accessibilityParams.radius_m ?? 500) : null,
+                additional_facilities: undefined,
+                free_parking: false,
+                include_restricted_parking: false,
+                facility_radius_m: value ? (radius.ok ? radius.value ?? 500 : accessibilityParams.radius_m ?? 500) : null,
                 offset: 0,
               });
             }}
@@ -501,6 +508,27 @@ export function SearchFilterBar({
           </select>
         </label>
 
+        {params.required_facility === "verified_parking" && <>
+          <label className="sal-checkbox-field">
+            <input type="checkbox" checked={!!params.free_parking}
+              onChange={e => onParamsChange({ ...params, free_parking: e.target.checked, offset: 0 })} />
+            Listed as free without validation
+          </label>
+          <label className="sal-checkbox-field">
+            <input type="checkbox" checked={!!params.include_restricted_parking}
+              onChange={e => onParamsChange({ ...params, include_restricted_parking: e.target.checked, offset: 0 })} />
+            Include customer and permit parking
+          </label>
+        </>}
+        {params.additional_facilities?.map(kind => (
+          <label key={kind} className="sal-checkbox-field">
+            <input type="checkbox" checked onChange={() => onParamsChange({
+              ...params, additional_facilities: params.additional_facilities?.filter(item => item !== kind),
+              offset: 0,
+            })} />
+            Also require {kind === "transit" ? "transit stops" : "bicycle racks"}
+          </label>
+        ))}
         <label className="sal-checkbox-field">
           <input
             type="checkbox"

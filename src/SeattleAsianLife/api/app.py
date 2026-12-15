@@ -22,9 +22,10 @@ from SeattleAsianLife.search import search_places
 from . import ai_search
 from .accessibility_service import (
     compute_place_accessibility,
+    facility_source_marked_unavailable,
     filter_places_by_required_facility,
 )
-from .dependencies import DATASET_LABELS, SnapshotStore, load_snapshots
+from .dependencies import DATASET_LABELS, SnapshotStore, load_snapshots, missing_datasets
 from .privacy import RequestPolicy, StripQuery
 from .schemas import (
     Accessibility,
@@ -39,6 +40,7 @@ from .schemas import (
     PlaceDetail,
     PlaceQuery,
     PlaceSearch,
+    PlaceSearchBody,
 )
 
 _INSPECTION_SOURCE = "Public Health - Seattle & King County"
@@ -112,7 +114,18 @@ def create_app(
     demo: bool = False,
     ai_model_client: ModelClient | None = None,
 ) -> FastAPI:
-    """Create an API backed by a cached snapshot loader, injectable for offline tests."""
+    """Build the Seattle guide API and register its routes.
+
+    Args:
+        snapshot_loader (Callable[[], SnapshotStore]): Loads datasets once at startup.
+        frontend_dir (Path | None): Built frontend directory; defaults to frontend/dist.
+        demo (bool): Enable demo mode and disable live AI search.
+        ai_model_client (ModelClient | None): Optional client for model-backed queries.
+
+    Returns:
+        FastAPI: Application that loads the snapshots and installs an access-log
+        query filter at startup.
+    """
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
@@ -221,18 +234,32 @@ def create_app(
         )
         if result["status"] in ("error", "invalid_origin"):
             raise _unloaded_places()
-        if query.required_facility is not None and result["places"]:
-            filtered_places, source_unavailable = filter_places_by_required_facility(
-                store,
-                result["places"],
-                query.required_facility,
-                radius_m=query.facility_radius_m,
-                include_restricted_parking=query.include_restricted_parking,
+        required = list(query.additional_facilities)
+        if query.required_facility:
+            required.insert(0, query.required_facility)
+        if query.free_parking:
+            required.append("verified_parking")
+        if required and result["places"]:
+            kinds = dict.fromkeys(required)
+            # A zero-match radius check must not mask a later source failure.
+            source_unavailable = any(
+                facility_source_marked_unavailable(store, kind) for kind in kinds
             )
+            filtered_places = [] if source_unavailable else result["places"]
+            for kind in kinds:
+                if not filtered_places:
+                    break
+                filtered_places, source_unavailable = filter_places_by_required_facility(
+                    store,
+                    filtered_places,
+                    kind,
+                    radius_m=query.facility_radius_m,
+                    include_restricted_parking=query.include_restricted_parking,
+                    free_parking=query.free_parking and kind == "verified_parking",
+                )
             result["places"] = filtered_places
             result["total_count"] = len(filtered_places)
-            result["status"] = "results" if filtered_places else "empty"
-            if not filtered_places and source_unavailable:
+            if source_unavailable:
                 result["message"] = (
                     "Nearby facility data is unavailable or failed validation; "
                     "cannot confirm matching facilities."
@@ -249,7 +276,7 @@ def create_app(
         }
 
     @application.post("/api/v1/places/search", response_model=PlaceSearch)
-    def private_search(query: PlaceQuery, store: Store) -> dict:
+    def private_search(query: PlaceSearchBody, store: Store) -> dict:
         """Accept keywords and origins in a JSON body outside the URL."""
         return places(query, store)
 
@@ -337,11 +364,7 @@ def create_app(
     @application.get("/api/v1/ready")
     def ready(store: Store) -> JSONResponse:
         """Return 503 until all declared datasets have loaded with records."""
-        missing = [
-            name for name in DATASET_LABELS
-            if name not in store.datasets or store.datasets[name].status != "loaded"
-            or not store.datasets[name].record_count
-        ]
+        missing = missing_datasets(store)
         return JSONResponse({"ready": not missing, "missing": missing}, 503 if missing else 200)
 
     @application.get("/api/v1/health", response_model=Health)

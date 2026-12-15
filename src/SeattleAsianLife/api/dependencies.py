@@ -79,6 +79,15 @@ class SnapshotStore:
     collections: dict[str, str] = field(default_factory=dict)
 
 
+def missing_datasets(store: SnapshotStore) -> list[str]:
+    """List the sources a full deployment still needs."""
+    return [
+        name for name in DATASET_LABELS
+        if name not in store.datasets or store.datasets[name].status != "loaded"
+        or not store.datasets[name].record_count
+    ]
+
+
 def _canonical_csv(path: str, dtypes: dict[str, str], columns: tuple[str, ...]) -> pd.DataFrame:
     frame = pd.read_csv(path, dtype=dtypes, keep_default_na=False, na_values=[""])
     validate_required_columns(frame, columns, "API snapshot")
@@ -251,7 +260,9 @@ def load_snapshots(settings: dict[str, str] | None = None) -> SnapshotStore:
     store = SnapshotStore()
     if manifest_path:
         try:
-            loaded_places, manifest = load_place_snapshot(manifest_path)
+            loaded_places, manifest = load_place_snapshot(
+                manifest_path, allow_runtime=bool(bundle_path),
+            )
             collections = manifest.get("collections", {})
             if not isinstance(collections, dict) or not all(
                 isinstance(value, str) for value in collections.values()

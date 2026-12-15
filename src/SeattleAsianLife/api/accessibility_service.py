@@ -163,26 +163,31 @@ _REQUIRED_FACILITY_SPECS: dict[
 }
 
 
+def facility_source_marked_unavailable(store: SnapshotStore, kind: RequiredFacilityKind) -> bool:
+    """Check the category's declared status without scanning the shared snapshot."""
+    _, _, key = _REQUIRED_FACILITY_SPECS[kind]
+    status, _ = _parse_source_override(store.source_availability.get(key))
+    return status in ("not_loaded", "error")
+
+
 def _extract_eligible_facility_coords(
     store: SnapshotStore,
     required_facility: RequiredFacilityKind,
     *,
     include_restricted_parking: bool,
+    free_parking: bool,
 ) -> tuple[np.ndarray, np.ndarray, bool]:
     """Return pre-filtered `(lats, lons, source_unavailable)` for fast radius queries."""
-    _, types, avail_key = _REQUIRED_FACILITY_SPECS[required_facility]
-    override_status, _ = _parse_source_override(store.source_availability.get(avail_key))
-    if override_status in ("not_loaded", "error"):
-        return np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64), True
     facilities = store.facilities
-    if facilities is None:
+    if facilities is None or facility_source_marked_unavailable(store, required_facility):
         return np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64), True
+    _, types, _ = _REQUIRED_FACILITY_SPECS[required_facility]
     try:
         validate_required_columns(facilities, FACILITIES_REQUIRED_COLUMNS, "transportation")
     except (DataLoadError, AttributeError):
         return np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64), True
 
-    cache_key = (required_facility, include_restricted_parking)
+    cache_key = (required_facility, include_restricted_parking, free_parking)
     cache = getattr(store, "_facility_coord_cache", None)
     if (
         isinstance(cache, dict)
@@ -202,14 +207,21 @@ def _extract_eligible_facility_coords(
             return np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64), False
         access = subset["access_status"].astype("string").str.strip().str.lower().fillna("")
         verif = subset["verification_status"].astype("string").str.strip().str.lower().fillna("")
-        excluded_access = (
-            ("private", "prohibited", "unknown", "")
-            if include_restricted_parking
-            else ("private", "prohibited", "unknown", "customers", "permit", "")
+        allowed_access = {"public", "permissive"}
+        if include_restricted_parking:
+            allowed_access.update({"customers", "permit"})
+        eligible = access.isin(allowed_access) & verif.isin(
+            ("source_verified", "manually_verified", "cross_source_matched")
         )
-        eligible = (~access.isin(excluded_access)) & (
-            ~verif.isin(("unverified", "conflict_flagged", ""))
-        )
+        if free_parking:
+            if "pricing_status" not in subset:
+                return np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64), False
+            eligible &= subset["pricing_status"].eq("free").fillna(False)
+            if "source_provenance" in subset:
+                conditional = subset["source_provenance"].map(
+                    lambda value: bool((decode_json_object(value) or {}).get("price_conditions"))
+                )
+                eligible &= ~conditional
         subset = subset[eligible]
 
     if subset.empty:
@@ -260,6 +272,7 @@ def filter_places_by_required_facility(
     *,
     radius_m: float = 500.0,
     include_restricted_parking: bool = True,
+    free_parking: bool = False,
 ) -> tuple[list[PlaceSearchRecord], bool]:
     """Filter candidate places by verified nearby facility presence using spatial indexing.
 
@@ -268,6 +281,7 @@ def filter_places_by_required_facility(
         places (list[PlaceSearchRecord]): Candidate destination records to filter.
         required_facility (RequiredFacilityKind): Requested facility category filter.
         radius_m (float): Inclusive straight-line distance in meters.
+        free_parking (bool): Require an explicit unconditional free parking record.
         include_restricted_parking (bool): Whether customer/permit lots count for
             ``verified_parking``.
 
@@ -281,6 +295,7 @@ def filter_places_by_required_facility(
         store,
         required_facility,
         include_restricted_parking=include_restricted_parking,
+        free_parking=free_parking,
     )
     if source_unavailable:
         return [], True

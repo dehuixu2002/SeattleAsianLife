@@ -71,3 +71,22 @@ it("allows removing a saved place when its detail lookup fails", async () => {
     vi.unstubAllGlobals();
   }
 });
+
+it("keeps a map tile opt-out across remounts", async () => {
+  const user = userEvent.setup();
+  const storage = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, text: string) => storage.set(key, text),
+    removeItem: (key: string) => storage.delete(key),
+  });
+  try {
+    const first = render(<App apiClient={new MockPlacesApiClient()} />);
+    await user.click(screen.getByLabelText(/Load OpenStreetMap tiles/));
+    first.unmount();
+    render(<App apiClient={new MockPlacesApiClient()} />);
+    expect(screen.getByLabelText(/Load OpenStreetMap tiles/)).not.toBeChecked();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
