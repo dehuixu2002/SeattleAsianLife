@@ -128,8 +128,11 @@ export function App({ apiClient, demo = false }: AppProps) {
   };
 
   const [resetId, setResetId] = useState(0);
+  const [aiFiltersActive, setAiFiltersActive] = useState(false);
+  const [aiResetKey, setAiResetKey] = useState(0);
   const handleReset = () => {
     setResetId(id => id + 1);
+    setAiFiltersActive(false);
     setPanel("results");
     setKeepSelection(false);
     setSelectedPlaceId(null);
@@ -213,7 +216,7 @@ export function App({ apiClient, demo = false }: AppProps) {
 
       <main className="sal-layout">
         <div className="sal-search-bar">
-          <AiSearchPreview key={resetId} connected={!demo && client.mode === "live" &&
+          <AiSearchPreview key={`${resetId}-${aiResetKey}`} connected={!demo && client.mode === "live" &&
             document.getElementById("root")?.dataset.ai === "openrouter"} onApply={(filters) => {
             const next = { ...DEFAULT_SEARCH_PARAMS, ...filters };
             if (filters.required_facility) {
@@ -233,6 +236,7 @@ export function App({ apiClient, demo = false }: AppProps) {
             setSelectedPlaceId(null);
             setSelectedFacilityId(null);
             setShowNearby(false);
+            setAiFiltersActive(true);
             setParams(next);
             setKeepSelection(false);
             setPanel("results");
@@ -244,11 +248,39 @@ export function App({ apiClient, demo = false }: AppProps) {
             params={params}
             accessibilityParams={accessibilityParams}
             isLoading={searchState.status === "loading"}
-            onParamsChange={setParams}
+            onParamsChange={(next) => {
+              if (
+                aiFiltersActive &&
+                !next.collection &&
+                (next.category !== params.category ||
+                  next.cuisine !== params.cuisine ||
+                  next.max_price !== params.max_price ||
+                  next.origin_lat !== params.origin_lat ||
+                  next.origin_lon !== params.origin_lon ||
+                  next.max_distance_m !== params.max_distance_m ||
+                  next.open_now !== params.open_now ||
+                  next.required_facility !== params.required_facility ||
+                  next.starts !== params.starts)
+              ) {
+                setAiFiltersActive(false);
+              }
+              setParams(next);
+            }}
             onAccessibilityParamsChange={setAccessibilityParams}
             onSubmit={(override) => {
               setKeepSelection(false);
-              void runSearch(override);
+              if (aiFiltersActive) {
+                const cleaned = override?.collection
+                  ? { ...DEFAULT_SEARCH_PARAMS, collection: override.collection, offset: 0 }
+                  : { ...DEFAULT_SEARCH_PARAMS, keyword: params.keyword ?? "", offset: 0 };
+                setAiFiltersActive(false);
+                setAiResetKey((key) => key + 1);
+                setAccessibilityParams({});
+                setParams(cleaned);
+                void runSearch(cleaned);
+              } else {
+                void runSearch(override);
+              }
               setPanel("results");
               focusNarrowPanel("results");
             }}

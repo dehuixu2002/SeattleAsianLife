@@ -245,3 +245,37 @@ it("opens local sample results directly and ignores unknown questions", async ()
   expect(search.mock.calls[0]?.[0]).toMatchObject({ cuisine: "dim_sum", offset: 0 });
   expect(await screen.findByText("Places (1)")).toBeVisible();
 });
+
+it("clears AI-applied filters when the user submits a normal keyword search", async () => {
+  const user = userEvent.setup();
+  const client = new MockPlacesApiClient();
+  const search = vi.spyOn(client, "searchPlaces");
+  render(<App apiClient={client} />);
+  await screen.findByText("Places (9)");
+
+  await user.click(screen.getByRole("button", { name: /AI search/ }));
+  await user.type(
+    screen.getByLabelText("Ask about Seattle"),
+    "Vietnamese food between U District and UW Red Square{Enter}",
+  );
+  await screen.findByText("U District Station + UW Red Square");
+  expect(screen.getByText("Matched locally")).toBeVisible();
+
+  search.mockClear();
+  fireEvent.change(screen.getByLabelText("Search places"), { target: { value: "noodle" } });
+  await user.click(screen.getByRole("button", { name: "Search" }));
+
+  expect(search).toHaveBeenCalledTimes(1);
+  expect(search.mock.calls[0]?.[0]).toMatchObject({
+    keyword: "noodle",
+    category: "",
+    cuisine: "",
+    origin_lat: null,
+    origin_lon: null,
+    max_distance_m: null,
+    required_facility: null,
+    offset: 0,
+  });
+  expect(screen.queryByText("Matched locally")).toBeNull();
+  expect(screen.queryByText("U District Station + UW Red Square")).toBeNull();
+});
