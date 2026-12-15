@@ -44,7 +44,16 @@ def get_nearby_transit_stops(
     transit_data: pd.DataFrame | None,
     radius_m: float = 500.0,
 ) -> NearbyFacilitiesResult:
-    """Find bus stops and light rail stations in ascending straight-line distance."""
+    """Find bus stops and light rail stations in ascending straight-line distance.
+
+    Args:
+        destination (tuple[float, float]): Latitude, longitude in degrees.
+        transit_data (pd.DataFrame | None): Facility records, or None for unavailable data.
+        radius_m (float): Inclusive straight-line search radius in meters.
+
+    Returns:
+        NearbyFacilitiesResult: Query status and matching facilities ordered by distance.
+    """
     return find_nearby_facilities(destination, transit_data, radius_m, _TRANSIT)
 
 
@@ -53,7 +62,16 @@ def get_nearby_bicycle_parking(
     bicycle_parking_data: pd.DataFrame | None,
     radius_m: float = 300.0,
 ) -> NearbyFacilitiesResult:
-    """Find bicycle racks with static capacity when the snapshot provides it."""
+    """Find bicycle racks with static capacity when the snapshot provides it.
+
+    Args:
+        destination (tuple[float, float]): Latitude, longitude in degrees.
+        bicycle_parking_data (pd.DataFrame | None): Facility records, or None for unavailable data.
+        radius_m (float): Inclusive straight-line search radius in meters.
+
+    Returns:
+        NearbyFacilitiesResult: Query status and matching facilities ordered by distance.
+    """
     result = find_nearby_facilities(destination, bicycle_parking_data, radius_m, _BIKE)
     _add_static_notice(result)
     return result
@@ -64,7 +82,16 @@ def get_nearby_car_parking(
     parking_data: pd.DataFrame | None,
     radius_m: float = 500.0,
 ) -> NearbyFacilitiesResult:
-    """Find parking lots, garages and street parking with available static attributes."""
+    """Find parking lots, garages and street parking with available static attributes.
+
+    Args:
+        destination (tuple[float, float]): Latitude, longitude in degrees.
+        parking_data (pd.DataFrame | None): Facility records, or None for unavailable data.
+        radius_m (float): Inclusive straight-line search radius in meters.
+
+    Returns:
+        NearbyFacilitiesResult: Query status and matching facilities ordered by distance.
+    """
     result = find_nearby_facilities(destination, parking_data, radius_m, _CAR)
     _add_static_notice(result)
     return result

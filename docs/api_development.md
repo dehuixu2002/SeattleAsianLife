@@ -15,7 +15,41 @@ Open `/docs` for OpenAPI or start with `GET /api/v1/places?category=restaurant`.
 
 From the repository root, install `.[api,osm]`, acquire the local inputs documented in
 [Data Sources & Contracts](data_sources_and_contracts.md), and build the runtime bundle.
-Use a canonical King County raw CSV for the inspection input.
+Download the county's raw Seattle inspection rows first. The cleaned release CSV
+uses different field names. Run this Python snippet from the repository root:
+
+```python
+from io import BytesIO
+from pathlib import Path
+from urllib.parse import urlencode
+from urllib.request import urlopen
+
+import pandas as pd
+from SeattleAsianLife.models import INSPECTIONS_REQUIRED_RAW_COLUMNS
+
+endpoint = "https://data.kingcounty.gov/resource/r878-4sxa.csv"
+pages = []
+offset = 0
+while True:
+    query = urlencode({"$where": "upper(city) = 'SEATTLE'", "$order": ":id",
+                       "$limit": 10000, "$offset": offset})
+    with urlopen(f"{endpoint}?{query}", timeout=120) as response:
+        page = pd.read_csv(BytesIO(response.read()), dtype=str, keep_default_na=False)
+    if missing := set(INSPECTIONS_REQUIRED_RAW_COLUMNS) - set(page.columns):
+        raise ValueError(f"Missing raw inspection columns: {sorted(missing)}")
+    pages.append(page)
+    offset += len(page)
+    if len(page) < 10000:
+        break
+if not offset:
+    raise ValueError("The county returned no Seattle records")
+target = Path("data/raw/inspections/king_county_seattle.csv")
+target.parent.mkdir(parents=True, exist_ok=True)
+pd.concat(pages, ignore_index=True).to_csv(target, index=False)
+print(f"Saved {offset} raw rows to {target}")
+```
+
+Keep the CSV to reproduce a particular run. The county updates this feed.
 
 ```bash
 python examples/acquire_places.py --download

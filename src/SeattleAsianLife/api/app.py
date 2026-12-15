@@ -114,7 +114,18 @@ def create_app(
     demo: bool = False,
     ai_model_client: ModelClient | None = None,
 ) -> FastAPI:
-    """Create an API backed by a cached snapshot loader, injectable for offline tests."""
+    """Build the Seattle guide API and register its routes.
+
+    Args:
+        snapshot_loader (Callable[[], SnapshotStore]): Loads datasets once at startup.
+        frontend_dir (Path | None): Built frontend directory; defaults to frontend/dist.
+        demo (bool): Enable demo mode and disable live AI search.
+        ai_model_client (ModelClient | None): Optional client for model-backed queries.
+
+    Returns:
+        FastAPI: Application that loads the snapshots and installs an access-log
+        query filter at startup.
+    """
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):

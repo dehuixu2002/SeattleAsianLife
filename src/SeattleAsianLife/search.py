@@ -51,6 +51,8 @@ def search_places(
         max_price (float | None): Inclusive upper bound on listed prices.
         origin (tuple[float, float] | None): Latitude and longitude in degrees.
         max_distance_m (float | None): Inclusive straight-line radius in meters.
+        open_now (bool): Keep only places whose hours explicitly indicate open.
+        now (datetime | None): Time for evaluating hours; defaults to the current time.
 
     Returns:
         SearchResult: Status, count, matching records and optional distance metadata.

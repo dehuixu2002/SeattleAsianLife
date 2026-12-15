@@ -186,7 +186,18 @@ def publish_places(
 def load_place_snapshot(
     manifest_path: str | Path, *, allow_runtime: bool = False,
 ) -> tuple[pd.DataFrame, dict]:
-    """Load a complete, checksum-verified canonical dataset without any network."""
+    """Read a local manifest and its verified place snapshot.
+
+    Args:
+        manifest_path (str | Path): Path to the published JSON manifest.
+        allow_runtime (bool): Also accept a sal-runtime-v1 manifest with only clean data.
+
+    Returns:
+        tuple[pd.DataFrame, dict]: Canonical rows and manifest metadata with UTC load time.
+
+    Raises:
+        DataLoadError: The manifest, artifact integrity or CSV schema is invalid.
+    """
     from .data_loader import read_csv_records
 
     path, manifest = resolve_place_source(Path(manifest_path))
