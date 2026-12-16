@@ -17,6 +17,15 @@ def candidate():
     }
 
 
+def test_hw3_smoke_classify_destination_runs(candidate):
+    """
+    author: Yan15T
+    reviewer: EvanFan1213
+    category: smoke test
+    """
+    classify_destination(candidate)
+
+
 def test_hw3_smoke_japanese_restaurant_is_confirmed(candidate):
     """
     author: Yan15T
