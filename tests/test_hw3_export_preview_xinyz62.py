@@ -35,6 +35,19 @@ def test_export_preview_one_shot(tmp_path):
     assert saved == shops  # Compare the full shop record.
 
 
+def test_export_preview_edge_missing_folder(tmp_path):
+    """
+    author: xinyz62
+    reviewer: dehuixu2002
+    category: edge test
+    """
+    # HW3 revision: check the error when the output folder does not exist.
+    path = tmp_path / "missing" / "guide.html"
+    with pytest.raises(FileNotFoundError) as error:
+        export_preview(path, places=[{"name": "Test Cafe"}])
+    assert error.value.filename == str(path)
+
+
 def test_export_preview_edge(tmp_path):
     """
     author: xinyz62
