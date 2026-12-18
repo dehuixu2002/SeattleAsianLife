@@ -1,11 +1,13 @@
-"""HW3 tests for the latest food inspection summary."""
+"""HW3 tests for loading and summarizing food inspections."""
 
 from pathlib import Path
 
 import pandas as pd
 import pytest
 
+from SeattleAsianLife.inspection_processing import load_inspections
 from SeattleAsianLife.inspections import get_latest_inspection
+from SeattleAsianLife.models import DataLoadError
 
 FIXTURES = Path(__file__).parent / "fixtures"
 NOODLE_HOUSE = "sal_osm_node_900001"
@@ -48,11 +50,23 @@ def test_hw3_inspection_one_shot_returns_matcha_cafe_event(inspection_data):
     assert event["inspection_result"] == "Satisfactory"
 
 
-def test_hw3_inspection_edge_confirmed_match_without_records(inspection_data):
+def test_hw3_inspection_edge_missing_snapshot(tmp_path):
+    """
+    author: EvanFan1213
+    reviewer: pending
+    category: edge test
+    """
+    missing_file = tmp_path / "missing.csv"
+
+    with pytest.raises(DataLoadError, match="Inspection snapshot does not exist"):
+        load_inspections(missing_file)
+
+
+def test_hw3_inspection_confirmed_match_without_records(inspection_data):
     """
     author: EvanFan1213
     reviewer: Yan15T
-    category: edge test
+    category: additional coverage
     """
     inspections, matches = inspection_data
     other_inspections = inspections.loc[inspections["establishment_id"] != "PFE-SYN-1002"]
